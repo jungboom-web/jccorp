@@ -15,11 +15,10 @@ FRANKFURTER_BASE = "https://api.frankfurter.app"
 
 
 class TradeRequest(BaseModel):
-    jpy_unit_price: float
-    qty: int
-    usd_sell_price: float
-    purchase_date: str  # YYYY-MM-DD (매입일)
-    sales_date: str     # YYYY-MM-DD (매출일)
+    jpy_total_price: float      # 엔화 총 매입금액 (수량 없이 총액 기준)
+    purchase_date: str          # YYYY-MM-DD (매입일)
+    usd_total_price: float      # 달러 총 매출금액 (수량 없이 총액 기준)
+    sales_date: str             # YYYY-MM-DD (매출일)
     other_expenses_krw: Optional[float] = 0.0
 
 
@@ -50,7 +49,6 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     except ValueError:
         raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-    # 해당 날짜가 속한 달의 월말 날짜 계산
     if dt.month == 12:
         next_month = date(dt.year + 1, 1, 1)
     else:
@@ -59,7 +57,6 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     month_end = next_month - timedelta(days=1)
     today = date.today()
 
-    # 대상 월말이 미래 날짜이면 오늘/최근 영업일 고시 환율 적용
     query_date = month_end if month_end <= today else today
     start_search = query_date - timedelta(days=10)
 
@@ -170,14 +167,14 @@ async def calculate_trade(req: TradeRequest):
     jpy_per_krw = await get_month_end_rate(req.purchase_date, "KRW", "JPY")
     applied_jpy100_rate = round((1.0 / jpy_per_krw) * 100, 2)
 
-    total_jpy_purchase = req.jpy_unit_price * req.qty
+    total_jpy_purchase = req.jpy_total_price
     krw_purchase = total_jpy_purchase * (applied_jpy100_rate / 100.0)
 
     # 2. 매출일 속한 달의 월말 마감 달러 환율 (1달러당 원화)
     usd_per_krw = await get_month_end_rate(req.sales_date, "KRW", "USD")
     applied_usd_rate = round(1.0 / usd_per_krw, 2)
 
-    total_usd_sales = req.usd_sell_price * req.qty
+    total_usd_sales = req.usd_total_price
     krw_sales = total_usd_sales * applied_usd_rate
 
     other_expenses = req.other_expenses_krw or 0.0
@@ -189,7 +186,6 @@ async def calculate_trade(req: TradeRequest):
         "sales_date": req.sales_date,
         "applied_jpy100_rate": applied_jpy100_rate,
         "applied_usd_rate": applied_usd_rate,
-        "qty": req.qty,
         "total_jpy_purchase": round(total_jpy_purchase, 2),
         "krw_purchase": round(krw_purchase, 0),
         "total_usd_sales": round(total_usd_sales, 2),
