@@ -58,7 +58,7 @@ async def get_rates(
         "to": symbols_param,
     }
 
-    async with httpx.AsyncClient(timeout=15.0) as client:
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
 
     if resp.status_code != 200:
