@@ -15,7 +15,6 @@
     
     label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 6px; color: #334155; font-weight: 600; }
     input, select, button { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
-    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
     button.primary-btn { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px 20px; border-radius: 8px; }
     button.primary-btn:hover { background: #1d4ed8; }
 
@@ -79,7 +78,7 @@
       </label>
       <label>
         엔화 총 매입금액 (JPY)
-        <input type="text" inputmode="decimal" class="num-input comma-input" id="jpyTotalPrice" value="500,000" />
+        <input type="number" id="jpyTotalPrice" value="500000" step="1" />
       </label>
       <label>
         매입 일자 (월말 마감 환율 자동조회)
@@ -87,7 +86,7 @@
       </label>
       <label>
         달러 총 매출금액 (USD)
-        <input type="text" inputmode="decimal" class="num-input comma-input" id="usdTotalPrice" value="5,500" />
+        <input type="number" id="usdTotalPrice" value="5500" step="0.01" />
       </label>
       <label>
         매출 일자 (월말 마감 환율 자동조회)
@@ -95,7 +94,7 @@
       </label>
       <label>
         기타 경비 (관세/운임 원화)
-        <input type="text" inputmode="decimal" class="num-input comma-input" id="otherExpenses" value="100,000" />
+        <input type="number" id="otherExpenses" value="100000" step="1000" />
       </label>
     </div>
     <button class="primary-btn" onclick="calculateTrade()">손익 정산 실행</button>
@@ -167,33 +166,6 @@
       return num.toLocaleString("en-US", { maximumFractionDigits: 4 });
     }
 
-    function parseFormattedNum(str) {
-      if (str === null || str === undefined) return NaN;
-      const cleaned = String(str).replace(/,/g, "").trim();
-      if (cleaned === "") return NaN;
-      return parseFloat(cleaned);
-    }
-
-    function formatInputWithCommas(inputEl) {
-      const raw = inputEl.value;
-      const negative = raw.trim().startsWith("-");
-      const sanitized = raw.replace(/[^0-9.]/g, "");
-      if (!sanitized) {
-        inputEl.value = negative ? "-" : "";
-        return;
-      }
-      const parts = sanitized.split(".");
-      const intPartRaw = parts[0].replace(/^0+(?=\d)/, "") || "0";
-      const intFormatted = Number(intPartRaw).toLocaleString("en-US");
-      const decPart = parts.length > 1 ? "." + parts.slice(1).join("") : "";
-      inputEl.value = (negative ? "-" : "") + intFormatted + decPart;
-    }
-
-    document.querySelectorAll(".comma-input").forEach((el) => {
-      formatInputWithCommas(el);
-      el.addEventListener("input", () => formatInputWithCommas(el));
-    });
-
     async function fetchRates() {
       const startDate = document.getElementById("startDate").value;
       const endDate = document.getElementById("endDate").value;
@@ -264,21 +236,12 @@
       const errEl = document.getElementById("tradeError");
       errEl.textContent = "";
 
-      const jpyVal = parseFormattedNum(document.getElementById("jpyTotalPrice").value);
-      const usdVal = parseFormattedNum(document.getElementById("usdTotalPrice").value);
-      const expVal = parseFormattedNum(document.getElementById("otherExpenses").value);
-
-      if (isNaN(jpyVal) || isNaN(usdVal)) {
-        errEl.textContent = "엔화 매입금액과 달러 매출금액을 올바르게 입력해 주세요.";
-        return;
-      }
-
       const body = {
-        jpy_total_price: jpyVal,
+        jpy_total_price: parseFloat(document.getElementById("jpyTotalPrice").value),
         purchase_date: document.getElementById("purchaseDate").value,
-        usd_total_price: usdVal,
+        usd_total_price: parseFloat(document.getElementById("usdTotalPrice").value),
         sales_date: document.getElementById("salesDate").value,
-        other_expenses_krw: isNaN(expVal) ? 0 : expVal
+        other_expenses_krw: parseFloat(document.getElementById("otherExpenses").value) || 0
       };
 
       try {
