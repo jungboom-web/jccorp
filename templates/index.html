@@ -31,7 +31,7 @@
     .card.profit-negative .val { color: #dc2626; }
 
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
-    th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; }
     th:first-child, td:first-child { text-align: left; }
     th { background: #f1f5f9; font-weight: 600; color: #334155; }
     .meta { font-size: 0.85rem; color: #64748b; margin-bottom: 8px; }
@@ -162,7 +162,7 @@
   <script>
     function comma(val) {
       if (val === null || val === undefined || val === "") return "-";
-      const num = Number(String(val).replace(/,/g, "").trim());
+      const num = Number(String(val).replace(/,/g, ""));
       if (isNaN(num)) return val;
       return num.toLocaleString("en-US", { maximumFractionDigits: 4 });
     }
