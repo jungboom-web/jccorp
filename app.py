@@ -78,11 +78,27 @@ async def get_rates(
         if base_currency == "KRW":
             usd_per_krw = day_data.get("USD")
             jpy_per_krw = day_data.get("JPY")
-            row["usd_krw"] = round(1.0 / usd_per_krw, 2) if usd_per_krw else None
-            row["jpy_krw"] = round(1.0 / jpy_per_krw, 4) if jpy_per_krw else None
-            row["jpy100_krw"] = round((1.0 / jpy_per_krw) * 100, 2) if jpy_per_krw else None
-        else:
+            usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
+            jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
+
+            row["usd_krw"] = round(usd_krw, 2) if usd_krw else None
+            row["jpy_krw"] = round(jpy_krw, 4) if jpy_krw else None
+            row["jpy100_krw"] = round(jpy_krw * 100, 2) if jpy_krw else None
+            # 1 USD 당 몇 JPY인지 (USD/JPY)
+            row["usd_jpy"] = round(jpy_per_krw / usd_per_krw, 2) if (usd_per_krw and jpy_per_krw) else None
+        elif base_currency == "USD":
+            jpy_per_usd = day_data.get("JPY")
+            krw_per_usd = day_data.get("KRW")
             row["rates"] = day_data
+            row["usd_jpy"] = round(jpy_per_usd, 2) if jpy_per_usd else None
+            row["jpy100_krw"] = round((krw_per_usd / jpy_per_usd) * 100, 2) if (krw_per_usd and jpy_per_usd) else None
+        else:
+            jpy_per_eur = day_data.get("JPY")
+            usd_per_eur = day_data.get("USD")
+            krw_per_eur = day_data.get("KRW")
+            row["rates"] = day_data
+            row["usd_jpy"] = round(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = round((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
