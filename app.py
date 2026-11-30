@@ -1,28 +1,40 @@
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
-app = FastAPI(title="USD & JPY Daily Exchange Rate Lookup")
+app = FastAPI(title="USD & JPY Trade Profit & Exchange Rate Calculator")
 templates = Jinja2Templates(directory="templates")
 
 FRANKFURTER_BASE = "https://api.frankfurter.app"
+
+
+class TradeRequest(BaseModel):
+    jpy_unit_price: float
+    qty: int
+    usd_sell_price: float
+    settlement_month: str  # YYYY-MM
+    actual_usd_krw_rate: float
+    other_expenses_krw: Optional[float] = 0.0
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     today = date.today()
     default_start = today - timedelta(days=14)
+    default_month = today.strftime("%Y-%m")
     return templates.TemplateResponse(
         "index.html",
         {
             "request": request,
             "default_start": default_start.isoformat(),
             "default_end": today.isoformat(),
+            "default_month": default_month,
         },
     )
 
@@ -30,6 +42,52 @@ async def home(request: Request):
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
+
+async def get_month_end_jpy_krw(year_month: str) -> float:
+    try:
+        dt = datetime.strptime(year_month, "%Y-%m")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="올바른 월 형식이 아닙니다 (YYYY-MM).")
+
+    # 다음 달 1일에서 하루를 빼서 해당 월의 마지막 날 계산
+    if dt.month == 12:
+        next_month = date(dt.year + 1, 1, 1)
+    else:
+        next_month = date(dt.year, dt.month + 1, 1)
+
+    month_end = next_month - timedelta(days=1)
+    today = date.today()
+
+    # 정산 월이 현재 진행 중인 달이면 오늘 또는 직전 영업일 환율 사용
+    target_date = month_end if month_end <= today else today
+    start_search = target_date - timedelta(days=10)
+
+    url = f"{FRANKFURTER_BASE}/{start_search.isoformat()}..{target_date.isoformat()}"
+    params = {"from": "KRW", "to": "JPY,USD"}
+
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        resp = await client.get(url, params=params)
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail="월말 환율 정보를 가져오지 못했습니다.")
+
+    payload = resp.json()
+    rates = payload.get("rates", {})
+    if not rates:
+        raise HTTPException(status_code=404, detail="해당 기간의 고시 환율 데이터가 없습니다.")
+
+    # 가장 마지막 고시일의 데이터 추출
+    last_date = sorted(rates.keys())[-1]
+    day_data = rates[last_date]
+    jpy_per_krw = day_data.get("JPY")
+
+    if not jpy_per_krw:
+        raise HTTPException(status_code=502, detail="JPY 환율 정보를 계산할 수 없습니다.")
+
+    # 100엔당 원화 환율
+    jpy100_krw = round((1.0 / jpy_per_krw) * 100, 2)
+    return jpy100_krw
 
 
 @app.get("/api/rates")
@@ -87,13 +145,17 @@ async def get_rates(
             row["usd_jpy"] = round(jpy_per_krw / usd_per_krw, 2) if (usd_per_krw and jpy_per_krw) else None
         elif base_currency == "USD":
             jpy_per_usd = day_data.get("JPY")
+            krw_per_usd = day_data.get("KRW")
             row["rates"] = day_data
             row["usd_jpy"] = round(jpy_per_usd, 2) if jpy_per_usd else None
+            row["jpy100_krw"] = round((krw_per_usd / jpy_per_usd) * 100, 2) if (krw_per_usd and jpy_per_usd) else None
         else:
             jpy_per_eur = day_data.get("JPY")
             usd_per_eur = day_data.get("USD")
+            krw_per_eur = day_data.get("KRW")
             row["rates"] = day_data
             row["usd_jpy"] = round(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = round((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
@@ -103,6 +165,34 @@ async def get_rates(
         "end_date": e_date,
         "count": len(rows),
         "rows": rows,
+    }
+
+
+@app.post("/api/calculate-trade")
+async def calculate_trade(req: TradeRequest):
+    jpy100_rate = await get_month_end_jpy_krw(req.settlement_month)
+
+    total_jpy_purchase = req.jpy_unit_price * req.qty
+    krw_purchase = total_jpy_purchase * (jpy100_rate / 100.0)
+
+    total_usd_sales = req.usd_sell_price * req.qty
+    krw_sales = total_usd_sales * req.actual_usd_krw_rate
+
+    other_expenses = req.other_expenses_krw or 0.0
+    net_profit = krw_sales - krw_purchase - other_expenses
+    margin_rate = (net_profit / krw_sales * 100.0) if krw_sales > 0 else 0.0
+
+    return {
+        "settlement_month": req.settlement_month,
+        "applied_jpy100_rate": jpy100_rate,
+        "qty": req.qty,
+        "total_jpy_purchase": round(total_jpy_purchase, 2),
+        "krw_purchase": round(krw_purchase, 0),
+        "total_usd_sales": round(total_usd_sales, 2),
+        "krw_sales": round(krw_sales, 0),
+        "other_expenses": round(other_expenses, 0),
+        "net_profit": round(net_profit, 0),
+        "margin_rate": round(margin_rate, 2),
     }
 
 
