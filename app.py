@@ -22,12 +22,6 @@ class TradeRequest(BaseModel):
     other_expenses_krw: Optional[float] = 0.0
 
 
-def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
-    if val is None:
-        return None
-    return f"{round(val, decimals):,}"
-
-
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     today = date.today()
@@ -138,23 +132,23 @@ async def get_rates(
             usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
             jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
 
-            row["usd_krw"] = fmt_num(usd_krw, 2)
-            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-            row["jpy100_krw"] = fmt_num(jpy_krw * 100, 2) if jpy_krw else None
-            row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 2) if (usd_per_krw and jpy_per_krw) else None
+            row["usd_krw"] = f"{round(usd_krw, 2):,}" if usd_krw else None
+            row["jpy_krw"] = f"{round(jpy_krw, 4):,}" if jpy_krw else None
+            row["jpy100_krw"] = f"{round(jpy_krw * 100, 2):,}" if jpy_krw else None
+            row["usd_jpy"] = f"{round(jpy_per_krw / usd_per_krw, 2):,}" if (usd_per_krw and jpy_per_krw) else None
         elif base_currency == "USD":
             jpy_per_usd = day_data.get("JPY")
             krw_per_usd = day_data.get("KRW")
-            row["rates"] = {k: fmt_num(v, 4) for k, v in day_data.items()}
-            row["usd_jpy"] = fmt_num(jpy_per_usd, 2)
-            row["jpy100_krw"] = fmt_num((krw_per_usd / jpy_per_usd) * 100, 2) if (krw_per_usd and jpy_per_usd) else None
+            row["rates"] = day_data
+            row["usd_jpy"] = f"{round(jpy_per_usd, 2):,}" if jpy_per_usd else None
+            row["jpy100_krw"] = f"{round((krw_per_usd / jpy_per_usd) * 100, 2):,}" if (krw_per_usd and jpy_per_usd) else None
         else:
             jpy_per_eur = day_data.get("JPY")
             usd_per_eur = day_data.get("USD")
             krw_per_eur = day_data.get("KRW")
-            row["rates"] = {k: fmt_num(v, 4) for k, v in day_data.items()}
-            row["usd_jpy"] = fmt_num(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
-            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
+            row["rates"] = day_data
+            row["usd_jpy"] = f"{round(jpy_per_eur / usd_per_eur, 2):,}" if (jpy_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = f"{round((krw_per_eur / jpy_per_eur) * 100, 2):,}" if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
@@ -188,16 +182,15 @@ async def calculate_trade(req: TradeRequest):
     return {
         "purchase_date": req.purchase_date,
         "sales_date": req.sales_date,
-        "applied_jpy100_rate": f"{applied_jpy100_rate:,}",
-        "applied_usd_rate": f"{applied_usd_rate:,}",
-        "total_jpy_purchase": f"{round(total_jpy_purchase, 2):,}",
-        "krw_purchase": f"{round(krw_purchase, 0):,.0f}",
-        "total_usd_sales": f"{round(total_usd_sales, 2):,}",
-        "krw_sales": f"{round(krw_sales, 0):,.0f}",
-        "other_expenses": f"{round(other_expenses, 0):,.0f}",
-        "net_profit_raw": round(net_profit, 0),
-        "net_profit": f"{round(net_profit, 0):,.0f}",
-        "margin_rate": f"{round(margin_rate, 2):,}",
+        "applied_jpy100_rate": applied_jpy100_rate,
+        "applied_usd_rate": applied_usd_rate,
+        "total_jpy_purchase": round(total_jpy_purchase, 2),
+        "krw_purchase": round(krw_purchase, 0),
+        "total_usd_sales": round(total_usd_sales, 2),
+        "krw_sales": round(krw_sales, 0),
+        "other_expenses": round(other_expenses, 0),
+        "net_profit": round(net_profit, 0),
+        "margin_rate": round(margin_rate, 2),
     }
 
 
