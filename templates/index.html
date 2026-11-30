@@ -9,12 +9,13 @@
     .container { max-width: 1100px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
     h1 { margin-top: 0; font-size: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; color: #1e293b; }
     .section-title { font-size: 1.15rem; font-weight: 700; margin-top: 32px; margin-bottom: 14px; color: #334155; border-left: 4px solid #2563eb; padding-left: 10px; }
-    
+
     .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; background: #f1f5f9; padding: 16px; border-radius: 10px; margin-bottom: 16px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 16px; }
-    
+
     label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 6px; color: #334155; font-weight: 600; }
     input, select, button { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
     button.primary-btn { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px 20px; border-radius: 8px; }
     button.primary-btn:hover { background: #1d4ed8; }
 
@@ -30,7 +31,7 @@
     .card.profit-negative .val { color: #dc2626; }
 
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
-    th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-variant-numeric: tabular-nums; }
     th:first-child, td:first-child { text-align: left; }
     th { background: #f1f5f9; font-weight: 600; color: #334155; }
     .meta { font-size: 0.85rem; color: #64748b; margin-bottom: 8px; }
@@ -41,7 +42,7 @@
 <body>
   <div class="container">
     <h1>무역 손익 정산 & 환율 통합 대시보드</h1>
-    
+
     <!-- 1. 상단: 날짜별 환율 조회 -->
     <div class="section-title">1. 날짜별 환율 조회 (USD / JPY / KRW)</div>
     <div class="controls">
@@ -78,7 +79,7 @@
       </label>
       <label>
         엔화 총 매입금액 (JPY)
-        <input type="number" id="jpyTotalPrice" value="500000" step="1" />
+        <input type="text" inputmode="decimal" class="num-input comma-input" id="jpyTotalPrice" value="500,000" />
       </label>
       <label>
         매입 일자 (월말 마감 환율 자동조회)
@@ -86,7 +87,7 @@
       </label>
       <label>
         달러 총 매출금액 (USD)
-        <input type="number" id="usdTotalPrice" value="5500" step="0.01" />
+        <input type="text" inputmode="decimal" class="num-input comma-input" id="usdTotalPrice" value="5,500" />
       </label>
       <label>
         매출 일자 (월말 마감 환율 자동조회)
@@ -94,7 +95,7 @@
       </label>
       <label>
         기타 경비 (관세/운임 원화)
-        <input type="number" id="otherExpenses" value="100000" step="1000" />
+        <input type="text" inputmode="decimal" class="num-input comma-input" id="otherExpenses" value="100,000" />
       </label>
     </div>
     <button class="primary-btn" onclick="calculateTrade()">손익 정산 실행</button>
@@ -159,12 +160,48 @@
   </div>
 
   <script>
-    function comma(val) {
+    function displayNum(val) {
       if (val === null || val === undefined || val === "") return "-";
-      const num = Number(String(val).replace(/,/g, ""));
-      if (isNaN(num)) return val;
+      const str = String(val).trim();
+      if (str.includes(",")) return str;
+      const num = Number(str);
+      if (isNaN(num)) return str;
       return num.toLocaleString("en-US", { maximumFractionDigits: 4 });
     }
+
+    function parseFormattedNum(str) {
+      if (str === null || str === undefined) return NaN;
+      const cleaned = String(str).replace(/,/g, "").trim();
+      if (cleaned === "" || cleaned === "-") return NaN;
+      return parseFloat(cleaned);
+    }
+
+    function formatInputWithCommas(inputEl) {
+      const raw = inputEl.value;
+      const negative = raw.trim().startsWith("-");
+      const sanitized = raw.replace(/[^0-9.]/g, "");
+      if (!sanitized) {
+        inputEl.value = negative ? "-" : "";
+        return;
+      }
+      const parts = sanitized.split(".");
+      const intPartRaw = parts[0].replace(/^0+(?=\d)/, "") || "0";
+      const intFormatted = Number(intPartRaw).toLocaleString("en-US");
+      const hasTrailingDot = raw.endsWith(".") && parts.length === 1;
+      const decPart = parts.length > 1 ? "." + parts.slice(1).join("") : (hasTrailingDot ? "." : "");
+      inputEl.value = (negative ? "-" : "") + intFormatted + decPart;
+    }
+
+    document.querySelectorAll(".comma-input").forEach((el) => {
+      formatInputWithCommas(el);
+      el.addEventListener("input", () => formatInputWithCommas(el));
+      el.addEventListener("blur", () => {
+        const parsed = parseFormattedNum(el.value);
+        if (!isNaN(parsed)) {
+          el.value = parsed.toLocaleString("en-US", { maximumFractionDigits: 4 });
+        }
+      });
+    });
 
     async function fetchRates() {
       const startDate = document.getElementById("startDate").value;
@@ -183,7 +220,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "조회 실패");
 
-        metaEl.textContent = `기간: ${data.start_date} ~ ${data.end_date} | 조회 건수: ${comma(data.count)}일`;
+        metaEl.textContent = `기간: ${data.start_date} ~ ${data.end_date} | 조회 건수: ${displayNum(data.count)}일`;
 
         if (!data.rows.length) {
           wrapEl.innerHTML = "<p>해당 기간에 조회된 데이터가 없습니다.</p>";
@@ -201,10 +238,10 @@
           for (const r of data.rows) {
             html += `<tr>
               <td>${r.date}</td>
-              <td>${comma(r.usd_krw)}</td>
-              <td>${comma(r.jpy100_krw)}</td>
-              <td>${comma(r.jpy_krw)}</td>
-              <td>${comma(r.usd_jpy)}</td>
+              <td>${displayNum(r.usd_krw)}</td>
+              <td>${displayNum(r.jpy100_krw)}</td>
+              <td>${displayNum(r.jpy_krw)}</td>
+              <td>${displayNum(r.usd_jpy)}</td>
             </tr>`;
           }
           html += "</tbody></table>";
@@ -219,8 +256,8 @@
           for (const r of data.rows) {
             html += `<tr>
               <td>${r.date}</td>
-              ${keys.map(k => `<td>${comma(r.rates[k])}</td>`).join("")}
-              <td>${comma(r.usd_jpy)}</td>
+              ${keys.map(k => `<td>${displayNum(r.rates[k])}</td>`).join("")}
+              <td>${displayNum(r.usd_jpy)}</td>
             </tr>`;
           }
           html += "</tbody></table>";
@@ -236,12 +273,21 @@
       const errEl = document.getElementById("tradeError");
       errEl.textContent = "";
 
+      const jpyVal = parseFormattedNum(document.getElementById("jpyTotalPrice").value);
+      const usdVal = parseFormattedNum(document.getElementById("usdTotalPrice").value);
+      const expVal = parseFormattedNum(document.getElementById("otherExpenses").value);
+
+      if (isNaN(jpyVal) || isNaN(usdVal)) {
+        errEl.textContent = "엔화 매입금액과 달러 매출금액을 올바르게 입력해 주세요.";
+        return;
+      }
+
       const body = {
-        jpy_total_price: parseFloat(document.getElementById("jpyTotalPrice").value),
+        jpy_total_price: jpyVal,
         purchase_date: document.getElementById("purchaseDate").value,
-        usd_total_price: parseFloat(document.getElementById("usdTotalPrice").value),
+        usd_total_price: usdVal,
         sales_date: document.getElementById("salesDate").value,
-        other_expenses_krw: parseFloat(document.getElementById("otherExpenses").value) || 0
+        other_expenses_krw: isNaN(expVal) ? 0 : expVal
       };
 
       try {
@@ -254,17 +300,18 @@
         if (!res.ok) throw new Error(data.detail || "계산 실패");
 
         const rawProfit = Number(data.net_profit_raw ?? String(data.net_profit).replace(/,/g, ""));
-        const prefix = rawProfit > 0 ? "+" : "";
+        const profitStr = displayNum(data.net_profit);
+        const prefix = rawProfit > 0 && !profitStr.startsWith("+") ? "+" : "";
 
         document.getElementById("tradeResults").style.display = "block";
-        document.getElementById("resJpyTotal").textContent = `¥${comma(data.total_jpy_purchase)}`;
-        document.getElementById("resJpyRate").textContent = `${comma(data.applied_jpy100_rate)} 원/100엔`;
-        document.getElementById("resKrwPurchase").textContent = `${comma(data.krw_purchase)} 원`;
-        document.getElementById("resUsdTotal").textContent = `$${comma(data.total_usd_sales)}`;
-        document.getElementById("resUsdRate").textContent = `${comma(data.applied_usd_rate)} 원/USD`;
-        document.getElementById("resKrwSales").textContent = `${comma(data.krw_sales)} 원`;
-        document.getElementById("resNetProfit").textContent = `${prefix}${comma(data.net_profit)} 원`;
-        document.getElementById("resMarginRate").textContent = `${comma(data.margin_rate)}%`;
+        document.getElementById("resJpyTotal").textContent = `¥${displayNum(data.total_jpy_purchase)}`;
+        document.getElementById("resJpyRate").textContent = `${displayNum(data.applied_jpy100_rate)} 원/100엔`;
+        document.getElementById("resKrwPurchase").textContent = `${displayNum(data.krw_purchase)} 원`;
+        document.getElementById("resUsdTotal").textContent = `$${displayNum(data.total_usd_sales)}`;
+        document.getElementById("resUsdRate").textContent = `${displayNum(data.applied_usd_rate)} 원/USD`;
+        document.getElementById("resKrwSales").textContent = `${displayNum(data.krw_sales)} 원`;
+        document.getElementById("resNetProfit").textContent = `${prefix}${profitStr} 원`;
+        document.getElementById("resMarginRate").textContent = `${displayNum(data.margin_rate)}%`;
 
         const profitCard = document.getElementById("profitCard");
         profitCard.className = "card " + (rawProfit >= 0 ? "profit-positive" : "profit-negative");
@@ -274,15 +321,15 @@
         const row = `<tr>
           <td>${title}</td>
           <td>${data.purchase_date}</td>
-          <td>¥${comma(data.total_jpy_purchase)}</td>
-          <td>${comma(data.applied_jpy100_rate)}원</td>
-          <td>${comma(data.krw_purchase)}원</td>
+          <td>¥${displayNum(data.total_jpy_purchase)}</td>
+          <td>${displayNum(data.applied_jpy100_rate)}원</td>
+          <td>${displayNum(data.krw_purchase)}원</td>
           <td>${data.sales_date}</td>
-          <td>$${comma(data.total_usd_sales)}</td>
-          <td>${comma(data.applied_usd_rate)}원</td>
-          <td>${comma(data.krw_sales)}원</td>
-          <td style="color:${rawProfit >= 0 ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prefix}${comma(data.net_profit)}원</td>
-          <td>${comma(data.margin_rate)}%</td>
+          <td>$${displayNum(data.total_usd_sales)}</td>
+          <td>${displayNum(data.applied_usd_rate)}원</td>
+          <td>${displayNum(data.krw_sales)}원</td>
+          <td style="color:${rawProfit >= 0 ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prefix}${profitStr}원</td>
+          <td>${displayNum(data.margin_rate)}%</td>
         </tr>`;
         tbody.innerHTML = row + tbody.innerHTML;
       } catch (err) {
