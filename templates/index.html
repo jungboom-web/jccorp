@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & 환율 통합 대시보드</title>
+  <title>무역 손익 정산 & 환율 통합 대시보드 (기업은행 마감환율)</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
-    .container { max-width: 1100px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .container { max-width: 1120px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
     h1 { margin-top: 0; font-size: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; color: #1e293b; }
+    .badge { display: inline-block; background: #dbeafe; color: #1d4ed8; font-size: 0.78rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-left: 8px; vertical-align: middle; }
     .section-title { font-size: 1.15rem; font-weight: 700; margin-top: 32px; margin-bottom: 14px; color: #334155; border-left: 4px solid #2563eb; padding-left: 10px; }
-    
+
     .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; background: #f1f5f9; padding: 16px; border-radius: 10px; margin-bottom: 16px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 16px; }
-    
+
     label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 6px; color: #334155; font-weight: 600; }
     input, select, button { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
     input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
@@ -32,7 +33,7 @@
 
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
     th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-variant-numeric: tabular-nums; }
-    th:first-child, td:first-child { text-align: left; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
     th { background: #f1f5f9; font-weight: 600; color: #334155; }
     .meta { font-size: 0.85rem; color: #64748b; margin-bottom: 8px; }
     .error { color: #dc2626; font-weight: 600; margin-top: 8px; }
@@ -41,18 +42,14 @@
 </head>
 <body>
   <div class="container">
-    <h1>무역 손익 정산 & 환율 통합 대시보드</h1>
-    
-    <!-- 1. 상단: 날짜별 환율 조회 -->
-    <div class="section-title">1. 날짜별 환율 조회 (USD / JPY / KRW)</div>
+    <h1>무역 손익 정산 & 환율 통합 대시보드 <span class="badge">기업은행 마감환율</span></h1>
+
+    <!-- 1. 상단: 날짜별 환율 조회 (D-1, D-2 두 건 표시 / 기업은행 마감환율) -->
+    <div class="section-title">1. 날짜별 환율 조회 (D-1 · D-2 / 기업은행 마감환율)</div>
     <div class="controls">
       <label>
-        시작일
-        <input type="date" id="startDate" value="{{ default_start }}" />
-      </label>
-      <label>
-        종료일
-        <input type="date" id="endDate" value="{{ default_end }}" />
+        기준일 (D-1, D-2 자동 산출)
+        <input type="date" id="endDate" value="{{ default_date }}" />
       </label>
       <label>
         기준 통화
@@ -70,8 +67,8 @@
 
     <hr />
 
-    <!-- 2. 하단: 무역 손익 정산기 (수량 제외, 총액 기준) -->
-    <div class="section-title">2. 무역 손익 정산 (엔화 매입 / 달러 매출 월말 마감 적용)</div>
+    <!-- 2. 하단: 무역 손익 정산기 (기업은행 마감환율 적용) -->
+    <div class="section-title">2. 무역 손익 정산 (기업은행 마감환율 · 천단위 콤마 적용)</div>
     <div class="form-grid">
       <label>
         품목명 / 메모
@@ -82,7 +79,7 @@
         <input type="text" inputmode="decimal" class="num-input comma-input" id="jpyTotalPrice" value="500,000" />
       </label>
       <label>
-        매입 일자 (월말 마감 환율 자동조회)
+        매입 일자 (기업은행 마감환율 적용)
         <input type="date" id="purchaseDate" value="{{ default_date }}" />
       </label>
       <label>
@@ -90,7 +87,7 @@
         <input type="text" inputmode="decimal" class="num-input comma-input" id="usdTotalPrice" value="5,500" />
       </label>
       <label>
-        매출 일자 (월말 마감 환율 자동조회)
+        매출 일자 (기업은행 마감환율 적용)
         <input type="date" id="salesDate" value="{{ default_date }}" />
       </label>
       <label>
@@ -108,7 +105,7 @@
           <div class="val" id="resJpyTotal">¥0</div>
         </div>
         <div class="card">
-          <div class="title">매입월말 엔화환율</div>
+          <div class="title">매입월말 엔화환율 (기업은행 마감)</div>
           <div class="val" id="resJpyRate">- 원/100엔</div>
         </div>
         <div class="card">
@@ -120,7 +117,7 @@
           <div class="val" id="resUsdTotal">$0</div>
         </div>
         <div class="card">
-          <div class="title">매출월말 달러환율</div>
+          <div class="title">매출월말 달러환율 (기업은행 마감)</div>
           <div class="val" id="resUsdRate">- 원/USD</div>
         </div>
         <div class="card">
@@ -144,11 +141,11 @@
             <th>품목명</th>
             <th>매입일</th>
             <th>엔화 총액</th>
-            <th>매입월말 환율</th>
+            <th>매입월말 환율 (기업은행 마감)</th>
             <th>원화 매입금</th>
             <th>매출일</th>
             <th>달러 총액</th>
-            <th>매출월말 환율</th>
+            <th>매출월말 환율 (기업은행 마감)</th>
             <th>원화 매출금</th>
             <th>확정 손익</th>
             <th>마진율</th>
@@ -160,17 +157,19 @@
   </div>
 
   <script>
-    function comma(val) {
+    function displayNum(val) {
       if (val === null || val === undefined || val === "") return "-";
-      const num = Number(String(val).replace(/,/g, "").trim());
-      if (isNaN(num)) return val;
+      const str = String(val).trim();
+      if (str.includes(",")) return str;
+      const num = Number(str);
+      if (isNaN(num)) return str;
       return num.toLocaleString("en-US", { maximumFractionDigits: 4 });
     }
 
     function parseFormattedNum(str) {
       if (str === null || str === undefined) return NaN;
       const cleaned = String(str).replace(/,/g, "").trim();
-      if (cleaned === "") return NaN;
+      if (cleaned === "" || cleaned === "-") return NaN;
       return parseFloat(cleaned);
     }
 
@@ -185,17 +184,23 @@
       const parts = sanitized.split(".");
       const intPartRaw = parts[0].replace(/^0+(?=\d)/, "") || "0";
       const intFormatted = Number(intPartRaw).toLocaleString("en-US");
-      const decPart = parts.length > 1 ? "." + parts.slice(1).join("") : "";
+      const hasTrailingDot = raw.endsWith(".") && parts.length === 1;
+      const decPart = parts.length > 1 ? "." + parts.slice(1).join("") : (hasTrailingDot ? "." : "");
       inputEl.value = (negative ? "-" : "") + intFormatted + decPart;
     }
 
     document.querySelectorAll(".comma-input").forEach((el) => {
       formatInputWithCommas(el);
       el.addEventListener("input", () => formatInputWithCommas(el));
+      el.addEventListener("blur", () => {
+        const parsed = parseFormattedNum(el.value);
+        if (!isNaN(parsed)) {
+          el.value = parsed.toLocaleString("en-US", { maximumFractionDigits: 4 });
+        }
+      });
     });
 
     async function fetchRates() {
-      const startDate = document.getElementById("startDate").value;
       const endDate = document.getElementById("endDate").value;
       const base = document.getElementById("baseCurrency").value;
       const errorEl = document.getElementById("error");
@@ -203,52 +208,62 @@
       const wrapEl = document.getElementById("tableWrap");
 
       errorEl.textContent = "";
-      metaEl.textContent = "불러오는 중...";
+      metaEl.textContent = "기업은행 마감환율(D-1, D-2) 불러오는 중...";
 
       try {
-        const params = new URLSearchParams({ start_date: startDate, end_date: endDate, base });
+        const params = new URLSearchParams({ end_date: endDate, base });
         const res = await fetch(`/api/rates?${params.toString()}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "조회 실패");
 
-        metaEl.textContent = `기간: ${data.start_date} ~ ${data.end_date} | 조회 건수: ${comma(data.count)}일`;
+        const rows = (data.rows || []).slice(0, 2);
+        const countFormatted = data.count_formatted || displayNum(rows.length);
+        metaEl.textContent = `기준: 기업은행 마감환율 | 조회 대상: D-1 ~ D-2 (${data.start_date} ~ ${data.end_date}) | 조회 건수: ${countFormatted}건`;
 
-        if (!data.rows.length) {
-          wrapEl.innerHTML = "<p>해당 기간에 조회된 데이터가 없습니다.</p>";
+        if (!rows.length) {
+          wrapEl.innerHTML = "<p>해당 기간에 조회된 기업은행 마감환율 데이터가 없습니다.</p>";
           return;
         }
 
         if (data.base === "KRW") {
           let html = `<table><thead><tr>
+            <th>구분</th>
             <th>날짜</th>
-            <th>1 USD (원)</th>
-            <th>100 JPY (원)</th>
-            <th>1 JPY (원)</th>
+            <th>환율 기준</th>
+            <th>1 USD (원, 기업은행 마감)</th>
+            <th>100 JPY (원, 기업은행 마감)</th>
+            <th>1 JPY (원, 기업은행 마감)</th>
             <th>달러 대비 엔화 (1 USD = JPY)</th>
           </tr></thead><tbody>`;
-          for (const r of data.rows) {
+          for (const r of rows) {
             html += `<tr>
+              <td><strong>${r.gubun || "-"}</strong></td>
               <td>${r.date}</td>
-              <td>${comma(r.usd_krw)}</td>
-              <td>${comma(r.jpy100_krw)}</td>
-              <td>${comma(r.jpy_krw)}</td>
-              <td>${comma(r.usd_jpy)}</td>
+              <td>${r.rate_type || "기업은행 마감환율"}</td>
+              <td>${displayNum(r.usd_krw)}</td>
+              <td>${displayNum(r.jpy100_krw)}</td>
+              <td>${displayNum(r.jpy_krw)}</td>
+              <td>${displayNum(r.usd_jpy)}</td>
             </tr>`;
           }
           html += "</tbody></table>";
           wrapEl.innerHTML = html;
         } else {
-          const keys = Object.keys(data.rows[0].rates || {});
+          const keys = Object.keys(rows[0].rates || {});
           let html = `<table><thead><tr>
+            <th>구분</th>
             <th>날짜</th>
-            ${keys.map(k => `<th>1 ${data.base} → ${k}</th>`).join("")}
+            <th>환율 기준</th>
+            ${keys.map(k => `<th>1 ${data.base} → ${k} (기업은행 마감)</th>`).join("")}
             <th>달러 대비 엔화 (1 USD = JPY)</th>
           </tr></thead><tbody>`;
-          for (const r of data.rows) {
+          for (const r of rows) {
             html += `<tr>
+              <td><strong>${r.gubun || "-"}</strong></td>
               <td>${r.date}</td>
-              ${keys.map(k => `<td>${comma(r.rates[k])}</td>`).join("")}
-              <td>${comma(r.usd_jpy)}</td>
+              <td>${r.rate_type || "기업은행 마감환율"}</td>
+              ${keys.map(k => `<td>${displayNum(r.rates[k])}</td>`).join("")}
+              <td>${displayNum(r.usd_jpy)}</td>
             </tr>`;
           }
           html += "</tbody></table>";
@@ -291,17 +306,18 @@
         if (!res.ok) throw new Error(data.detail || "계산 실패");
 
         const rawProfit = Number(data.net_profit_raw ?? String(data.net_profit).replace(/,/g, ""));
-        const prefix = rawProfit > 0 ? "+" : "";
+        const profitStr = displayNum(data.net_profit);
+        const prefix = rawProfit > 0 && !profitStr.startsWith("+") ? "+" : "";
 
         document.getElementById("tradeResults").style.display = "block";
-        document.getElementById("resJpyTotal").textContent = `¥${comma(data.total_jpy_purchase)}`;
-        document.getElementById("resJpyRate").textContent = `${comma(data.applied_jpy100_rate)} 원/100엔`;
-        document.getElementById("resKrwPurchase").textContent = `${comma(data.krw_purchase)} 원`;
-        document.getElementById("resUsdTotal").textContent = `$${comma(data.total_usd_sales)}`;
-        document.getElementById("resUsdRate").textContent = `${comma(data.applied_usd_rate)} 원/USD`;
-        document.getElementById("resKrwSales").textContent = `${comma(data.krw_sales)} 원`;
-        document.getElementById("resNetProfit").textContent = `${prefix}${comma(data.net_profit)} 원`;
-        document.getElementById("resMarginRate").textContent = `${comma(data.margin_rate)}%`;
+        document.getElementById("resJpyTotal").textContent = `¥${displayNum(data.total_jpy_purchase)}`;
+        document.getElementById("resJpyRate").textContent = `${displayNum(data.applied_jpy100_rate)} 원/100엔`;
+        document.getElementById("resKrwPurchase").textContent = `${displayNum(data.krw_purchase)} 원`;
+        document.getElementById("resUsdTotal").textContent = `$${displayNum(data.total_usd_sales)}`;
+        document.getElementById("resUsdRate").textContent = `${displayNum(data.applied_usd_rate)} 원/USD`;
+        document.getElementById("resKrwSales").textContent = `${displayNum(data.krw_sales)} 원`;
+        document.getElementById("resNetProfit").textContent = `${prefix}${profitStr} 원`;
+        document.getElementById("resMarginRate").textContent = `${displayNum(data.margin_rate)}%`;
 
         const profitCard = document.getElementById("profitCard");
         profitCard.className = "card " + (rawProfit >= 0 ? "profit-positive" : "profit-negative");
@@ -311,15 +327,15 @@
         const row = `<tr>
           <td>${title}</td>
           <td>${data.purchase_date}</td>
-          <td>¥${comma(data.total_jpy_purchase)}</td>
-          <td>${comma(data.applied_jpy100_rate)}원</td>
-          <td>${comma(data.krw_purchase)}원</td>
+          <td>¥${displayNum(data.total_jpy_purchase)}</td>
+          <td>${displayNum(data.applied_jpy100_rate)}원</td>
+          <td>${displayNum(data.krw_purchase)}원</td>
           <td>${data.sales_date}</td>
-          <td>$${comma(data.total_usd_sales)}</td>
-          <td>${comma(data.applied_usd_rate)}원</td>
-          <td>${comma(data.krw_sales)}원</td>
-          <td style="color:${rawProfit >= 0 ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prefix}${comma(data.net_profit)}원</td>
-          <td>${comma(data.margin_rate)}%</td>
+          <td>$${displayNum(data.total_usd_sales)}</td>
+          <td>${displayNum(data.applied_usd_rate)}원</td>
+          <td>${displayNum(data.krw_sales)}원</td>
+          <td style="color:${rawProfit >= 0 ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prefix}${profitStr}원</td>
+          <td>${displayNum(data.margin_rate)}%</td>
         </tr>`;
         tbody.innerHTML = row + tbody.innerHTML;
       } catch (err) {
