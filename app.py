@@ -132,23 +132,23 @@ async def get_rates(
             usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
             jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
 
-            row["usd_krw"] = f"{round(usd_krw, 2):,}" if usd_krw else None
-            row["jpy_krw"] = f"{round(jpy_krw, 4):,}" if jpy_krw else None
-            row["jpy100_krw"] = f"{round(jpy_krw * 100, 2):,}" if jpy_krw else None
-            row["usd_jpy"] = f"{round(jpy_per_krw / usd_per_krw, 2):,}" if (usd_per_krw and jpy_per_krw) else None
+            row["usd_krw"] = round(usd_krw, 2) if usd_krw else None
+            row["jpy_krw"] = round(jpy_krw, 4) if jpy_krw else None
+            row["jpy100_krw"] = round(jpy_krw * 100, 2) if jpy_krw else None
+            row["usd_jpy"] = round(jpy_per_krw / usd_per_krw, 2) if (usd_per_krw and jpy_per_krw) else None
         elif base_currency == "USD":
             jpy_per_usd = day_data.get("JPY")
             krw_per_usd = day_data.get("KRW")
             row["rates"] = day_data
-            row["usd_jpy"] = f"{round(jpy_per_usd, 2):,}" if jpy_per_usd else None
-            row["jpy100_krw"] = f"{round((krw_per_usd / jpy_per_usd) * 100, 2):,}" if (krw_per_usd and jpy_per_usd) else None
+            row["usd_jpy"] = round(jpy_per_usd, 2) if jpy_per_usd else None
+            row["jpy100_krw"] = round((krw_per_usd / jpy_per_usd) * 100, 2) if (krw_per_usd and jpy_per_usd) else None
         else:
             jpy_per_eur = day_data.get("JPY")
             usd_per_eur = day_data.get("USD")
             krw_per_eur = day_data.get("KRW")
             row["rates"] = day_data
-            row["usd_jpy"] = f"{round(jpy_per_eur / usd_per_eur, 2):,}" if (jpy_per_eur and usd_per_eur) else None
-            row["jpy100_krw"] = f"{round((krw_per_eur / jpy_per_eur) * 100, 2):,}" if (krw_per_eur and jpy_per_eur) else None
+            row["usd_jpy"] = round(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = round((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
@@ -163,12 +163,14 @@ async def get_rates(
 
 @app.post("/api/calculate-trade")
 async def calculate_trade(req: TradeRequest):
+    # 1. 매입일 속한 달의 월말 마감 엔화 환율 (100엔당 원화)
     jpy_per_krw = await get_month_end_rate(req.purchase_date, "KRW", "JPY")
     applied_jpy100_rate = round((1.0 / jpy_per_krw) * 100, 2)
 
     total_jpy_purchase = req.jpy_total_price
     krw_purchase = total_jpy_purchase * (applied_jpy100_rate / 100.0)
 
+    # 2. 매출일 속한 달의 월말 마감 달러 환율 (1달러당 원화)
     usd_per_krw = await get_month_end_rate(req.sales_date, "KRW", "USD")
     applied_usd_rate = round(1.0 / usd_per_krw, 2)
 
