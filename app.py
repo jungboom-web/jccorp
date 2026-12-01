@@ -8,36 +8,53 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-app = FastAPI(title="USD & JPY Trade Profit & Exchange Rate Calculator")
+app = FastAPI(title="IBK Trade Profit & Exchange Rate Calculator")
 templates = Jinja2Templates(directory="templates")
 
 FRANKFURTER_BASE = "https://api.frankfurter.app"
+RATE_LABEL = "기업은행 일반고시환율 매매기준율"
 
 
 class TradeRequest(BaseModel):
-    jpy_total_price: float      # 엔화 총 매입금액 (수량 없이 총액 기준)
-    purchase_date: str          # YYYY-MM-DD (매입일)
-    usd_total_price: float      # 달러 총 매출금액 (수량 없이 총액 기준)
-    sales_date: str             # YYYY-MM-DD (매출일)
+    jpy_total_price: float
+    purchase_date: str
+    usd_total_price: float
+    sales_date: str
     other_expenses_krw: Optional[float] = 0.0
+    rate_type: Optional[str] = RATE_LABEL
 
 
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
     if val is None:
         return None
-    return f"{round(val, decimals):,}"
+    if decimals == 0:
+        return f"{round(val):,}"
+    return f"{round(val, decimals):,.{decimals}f}"
+
+
+def get_previous_business_days(ref_date: date, count: int = 2) -> list[date]:
+    """
+    기준일(ref_date) 미만(이전) 일자 중 주말(토, 일)을 제외한 영업일 N개 반환
+    """
+    business_days = []
+    curr = ref_date - timedelta(days=1)
+    while len(business_days) < count:
+        if curr.weekday() < 5:  # 월(0) ~ 금(4)
+            business_days.append(curr)
+        curr -= timedelta(days=1)
+    return business_days
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     today = date.today()
-    default_start = today - timedelta(days=14)
+    default_start = (today - timedelta(days=14)).isoformat()
     default_date = today.isoformat()
     return templates.TemplateResponse(
         "index.html",
         {
             "request": request,
-            "default_start": default_start.isoformat(),
+            "default_start": default_start,
             "default_end": today.isoformat(),
             "default_date": default_date,
         },
@@ -72,27 +89,26 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
 
-    if resp.status_code != 200:
-        raise HTTPException(status_code=502, detail="월말 마감 환율 정보를 가져오지 못했습니다.")
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail="월말 고시환율 정보를 가져오지 못했습니다.")
 
-    payload = resp.json()
-    rates = payload.get("rates", {})
-    if not rates:
-        raise HTTPException(status_code=404, detail="해당 기간의 고시 환율 데이터가 없습니다.")
+        payload = resp.json()
+        rates = payload.get("rates", {})
+        if not rates:
+            raise HTTPException(status_code=404, detail="해당 기간의 고시 환율 데이터가 없습니다.")
 
-    last_date = sorted(rates.keys())[-1]
-    rate_val = rates[last_date].get(to_curr)
+        last_date = sorted(rates.keys())[-1]
+        rate_val = rates[last_date].get(to_curr)
 
-    if not rate_val:
-        raise HTTPException(status_code=502, detail=f"{to_curr} 환율 정보를 가져올 수 없습니다.")
+        if not rate_val:
+            raise HTTPException(status_code=502, detail=f"{to_curr} 환율 정보를 가져올 수 없습니다.")
 
-    return rate_val
+        return rate_val
 
 
 @app.get("/api/rates")
 async def get_rates(
-    start_date: Optional[str] = Query(default=None, description="YYYY-MM-DD"),
-    end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD"),
+    end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD (기준일)"),
     base: str = Query(default="KRW", min_length=3, max_length=3),
 ):
     base_currency = base.upper()
@@ -100,16 +116,27 @@ async def get_rates(
         raise HTTPException(status_code=400, detail="지원하지 않는 기준 통화입니다. (KRW, USD, EUR 중 선택)")
 
     today = date.today()
-    s_date = start_date or (today - timedelta(days=14)).isoformat()
-    e_date = end_date or today.isoformat()
+    try:
+        target_end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+    except ValueError:
+        raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-    if s_date > e_date:
-        raise HTTPException(status_code=400, detail="시작일이 종료일보다 늦을 수 없습니다.")
+    # 주말 제외 직전 2 영업일 산출 (D-1, D-2)
+    b_days = get_previous_business_days(target_end_date, count=2)
+    d1_date = b_days[0]
+    d2_date = b_days[1]
+
+    s_date = d2_date.isoformat()
+    e_date = d1_date.isoformat()
+
+    # API 조회 범위 (공휴일 대비 여유있게 조회)
+    fetch_start = (d2_date - timedelta(days=7)).isoformat()
+    fetch_end = target_end_date.isoformat()
 
     targets = [c for c in ["USD", "JPY", "KRW"] if c != base_currency]
     symbols_param = ",".join(targets)
 
-    url = f"{FRANKFURTER_BASE}/{s_date}..{e_date}"
+    url = f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}"
     params = {
         "from": base_currency,
         "to": symbols_param,
@@ -118,19 +145,38 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
 
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail=f"환율 데이터를 불러오지 못했습니다. (상태코드: {resp.status_code})",
-        )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=f"환율 데이터를 불러오지 못했습니다. (상태코드: {resp.status_code})",
+            )
 
-    payload = resp.json()
-    raw_rates: dict = payload.get("rates", {})
+        payload = resp.json()
+        raw_rates: dict = payload.get("rates", {})
 
+    sorted_dates = sorted(raw_rates.keys(), reverse=True)
+    valid_dates = [d for d in sorted_dates if d <= target_end_date.isoformat()]
+
+    # D-1, D-2 영업일 날짜 매칭
+    target_d1_str = d1_date.isoformat()
+    target_d2_str = d2_date.isoformat()
+
+    d1_match = target_d1_str if target_d1_str in raw_rates else (valid_dates[0] if len(valid_dates) > 0 else None)
+    d2_match = target_d2_str if target_d2_str in raw_rates else (valid_dates[1] if len(valid_dates) > 1 else None)
+
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
     rows = []
-    for d in sorted(raw_rates.keys(), reverse=True):
+
+    for gubun, d in target_items:
+        if not d or d not in raw_rates:
+            continue
+
         day_data = raw_rates[d]
-        row = {"date": d}
+        row = {
+            "gubun": gubun,
+            "date": d,
+            "rate_type": RATE_LABEL
+        }
 
         if base_currency == "KRW":
             usd_per_krw = day_data.get("USD")
@@ -158,11 +204,14 @@ async def get_rates(
 
         rows.append(row)
 
+    count_val = len(rows)
     return {
         "base": base_currency,
+        "rate_type": RATE_LABEL,
         "start_date": s_date,
         "end_date": e_date,
-        "count": len(rows),
+        "count": count_val,
+        "count_formatted": fmt_num(count_val, 0),
         "rows": rows,
     }
 
@@ -186,18 +235,19 @@ async def calculate_trade(req: TradeRequest):
     margin_rate = (net_profit / krw_sales * 100.0) if krw_sales > 0 else 0.0
 
     return {
+        "rate_type": req.rate_type or RATE_LABEL,
         "purchase_date": req.purchase_date,
         "sales_date": req.sales_date,
-        "applied_jpy100_rate": f"{applied_jpy100_rate:,}",
-        "applied_usd_rate": f"{applied_usd_rate:,}",
-        "total_jpy_purchase": f"{round(total_jpy_purchase, 2):,}",
-        "krw_purchase": f"{round(krw_purchase, 0):,.0f}",
-        "total_usd_sales": f"{round(total_usd_sales, 2):,}",
-        "krw_sales": f"{round(krw_sales, 0):,.0f}",
-        "other_expenses": f"{round(other_expenses, 0):,.0f}",
+        "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
+        "applied_usd_rate": fmt_num(applied_usd_rate, 2),
+        "total_jpy_purchase": fmt_num(total_jpy_purchase, 2),
+        "krw_purchase": fmt_num(krw_purchase, 0),
+        "total_usd_sales": fmt_num(total_usd_sales, 2),
+        "krw_sales": fmt_num(krw_sales, 0),
+        "other_expenses": fmt_num(other_expenses, 0),
+        "net_profit": fmt_num(net_profit, 0),
         "net_profit_raw": round(net_profit, 0),
-        "net_profit": f"{round(net_profit, 0):,.0f}",
-        "margin_rate": f"{round(margin_rate, 2):,}",
+        "margin_rate": fmt_num(margin_rate, 2),
     }
 
 
