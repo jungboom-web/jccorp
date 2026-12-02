@@ -10,7 +10,14 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 app = FastAPI(title="Trade Profit & Exchange Rate Calculator (서울 외환시장 기준가)")
-templates = Jinja2Templates(directory="templates")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+
+if os.path.exists(TEMPLATES_DIR):
+    templates = Jinja2Templates(directory=TEMPLATES_DIR)
+else:
+    templates = Jinja2Templates(directory=BASE_DIR)
 
 FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
@@ -51,15 +58,28 @@ async def home(request: Request):
     default_start = b_days[1].isoformat() if len(b_days) > 1 else (today - timedelta(days=14)).isoformat()
     default_end = b_days[0].isoformat() if len(b_days) > 0 else today.isoformat()
     default_date = today.isoformat()
-    return templates.TemplateResponse(
-        "index.html",
-        {
-            "request": request,
-            "default_start": default_start,
-            "default_end": default_end,
-            "default_date": default_date,
-        },
-    )
+
+    # templates 디렉토리 내부 index.html 검색 후 루트 index.html 예외 처리
+    index_path_tmpl = os.path.join(TEMPLATES_DIR, "index.html")
+    index_path_root = os.path.join(BASE_DIR, "index.html")
+
+    if os.path.exists(index_path_tmpl):
+        return templates.TemplateResponse(
+            "index.html",
+            {
+                "request": request,
+                "default_start": default_start,
+                "default_end": default_end,
+                "default_date": default_date,
+            },
+        )
+    elif os.path.exists(index_path_root):
+        with open(index_path_root, "r", encoding="utf-8") as f:
+            content = f.read()
+        content = content.replace("{{ default_date }}", default_date)
+        return HTMLResponse(content=content)
+    else:
+        raise HTTPException(status_code=500, detail="index.html 파일을 찾을 수 없습니다. templates/index.html 경로를 확인해 주세요.")
 
 
 @app.get("/health")
@@ -289,9 +309,9 @@ async def calculate_trade(req: TradeRequest):
         "sales_date": req.sales_date,
         "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
         "applied_usd_rate": fmt_num(applied_usd_rate, 2),
-        "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),  # 엔화 소수점 3자리
+        "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),
         "krw_purchase": fmt_num(krw_purchase, 0),
-        "total_usd_sales": fmt_num(total_usd_sales, 6),       # 달러 소수점 6자리
+        "total_usd_sales": fmt_num(total_usd_sales, 6),
         "krw_sales": fmt_num(krw_sales, 0),
         "other_expenses": fmt_num(other_expenses, 0),
         "net_profit": fmt_num(net_profit, 0),
