@@ -8,11 +8,11 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-app = FastAPI(title="IBK Trade Profit & Exchange Rate Calculator")
+app = FastAPI(title="Trade Profit & Exchange Rate Calculator (서울 외환시장 기준가)")
 templates = Jinja2Templates(directory="templates")
 
 FRANKFURTER_BASE = "https://api.frankfurter.app"
-RATE_LABEL = "기업은행 일반고시환율 매매기준율"
+RATE_LABEL = "서울 외환시장 기준가"
 
 
 class TradeRequest(BaseModel):
@@ -95,12 +95,12 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
         resp = await client.get(url, params=params)
 
         if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail="월말 고시환율 정보를 가져오지 못했습니다.")
+            raise HTTPException(status_code=502, detail="월말 서울 외환시장 기준가 정보를 가져오지 못했습니다.")
 
         payload = resp.json()
         rates = payload.get("rates", {})
         if not rates:
-            raise HTTPException(status_code=404, detail="해당 기간의 고시 환율 데이터가 없습니다.")
+            raise HTTPException(status_code=404, detail="해당 기간의 환율 데이터가 없습니다.")
 
         last_date = sorted(rates.keys())[-1]
         rate_val = rates[last_date].get(to_curr)
