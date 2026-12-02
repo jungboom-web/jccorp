@@ -54,7 +54,6 @@ def load_index_html(default_date: str) -> str:
                 content = f.read()
             return content.replace("{{ default_date }}", default_date)
     
-    # 만약 파일 탐색에 실패할 경우 내장 HTML 반환 (500 에러 방지)
     return f'''<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -66,6 +65,59 @@ def load_index_html(default_date: str) -> str:
   <p>기본 날짜: {default_date}</p>
 </body>
 </html>'''
+
+
+async def fetch_real_oil_prices(ref_date_str: str) -> dict:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"
+    }
+    
+    oil_result = {
+        "date": ref_date_str,
+        "wti": {"close": "75.00", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
+        "brent": {"close": "78.00", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
+    }
+    
+    try:
+        async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
+            wti_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d&range=5d")
+            brent_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d&range=5d")
+            
+            if wti_resp.status_code == 200:
+                meta = wti_resp.json()["chart"]["result"][0]["meta"]
+                price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
+                prev_close = meta.get("previousClose") or meta.get("chartPreviousClose")
+                if price and prev_close:
+                    diff = price - prev_close
+                    rate = (diff / prev_close) * 100
+                    sign = "+" if diff > 0 else ""
+                    oil_result["wti"] = {
+                        "close": fmt_num(price, 2),
+                        "change_val": f"{sign}{fmt_num(diff, 2)}",
+                        "change_rate": f"{sign}{fmt_num(rate, 2)}%",
+                        "is_up": diff > 0,
+                        "is_down": diff < 0
+                    }
+                    
+            if brent_resp.status_code == 200:
+                meta = brent_resp.json()["chart"]["result"][0]["meta"]
+                price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
+                prev_close = meta.get("previousClose") or meta.get("chartPreviousClose")
+                if price and prev_close:
+                    diff = price - prev_close
+                    rate = (diff / prev_close) * 100
+                    sign = "+" if diff > 0 else ""
+                    oil_result["brent"] = {
+                        "close": fmt_num(price, 2),
+                        "change_val": f"{sign}{fmt_num(diff, 2)}",
+                        "change_rate": f"{sign}{fmt_num(rate, 2)}%",
+                        "is_up": diff > 0,
+                        "is_down": diff < 0
+                    }
+    except Exception as e:
+        print(f"Oil price fetch error: {e}")
+        
+    return oil_result
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -208,23 +260,8 @@ async def get_rates(
             "is_down": change_val < 0,
         }
 
-    oil_summary = {
-        "date": d1_match or today.isoformat(),
-        "wti": {
-            "close": "86.00",
-            "change_val": "+3.60",
-            "change_rate": "+4.37%",
-            "is_up": True,
-            "is_down": False,
-        },
-        "brent": {
-            "close": "94.79",
-            "change_val": "+4.35",
-            "change_rate": "+4.81%",
-            "is_up": True,
-            "is_down": False,
-        },
-    }
+    # 실시간/최신 원유 시세 동적 연동 (WTI & 브렌트유)
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
 
     target_items = [("D-1", d1_match), ("D-2", d2_match)]
     rows = []
@@ -262,7 +299,7 @@ async def get_rates(
             krw_per_eur = day_data.get("KRW")
             row["rates"] = {k: fmt_num(v, 4) for k, v in day_data.items()}
             row["usd_jpy"] = fmt_num(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
-            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
