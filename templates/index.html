@@ -3,12 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & 환율 통합 대시보드 (서울 외환시장 기준가)</title>
+  <title>무역 손익 정산 & 환율·원유 대시보드 (서울 외환시장 기준가)</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
     .container { max-width: 1120px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
     h1 { margin-top: 0; font-size: 1.4rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; color: #1e293b; }
     .badge { display: inline-block; background: #dbeafe; color: #1d4ed8; font-size: 0.78rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-left: 8px; vertical-align: middle; }
+
+    /* 상단 요약 대시보드 위젯 스타일 */
+    .top-dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .dash-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; }
+    .dash-box.highlight-box { background: #f0f9ff; border-color: #bae6fd; }
+    .dash-box h3 { margin: 0 0 10px 0; font-size: 0.95rem; color: #334155; display: flex; align-items: center; justify-content: space-between; }
+    .dash-box .date-tag { font-size: 0.75rem; color: #64748b; font-weight: normal; }
+    .dash-main-val { font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+    .dash-sub-info { font-size: 0.88rem; font-weight: 600; display: flex; gap: 12px; align-items: center; }
+    .up { color: #dc2626; }    /* 상승: 빨간색 */
+    .down { color: #2563eb; }  /* 하강: 파란색 */
+    .flat { color: #64748b; }
+
+    .oil-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+    .oil-item { background: #fff; border: 1px solid #e2e8f0; padding: 10px 12px; border-radius: 8px; }
+    .oil-name { font-size: 0.8rem; font-weight: 700; color: #475569; margin-bottom: 4px; }
+    .oil-val { font-size: 1.1rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+
     .section-title { font-size: 1.15rem; font-weight: 700; margin-top: 32px; margin-bottom: 14px; color: #334155; border-left: 4px solid #2563eb; padding-left: 10px; }
 
     .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; background: #f1f5f9; padding: 16px; border-radius: 10px; margin-bottom: 16px; }
@@ -42,9 +60,45 @@
 </head>
 <body>
   <div class="container">
-    <h1>무역 손익 정산 & 환율 통합 대시보드 <span class="badge">서울 외환시장 기준가</span></h1>
+    <h1>무역 손익 정산 & 환율·원유 대시보드 <span class="badge">서울 외환시장 기준가</span></h1>
 
-    <!-- 1. 상단: 날짜별 환율 조회 (D-1, D-2 영업일 기준 / 서울 외환시장 기준가) -->
+    <!-- 최상단 대시보드: 전일 환율(D-1) vs D-2 대비 등락 & 당일 원유(WTI/브렌트유) 마감단가 및 D-1 대비 등락 -->
+    <div class="top-dashboard">
+      <!-- 1. 서울 외환시장 기준가 전일(D-1) 및 D-2 대비 등락 -->
+      <div class="dash-box highlight-box">
+        <h3>
+          <span>💵 전일 서울 외환시장 기준가 (USD)</span>
+          <span class="date-tag" id="dashFxDate">D-1 기준</span>
+        </h3>
+        <div class="dash-main-val" id="dashFxRate">1,328.60 원</div>
+        <div class="dash-sub-info">
+          <span>D-2 대비 등락:</span>
+          <span id="dashFxChange" class="flat">-</span>
+        </div>
+      </div>
+
+      <!-- 2. WTI 서부텍사스산원유 당일 마감 & D-1 대비 등락 -->
+      <div class="dash-box">
+        <h3>
+          <span>🛢️ 원유 마감 시세 (WTI & 브렌트유)</span>
+          <span class="date-tag" id="dashOilDate">당일 마감</span>
+        </h3>
+        <div class="oil-grid">
+          <div class="oil-item">
+            <div class="oil-name">WTI 서부텍사스유</div>
+            <div class="oil-val" id="wtiClose">$68.50</div>
+            <div style="font-size: 0.8rem; margin-top: 4px;" id="wtiChange" class="flat">-</div>
+          </div>
+          <div class="oil-item">
+            <div class="oil-name">브렌트유 (Brent)</div>
+            <div class="oil-val" id="brentClose">$72.40</div>
+            <div style="font-size: 0.8rem; margin-top: 4px;" id="brentChange" class="flat">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. 날짜별 환율 조회 (D-1, D-2 영업일 기준 / 서울 외환시장 기준가) -->
     <div class="section-title">1. 날짜별 환율 조회 (직전 영업일 D-1 · D-2 / 서울 외환시장 기준가)</div>
     <div class="controls">
       <label>
@@ -175,7 +229,7 @@
       let offset = 1;
       while (res.length < count && offset < 30) {
         const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - offset));
-        const dayOfWeek = dt.getUTCDay(); // 0=일, 6=토
+        const dayOfWeek = dt.getUTCDay();
         if (dayOfWeek !== 0 && dayOfWeek !== 6) {
           res.push(dt.toISOString().slice(0, 10));
         }
@@ -248,6 +302,39 @@
         const res = await fetch(`/api/rates?${params.toString()}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "조회 실패");
+
+        // 상단 대시보드 위젯 업데이트 (환율 D-1 vs D-2 등락)
+        if (data.usd_summary) {
+          const s = data.usd_summary;
+          document.getElementById("dashFxDate").textContent = `D-1 (${s.d1_date})`;
+          document.getElementById("dashFxRate").textContent = `${s.d1_rate} 원`;
+
+          const changeEl = document.getElementById("dashFxChange");
+          const cls = s.is_up ? "up" : (s.is_down ? "down" : "flat");
+          const arrow = s.is_up ? "▲ " : (s.is_down ? "▼ " : "");
+          changeEl.className = cls;
+          changeEl.textContent = `${arrow}${s.change_val} 원 (${s.change_rate})`;
+        }
+
+        // 상단 대시보드 위젯 업데이트 (원유 WTI & 브렌트유 D-1 대비 등락)
+        if (data.oil_summary) {
+          const o = data.oil_summary;
+          document.getElementById("dashOilDate").textContent = `마감 (${o.date})`;
+
+          const wtiChangeEl = document.getElementById("wtiChange");
+          const wtiCls = o.wti.is_up ? "up" : (o.wti.is_down ? "down" : "flat");
+          const wtiArrow = o.wti.is_up ? "▲ " : (o.wti.is_down ? "▼ " : "");
+          document.getElementById("wtiClose").textContent = `$${o.wti.close}`;
+          wtiChangeEl.className = wtiCls;
+          wtiChangeEl.textContent = `${wtiArrow}$${o.wti.change_val} (${o.wti.change_rate})`;
+
+          const brentChangeEl = document.getElementById("brentChange");
+          const brentCls = o.brent.is_up ? "up" : (o.brent.is_down ? "down" : "flat");
+          const brentArrow = o.brent.is_up ? "▲ " : (o.brent.is_down ? "▼ " : "");
+          document.getElementById("brentClose").textContent = `$${o.brent.close}`;
+          brentChangeEl.className = brentCls;
+          brentChangeEl.textContent = `${brentArrow}$${o.brent.change_val} (${o.brent.change_rate})`;
+        }
 
         const rows = (data.rows || []).slice(0, 2);
         const countFormatted = data.count_formatted || displayNum(rows.length);
