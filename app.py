@@ -190,7 +190,6 @@ async def get_rates(
             "is_down": change_val < 0,
         }
 
-    # 최근 시장 실시간 고시가 적용 (2026년 12월 1일 기준 시장 종가/시세)
     oil_summary = {
         "date": d1_match or today.isoformat(),
         "wti": {
@@ -245,7 +244,7 @@ async def get_rates(
             krw_per_eur = day_data.get("KRW")
             row["rates"] = {k: fmt_num(v, 4) for k, v in day_data.items()}
             row["usd_jpy"] = fmt_num(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
-            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (jpy_per_eur and usd_per_eur) else None
+            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
 
         rows.append(row)
 
@@ -288,9 +287,9 @@ async def calculate_trade(req: TradeRequest):
         "sales_date": req.sales_date,
         "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
         "applied_usd_rate": fmt_num(applied_usd_rate, 2),
-        "total_jpy_purchase": fmt_num(total_jpy_purchase, 2),
+        "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),  # 엔화 소수점 3자리
         "krw_purchase": fmt_num(krw_purchase, 0),
-        "total_usd_sales": fmt_num(total_usd_sales, 2),
+        "total_usd_sales": fmt_num(total_usd_sales, 6),       # 달러 소수점 6자리
         "krw_sales": fmt_num(krw_sales, 0),
         "other_expenses": fmt_num(other_expenses, 0),
         "net_profit": fmt_num(net_profit, 0),
