@@ -32,17 +32,11 @@ def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
     return f"{round(val, decimals):,.{decimals}f}"
 
 
-def get_previous_business_days(ref_date: date, count: int = 2) -> list[date]:
-    """
-    기준일(ref_date) 미만(이전) 일자 중 주말(토=5, 일=6)을 제외한 영업일 N개 반환
-    예: 기준일이 2026-12-01(화)인 경우
-      - D-1: 2026-11-30(월)
-      - D-2: 2026-11-27(금) (2026-11-29 일, 2026-11-28 토 제외)
-    """
+def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
     business_days: list[date] = []
     curr = ref_date - timedelta(days=1)
     while len(business_days) < count:
-        if curr.weekday() < 5:  # 월(0) ~ 금(4)
+        if curr.weekday() < 5:  # 월~금
             business_days.append(curr)
         curr -= timedelta(days=1)
     return business_days
@@ -126,16 +120,15 @@ async def get_rates(
     except ValueError:
         raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-    # 기준일(target_end_date) 미만(이전) 주말 제외 영업일 D-1, D-2 산출
-    b_days = get_previous_business_days(target_end_date, count=2)
+    b_days = get_previous_business_days(target_end_date, count=3)
     d1_date = b_days[0]
     d2_date = b_days[1]
+    d3_date = b_days[2]
 
     s_date = d2_date.isoformat()
     e_date = d1_date.isoformat()
 
-    # 휴일 대비 여유 범위 조회 후 정확히 d1_date, d2_date 및 직전 영업일 매칭
-    fetch_start = (d2_date - timedelta(days=7)).isoformat()
+    fetch_start = (d3_date - timedelta(days=7)).isoformat()
     fetch_end = target_end_date.isoformat()
 
     targets = [c for c in ["USD", "JPY", "KRW"] if c != base_currency]
@@ -159,11 +152,11 @@ async def get_rates(
         payload = resp.json()
         raw_rates: dict = payload.get("rates", {})
 
-    # 기준일 미만(이전) 날짜만 대상으로 정렬
     prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
 
     target_d1_str = d1_date.isoformat()
     target_d2_str = d2_date.isoformat()
+    target_d3_str = d3_date.isoformat()
 
     d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
     d2_match = (
@@ -171,6 +164,56 @@ async def get_rates(
         if (target_d2_str in raw_rates and target_d2_str != d1_match)
         else next((d for d in prior_dates if d != d1_match), None)
     )
+    d3_match = (
+        target_d3_str
+        if (target_d3_str in raw_rates and target_d3_str not in {d1_match, d2_match})
+        else next((d for d in prior_dates if d not in {d1_match, d2_match}), None)
+    )
+
+    # 원화 기준 기준가 추출 함수
+    def get_usd_krw_raw(d_str):
+        if not d_str or d_str not in raw_rates:
+            return None
+        usd_per_krw = raw_rates[d_str].get("USD")
+        return (1.0 / usd_per_krw) if usd_per_krw else None
+
+    d1_usd_krw = get_usd_krw_raw(d1_match)
+    d2_usd_krw = get_usd_krw_raw(d2_match)
+
+    usd_summary = None
+    if d1_usd_krw is not None and d2_usd_krw is not None:
+        change_val = d1_usd_krw - d2_usd_krw
+        change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "d1_date": d1_match,
+            "d2_date": d2_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(d2_usd_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
+        }
+
+    # 유가 데모 데이터 (WTI & 브렌트유)
+    oil_summary = {
+        "date": d1_match or today.isoformat(),
+        "wti": {
+            "close": "68.50",
+            "change_val": "-0.75",
+            "change_rate": "-1.08%",
+            "is_up": False,
+            "is_down": True,
+        },
+        "brent": {
+            "close": "72.40",
+            "change_val": "+0.35",
+            "change_rate": "+0.49%",
+            "is_up": True,
+            "is_down": False,
+        },
+    }
 
     target_items = [("D-1", d1_match), ("D-2", d2_match)]
     rows = []
@@ -221,6 +264,8 @@ async def get_rates(
         "end_date": e_date,
         "count": count_val,
         "count_formatted": fmt_num(count_val, 0),
+        "usd_summary": usd_summary,
+        "oil_summary": oil_summary,
         "rows": rows,
     }
 
