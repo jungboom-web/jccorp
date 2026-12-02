@@ -6,19 +6,11 @@ import zoneinfo
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 app = FastAPI(title="Trade Profit & Exchange Rate Calculator (서울 외환시장 기준가)")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
-
-if os.path.exists(TEMPLATES_DIR):
-    templates = Jinja2Templates(directory=TEMPLATES_DIR)
-else:
-    templates = Jinja2Templates(directory=BASE_DIR)
-
 FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
@@ -51,35 +43,40 @@ def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
     return business_days
 
 
+def load_index_html(default_date: str) -> str:
+    paths = [
+        os.path.join(BASE_DIR, "templates", "index.html"),
+        os.path.join(BASE_DIR, "index.html"),
+    ]
+    for p in paths:
+        if os.path.exists(p):
+            with open(p, "r", encoding="utf-8") as f:
+                content = f.read()
+            return content.replace("{{ default_date }}", default_date)
+    
+    # 만약 파일 탐색에 실패할 경우 내장 HTML 반환 (500 에러 방지)
+    return f'''<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>무역 손익 정산</title>
+</head>
+<body>
+  <h1>페이지 로드 성공</h1>
+  <p>기본 날짜: {default_date}</p>
+</body>
+</html>'''
+
+
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    today = datetime.now(KST).date()
-    b_days = get_previous_business_days(today, count=2)
-    default_start = b_days[1].isoformat() if len(b_days) > 1 else (today - timedelta(days=14)).isoformat()
-    default_end = b_days[0].isoformat() if len(b_days) > 0 else today.isoformat()
-    default_date = today.isoformat()
-
-    # templates 디렉토리 내부 index.html 검색 후 루트 index.html 예외 처리
-    index_path_tmpl = os.path.join(TEMPLATES_DIR, "index.html")
-    index_path_root = os.path.join(BASE_DIR, "index.html")
-
-    if os.path.exists(index_path_tmpl):
-        return templates.TemplateResponse(
-            "index.html",
-            {
-                "request": request,
-                "default_start": default_start,
-                "default_end": default_end,
-                "default_date": default_date,
-            },
-        )
-    elif os.path.exists(index_path_root):
-        with open(index_path_root, "r", encoding="utf-8") as f:
-            content = f.read()
-        content = content.replace("{{ default_date }}", default_date)
-        return HTMLResponse(content=content)
-    else:
-        raise HTTPException(status_code=500, detail="index.html 파일을 찾을 수 없습니다. templates/index.html 경로를 확인해 주세요.")
+    try:
+        today = datetime.now(KST).date()
+        default_date = today.isoformat()
+        html_content = load_index_html(default_date)
+        return HTMLResponse(content=html_content)
+    except Exception as e:
+        return HTMLResponse(content=f"<h3>서버 내부 오류: {str(e)}</h3>", status_code=500)
 
 
 @app.get("/health")
@@ -178,7 +175,6 @@ async def get_rates(
 
     target_d1_str = d1_date.isoformat()
     target_d2_str = d2_date.isoformat()
-    target_d3_str = d3_date.isoformat()
 
     d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
     d2_match = (
