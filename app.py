@@ -1,6 +1,7 @@
 import os
 from datetime import date, datetime, timedelta
 from typing import Optional
+import zoneinfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -13,6 +14,7 @@ templates = Jinja2Templates(directory="templates")
 
 FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
+KST = zoneinfo.ZoneInfo("Asia/Seoul")
 
 
 class TradeRequest(BaseModel):
@@ -44,7 +46,7 @@ def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    today = date.today()
+    today = datetime.now(KST).date()
     b_days = get_previous_business_days(today, count=2)
     default_start = b_days[1].isoformat() if len(b_days) > 1 else (today - timedelta(days=14)).isoformat()
     default_end = b_days[0].isoformat() if len(b_days) > 0 else today.isoformat()
@@ -77,7 +79,7 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
         next_month = date(dt.year, dt.month + 1, 1)
 
     month_end = next_month - timedelta(days=1)
-    today = date.today()
+    today = datetime.now(KST).date()
 
     query_date = month_end if month_end <= today else today
     start_search = query_date - timedelta(days=10)
@@ -114,7 +116,7 @@ async def get_rates(
     if base_currency not in {"KRW", "USD", "EUR"}:
         raise HTTPException(status_code=400, detail="지원하지 않는 기준 통화입니다. (KRW, USD, EUR 중 선택)")
 
-    today = date.today()
+    today = datetime.now(KST).date()
     try:
         target_end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
     except ValueError:
@@ -244,7 +246,7 @@ async def get_rates(
             krw_per_eur = day_data.get("KRW")
             row["rates"] = {k: fmt_num(v, 4) for k, v in day_data.items()}
             row["usd_jpy"] = fmt_num(jpy_per_eur / usd_per_eur, 2) if (jpy_per_eur and usd_per_eur) else None
-            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and jpy_per_eur) else None
+            row["jpy100_krw"] = fmt_num((krw_per_eur / jpy_per_eur) * 100, 2) if (krw_per_eur and usd_per_eur) else None
 
         rows.append(row)
 
