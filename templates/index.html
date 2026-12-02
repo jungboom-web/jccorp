@@ -103,7 +103,7 @@
     <div class="controls">
       <label>
         조회 기준일 (end_date · 주말 제외 D-1, D-2 산출)
-        <input type="date" id="endDate" value="{{ default_date }}" />
+        <input type="date" id="endDate" />
       </label>
       <label>
         기준 통화
@@ -134,7 +134,7 @@
       </label>
       <label>
         매입 일자 (월말 서울 외환시장 기준가 적용)
-        <input type="date" id="purchaseDate" value="{{ default_date }}" />
+        <input type="date" id="purchaseDate" />
       </label>
       <label>
         달러 총 매출금액 (USD)
@@ -142,7 +142,7 @@
       </label>
       <label>
         매출 일자 (월말 서울 외환시장 기준가 적용)
-        <input type="date" id="salesDate" value="{{ default_date }}" />
+        <input type="date" id="salesDate" />
       </label>
       <label>
         기타 경비 (관세/운임 원화)
@@ -213,6 +213,26 @@
   <script>
     const RATE_LABEL = "서울 외환시장 기준가";
 
+    function getKSTTodayISO() {
+      const now = new Date();
+      const kstTime = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+      return kstTime.toISOString().slice(0, 10);
+    }
+
+    function initDefaultDates() {
+      const todayKST = getKSTTodayISO();
+      const defaultDate = "{{ default_date }}";
+      const initialDate = (defaultDate && !defaultDate.includes("{{")) ? defaultDate : todayKST;
+
+      const endDateEl = document.getElementById("endDate");
+      const purchaseDateEl = document.getElementById("purchaseDate");
+      const salesDateEl = document.getElementById("salesDate");
+
+      if (endDateEl && !endDateEl.value) endDateEl.value = initialDate;
+      if (purchaseDateEl && !purchaseDateEl.value) purchaseDateEl.value = initialDate;
+      if (salesDateEl && !salesDateEl.value) salesDateEl.value = initialDate;
+    }
+
     function shiftDateStr(dateStr, deltaDays) {
       if (!dateStr) return "";
       const parts = dateStr.split("-").map(Number);
@@ -282,7 +302,7 @@
     });
 
     async function fetchRates() {
-      const endDate = document.getElementById("endDate").value;
+      const endDate = document.getElementById("endDate").value || getKSTTodayISO();
       const base = document.getElementById("baseCurrency").value;
       const errorEl = document.getElementById("error");
       const metaEl = document.getElementById("meta");
@@ -412,9 +432,9 @@
 
       const body = {
         jpy_total_price: jpyVal,
-        purchase_date: document.getElementById("purchaseDate").value,
+        purchase_date: document.getElementById("purchaseDate").value || getKSTTodayISO(),
         usd_total_price: usdVal,
-        sales_date: document.getElementById("salesDate").value,
+        sales_date: document.getElementById("salesDate").value || getKSTTodayISO(),
         other_expenses_krw: isNaN(expVal) ? 0 : expVal,
         rate_type: RATE_LABEL
       };
@@ -466,7 +486,10 @@
       }
     }
 
-    fetchRates();
+    document.addEventListener("DOMContentLoaded", () => {
+      initDefaultDates();
+      fetchRates();
+    });
   </script>
 </body>
 </html>
