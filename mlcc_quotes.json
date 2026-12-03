@@ -1,0 +1,26 @@
+[
+  {
+    "id": "20261203090000000001",
+    "submission_date": "2026-12-03",
+    "created_at": "2026-12-03 09:00:00",
+    "mlcc_type": "GRM033C80J105ME05D",
+    "vendor": "삼호테크",
+    "purchase_currency": "JPY",
+    "purchase_amount": 1.0,
+    "purchase_formatted": "1.000",
+    "purchase_krw": "8.22",
+    "purchase_usd": "0.006197",
+    "sales_currency": "KRW",
+    "sales_amount": 30.0,
+    "sales_formatted": "30.00",
+    "sales_krw": "30.00",
+    "sales_usd": "0.022599",
+    "overhead_pct": "3.00",
+    "net_profit_krw": "21.53",
+    "net_profit_usd": "0.016220",
+    "margin_rate": "71.76",
+    "calc_basis": "원화(KRW) 기준",
+    "applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
+    "notes": ""
+  }
+]
