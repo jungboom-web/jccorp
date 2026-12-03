@@ -777,6 +777,7 @@
           return;
         }
 
+        try { localStorage.setItem('mlcc_quotes_cache', JSON.stringify(data.quotes)); } catch (e) {}
         data.quotes.forEach(q => {
           const isPositive = parseFloat(q.margin_rate) >= 0;
           const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
