@@ -447,9 +447,11 @@
           </div>
         </div>
 
+        <input type="hidden" id="editingQuoteId" value="" />
         <div class="btn-group">
           <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">⚡ 매출이익률 다시 계산</button>
-          <button type="submit" class="primary-btn">💾 견적서 제출 및 저장</button>
+          <button type="submit" class="primary-btn" id="submitBtn">💾 견적서 신규 저장</button>
+          <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; cursor:pointer; font-weight:700; padding:12px 20px; border-radius:8px; font-size:0.95rem;">❌ 수정 취소</button>
         </div>
       </form>
 
@@ -686,6 +688,7 @@
 
     async function submitQuote(e) {
       e.preventDefault();
+      const editingId = document.getElementById('editingQuoteId').value;
       const mlccType = document.getElementById('qMlccType').value.trim();
 
       const payload = {
@@ -699,17 +702,48 @@
         overhead_pct: parseFloat(document.getElementById('qOverheadPct').value),
       };
 
-      const res = await fetch('/api/quotes', {
-        method: 'POST',
+      const url = editingId ? `/api/quotes/${editingId}` : '/api/quotes';
+      const method = editingId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method: method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
       if (res.ok) {
-        alert('견적서가 제출 및 저장되었습니다. (입력하신 양명/금액은 유지됩니다)');
+        alert(editingId ? '기존 견적 내역이 성공적으로 수정·업데이트되었습니다.' : '새로운 견적서가 성공적으로 저장되었습니다.');
+        resetQuoteForm();
         loadSavedQuotes();
       } else {
-        alert('견적서 저장 중 오류가 발생했습니다.');
+        alert('견적서 저장/수정 중 오류가 발생했습니다.');
+      }
+    }
+
+    function resetQuoteForm() {
+      document.getElementById('editingQuoteId').value = '';
+      document.getElementById('submitBtn').innerText = '💾 견적서 신규 저장';
+      document.getElementById('submitBtn').style.background = '#2563eb';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      document.getElementById('qMlccType').value = '';
+      document.getElementById('qVendor').value = '';
+      document.getElementById('qPurchaseAmt').value = '';
+      document.getElementById('qSalesAmt').value = '';
+      triggerQuotePreview(true);
+    }
+
+    async function deleteQuote(quoteId, mlccType) {
+      if (!confirm(`'${mlccType}' 견적 내역을 정말 삭제하시겠습니까?`)) return;
+
+      const res = await fetch(`/api/quotes/${quoteId}`, { method: 'DELETE' });
+      if (res.ok) {
+        alert('해당 견적 내역이 삭제되었습니다.');
+        if (document.getElementById('editingQuoteId').value === quoteId) {
+          resetQuoteForm();
+        }
+        loadSavedQuotes();
+      } else {
+        alert('삭제 처리 중 오류가 발생했습니다.');
       }
     }
 
@@ -747,8 +781,9 @@
               <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
               <td style="${profitStyle}">${profitDisplay}</td>
               <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis})</span></td>
-              <td style="text-align:center;">
-                <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 10px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer;">📥 불러오기</button>
+              <td style="text-align:center; white-space:nowrap;">
+                <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">📥 수정/불러오기</button>
+                <button type="button" onclick="deleteQuote('${q.id}', '${q.mlcc_type}')" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">🗑️ 삭제</button>
               </td>
             </tr>
           `;
@@ -759,6 +794,11 @@
 
         function loadQuoteIntoForm(q) {
       if (!q) return;
+      document.getElementById('editingQuoteId').value = q.id || '';
+      document.getElementById('submitBtn').innerText = '✏️ 수정 내용 저장';
+      document.getElementById('submitBtn').style.background = '#059669';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+
       document.getElementById('qSubmissionDate').value = q.submission_date || '';
       document.getElementById('qMlccType').value = q.mlcc_type || '';
       document.getElementById('qVendor').value = q.vendor || '';
