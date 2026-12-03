@@ -24,6 +24,7 @@ except Exception:
 
 QUOTES_FILE = os.path.join(DATA_DIR, "mlcc_quotes.json")
 BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
+TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
 
 DEFAULT_SEED_QUOTES = [
     {
@@ -63,22 +64,45 @@ def _read_json_quotes(path: str) -> List[dict]:
             pass
     return []
 
+def _merge_quote_lists(*lists: List[dict]) -> List[dict]:
+    merged_by_id = {}
+    for q_list in lists:
+        for item in q_list:
+            if not isinstance(item, dict):
+                continue
+            qid = str(item.get("id") or "")
+            key = qid if qid else f"{item.get('submission_date','')}_{item.get('mlcc_type','')}_{item.get('vendor','')}_{item.get('created_at','')}"
+            existing = merged_by_id.get(key)
+            if not existing:
+                merged_by_id[key] = item
+            else:
+                prev_ts = existing.get("updated_at") or existing.get("created_at") or ""
+                curr_ts = item.get("updated_at") or item.get("created_at") or ""
+                if curr_ts >= prev_ts:
+                    merged_by_id[key] = item
+    return list(merged_by_id.values())
+
 def load_quotes() -> List[dict]:
-    quotes = _read_json_quotes(QUOTES_FILE)
-    if quotes:
-        return quotes
-    backup_quotes = _read_json_quotes(BACKUP_QUOTES_FILE)
-    if backup_quotes:
-        save_quotes(backup_quotes)
-        return backup_quotes
-    save_quotes(DEFAULT_SEED_QUOTES)
+    primary = _read_json_quotes(QUOTES_FILE)
+    backup = _read_json_quotes(BACKUP_QUOTES_FILE)
+    tmp_bak = _read_json_quotes(TMP_QUOTES_FILE)
+
+    merged = _merge_quote_lists(DEFAULT_SEED_QUOTES, backup, tmp_bak, primary)
+    if DELETED_QUOTE_IDS:
+        merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+    if merged:
+        save_quotes(merged)
+        return merged
+    save_quotes(list(DEFAULT_SEED_QUOTES))
     return list(DEFAULT_SEED_QUOTES)
 
 def save_quotes(quotes: List[dict]):
     payload = json.dumps(quotes, ensure_ascii=False, indent=2)
-    for target in {QUOTES_FILE, BACKUP_QUOTES_FILE}:
+    for target in {QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE}:
         try:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
             with open(target, "w", encoding="utf-8") as f:
                 f.write(payload)
         except Exception as e:
@@ -437,12 +461,15 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
     save_quotes(quotes)
     return {"status": "success", "quote": quotes[idx]}
 
+DELETED_QUOTE_IDS = set()
+
 @app.delete("/api/quotes/{quote_id}")
 async def delete_quote(quote_id: str):
     quotes = load_quotes()
-    new_quotes = [q for q in quotes if q.get("id") != quote_id]
+    new_quotes = [q for q in quotes if str(q.get("id")) != str(quote_id)]
     if len(new_quotes) == len(quotes):
         raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
+    DELETED_QUOTE_IDS.add(str(quote_id))
     save_quotes(new_quotes)
     return {"status": "success", "message": "견적 내역이 삭제되었습니다."}
 
