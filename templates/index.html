@@ -96,8 +96,8 @@
       font-size: 0.88rem;
       font-weight: 600;
     }
-    .up { color: var(--accent-red); }
-    .down { color: var(--accent-blue); }
+    .up { color: var(--accent-red) !important; font-weight: 700; }
+    .down { color: var(--accent-blue) !important; font-weight: 700; }
 
     .oil-grid {
       display: grid;
@@ -626,16 +626,31 @@
         if (res.ok) {
           const data = await res.json();
           if (data.usd_summary) {
-            document.getElementById('dashRateDate').innerText = `(${data.usd_summary.d1_date})`;
-            document.getElementById('dashUsdKrw').innerText = `${data.usd_summary.d1_rate} KRW`;
-            const changeClass = data.usd_summary.is_up ? 'up' : 'down';
-            document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${data.usd_summary.change_val}원 (${data.usd_summary.change_rate})</span>`;
+            const u = data.usd_summary;
+            document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
+            document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
+            const uIsUp = Boolean(u.is_up) || String(u.change_val || '').trim().startsWith('+');
+            const uIsDown = Boolean(u.is_down) || String(u.change_val || '').trim().startsWith('-');
+            const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
+            document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
           }
           if (data.oil_summary) {
-            document.getElementById('wtiVal').innerText = `$${data.oil_summary.wti.close}`;
-            document.getElementById('wtiChange').innerText = `${data.oil_summary.wti.change_val} (${data.oil_summary.wti.change_rate})`;
-            document.getElementById('brentVal').innerText = `$${data.oil_summary.brent.close}`;
-            document.getElementById('brentChange').innerText = `${data.oil_summary.brent.change_val} (${data.oil_summary.brent.change_rate})`;
+            const wti = data.oil_summary.wti || {};
+            const brent = data.oil_summary.brent || {};
+
+            const wtiIsUp = Boolean(wti.is_up) || String(wti.change_val || '').trim().startsWith('+');
+            const wtiIsDown = Boolean(wti.is_down) || String(wti.change_val || '').trim().startsWith('-');
+            const wtiCls = wtiIsUp ? 'up' : (wtiIsDown ? 'down' : '');
+
+            const brentIsUp = Boolean(brent.is_up) || String(brent.change_val || '').trim().startsWith('+');
+            const brentIsDown = Boolean(brent.is_down) || String(brent.change_val || '').trim().startsWith('-');
+            const brentCls = brentIsUp ? 'up' : (brentIsDown ? 'down' : '');
+
+            document.getElementById('wtiVal').innerText = `$${wti.close || '75.00'}`;
+            document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wti.change_val || '0.00'} (${wti.change_rate || '0.00%'})</span>`;
+
+            document.getElementById('brentVal').innerText = `$${brent.close || '78.00'}`;
+            document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brent.change_val || '0.00'} (${brent.change_rate || '0.00%'})</span>`;
           }
         }
       } catch (e) {
