@@ -473,6 +473,7 @@
             <th>매출금액</th>
             <th>정산 이익금액</th>
             <th>매출이익률</th>
+            <th style="text-align:center;">관리</th>
           </tr>
         </thead>
         <tbody id="quoteTableBody">
@@ -695,7 +696,7 @@
       });
 
       if (res.ok) {
-        alert('견적서가 제출 및 저장되었습니다.');
+        alert('견적서가 제출 및 저장되었습니다. (입력하신 양명/금액은 유지됩니다)');
         loadSavedQuotes();
       } else {
         alert('견적서 저장 중 오류가 발생했습니다.');
@@ -713,7 +714,7 @@
         tbody.innerHTML = '';
         
         if (!data.quotes || data.quotes.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
           return;
         }
 
@@ -723,6 +724,7 @@
           
           let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
 
+          const quoteJson = JSON.stringify(q).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
           const row = `
             <tr>
               <td>${q.submission_date}</td>
@@ -733,11 +735,29 @@
               <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
               <td style="${profitStyle}">${profitDisplay}</td>
               <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis})</span></td>
+              <td style="text-align:center;">
+                <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 10px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer;">📥 불러오기</button>
+              </td>
             </tr>
           `;
           tbody.innerHTML += row;
         });
       }
+    }
+
+        function loadQuoteIntoForm(q) {
+      if (!q) return;
+      document.getElementById('qSubmissionDate').value = q.submission_date || '';
+      document.getElementById('qMlccType').value = q.mlcc_type || '';
+      document.getElementById('qVendor').value = q.vendor || '';
+      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'JPY';
+      document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
+      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
+      document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
+
+      triggerQuotePreview(true);
+      window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
     }
 
     window.onload = () => {
