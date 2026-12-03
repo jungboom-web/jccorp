@@ -16,20 +16,73 @@ FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
 
-QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
+DATA_DIR = os.environ.get("DATA_DIR") or os.environ.get("QUOTES_DIR") or BASE_DIR
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    DATA_DIR = BASE_DIR
 
-def load_quotes() -> List[dict]:
-    if os.path.exists(QUOTES_FILE):
+QUOTES_FILE = os.path.join(DATA_DIR, "mlcc_quotes.json")
+BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
+
+DEFAULT_SEED_QUOTES = [
+    {
+        "id": "20261203090000000001",
+        "submission_date": "2026-12-03",
+        "created_at": "2026-12-03 09:00:00",
+        "mlcc_type": "GRM033C80J105ME05D",
+        "vendor": "삼호테크",
+        "purchase_currency": "JPY",
+        "purchase_amount": 1.0,
+        "purchase_formatted": "1.000",
+        "purchase_krw": "8.22",
+        "purchase_usd": "0.006197",
+        "sales_currency": "KRW",
+        "sales_amount": 30.0,
+        "sales_formatted": "30.00",
+        "sales_krw": "30.00",
+        "sales_usd": "0.022599",
+        "overhead_pct": "3.00",
+        "net_profit_krw": "21.53",
+        "net_profit_usd": "0.016220",
+        "margin_rate": "71.76",
+        "calc_basis": "원화(KRW) 기준",
+        "applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
+        "notes": ""
+    }
+]
+
+def _read_json_quotes(path: str) -> List[dict]:
+    if os.path.exists(path):
         try:
-            with open(QUOTES_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
         except Exception:
-            return []
+            pass
     return []
 
+def load_quotes() -> List[dict]:
+    quotes = _read_json_quotes(QUOTES_FILE)
+    if quotes:
+        return quotes
+    backup_quotes = _read_json_quotes(BACKUP_QUOTES_FILE)
+    if backup_quotes:
+        save_quotes(backup_quotes)
+        return backup_quotes
+    save_quotes(DEFAULT_SEED_QUOTES)
+    return list(DEFAULT_SEED_QUOTES)
+
 def save_quotes(quotes: List[dict]):
-    with open(QUOTES_FILE, "w", encoding="utf-8") as f:
-        json.dump(quotes, f, ensure_ascii=False, indent=2)
+    payload = json.dumps(quotes, ensure_ascii=False, indent=2)
+    for target in {QUOTES_FILE, BACKUP_QUOTES_FILE}:
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(payload)
+        except Exception as e:
+            print(f"Quote save warning ({target}): {e}")
 
 class TradeRequest(BaseModel):
     jpy_total_price: float
@@ -535,6 +588,10 @@ async def calculate_trade(req: TradeRequest):
         "net_profit_raw": round(net_profit, 2),
         "margin_rate": fmt_num(margin_rate, 2),
     }
+
+@app.on_event("startup")
+async def on_startup():
+    load_quotes()
 
 if __name__ == "__main__":
     import uvicorn
