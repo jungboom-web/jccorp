@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드</title>
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-input: #334155;
+      --border-color: #475569;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #4ade80;
+      --accent-red: #f87171;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      border: 1px solid var(--border-color);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 14px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      background: #1e3a8a;
+      color: #93c5fd;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #2563eb;
+    }
+
+    .top-dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .dash-box {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .dash-box.highlight-box {
+      background: #0284c715;
+      border-color: #0284c7;
+    }
+
+    .dash-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dash-main-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-sub-info {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .up { color: var(--accent-red) !important; font-weight: 700; }
+    .down { color: var(--accent-blue) !important; font-weight: 700; }
+
+    .oil-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .oil-item {
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+    .oil-val { font-size: 1.1rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: none;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text-sub);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent-blue);
+      border-bottom-color: var(--accent-blue);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 24px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+      border-left: 4px solid var(--accent-blue);
+      padding-left: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      background: #0f172a;
+      padding: 22px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.88rem;
+      gap: 8px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    input, select, button {
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+
+    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    button.primary-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.primary-btn:hover { background: #1d4ed8; }
+
+    button.preview-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.preview-btn:hover { background: #0369a1; }
+
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: #0f172a;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .result-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 16px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
+    .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .card.profit-positive { background: #064e3b20; border-color: #059669; }
+    .card.profit-positive .val { color: var(--accent-green); }
+    .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
+    .card.profit-negative .val { color: var(--accent-red); }
+
+    /* 견적서 사전 미리보기 바 */
+    .quote-preview-bar {
+      background: #0f172a;
+      border: 2px dashed #0284c7;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      align-items: center;
+    }
+    .preview-item { text-align: center; }
+    .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+    .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
+    .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
+    th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
+    .tag-currency {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #334155;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .basis-tag {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      display: block;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <div>
+        무역 손익 정산 & MLCC 견적 관리 대시보드
+        <span id="appVersionDisplay" style="font-size:0.85rem; background:#0f172a; color:#38bdf8; border:1px solid #38bdf8; padding:3px 10px; border-radius:6px; margin-left:10px; font-weight:600; vertical-align:middle;">20261204 - V1.0</span>
+      </div>
+      <span class="badge">서울 외환시장 기준가 적용</span>
+    </h1>
+
+    <!-- 상단 대시보드 -->
+    <div class="top-dashboard">
+      <div class="dash-box highlight-box">
+        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">-</span></h3>
+        <div class="dash-main-val" id="dashUsdKrw">1,350.00 KRW</div>
+        <div class="dash-sub-info" id="dashRateChange">전일 대비 변동 불러오는 중...</div>
+      </div>
+      <div class="dash-box">
+        <h3>국제 원유 마감 시세</h3>
+        <div class="oil-grid">
+          <div class="oil-item">
+            <div class="oil-name">WTI 선물</div>
+            <div class="oil-val" id="wtiVal">$75.00</div>
+            <div id="wtiChange" style="font-size:0.75rem;">-</div>
+          </div>
+          <div class="oil-item">
+            <div class="oil-name">브렌트유 선물</div>
+            <div class="oil-val" id="brentVal">$78.00</div>
+            <div id="brentChange" style="font-size:0.75rem;">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 선택 -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('tradeTab', event)">🧮 무역 손익 정산기</button>
+      <button class="tab-btn" onclick="openTab('mlccTab', event)">📑 MLCC 품목별·업체별 견적 관리</button>
+    </div>
+
+    <!-- 탭 1: 무역 손익 정산기 -->
+    <div id="tradeTab" class="tab-content active">
+      <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
+      <form id="tradeForm" onsubmit="calculateTrade(event)">
+        <div class="form-grid">
+          <label>엔화 총 매입가 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 금액 입력 (소수점 3자리)" required />
+          </label>
+          <label>매입 일자 (월말 기준가 적용)
+            <input type="date" id="tPurchaseDate" value="{{ default_date }}" required />
+          </label>
+          <label>달러 총 매출가 (USD)
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 금액 입력 (소수점 6자리)" required />
+          </label>
+          <label>매출 일자 (월말 기준가 적용)
+            <input type="date" id="tSalesDate" value="{{ default_date }}" required />
+          </label>
+          <label>기타 발생 비용 (KRW)
+            <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
+          </label>
+        </div>
+        <button type="submit" class="primary-btn">⚡ 무역 손익 정산 실행</button>
+      </form>
+
+      <div class="result-cards" id="tradeResultCards" style="display:none;">
+        <div class="card">
+          <div class="title">적용 엔화 환율 (100엔당)</div>
+          <div class="val" id="resJpyRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">적용 달러 환율 (1달러당)</div>
+          <div class="val" id="resUsdRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매입 원화 환산액</div>
+          <div class="val" id="resKrwPurchase">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매출 원화 환산액</div>
+          <div class="val" id="resKrwSales">-</div>
+        </div>
+        <div class="card profit-positive" id="resProfitCard">
+          <div class="title">정산 순이익 (KRW)</div>
+          <div class="val" id="resNetProfit">-</div>
+        </div>
+        <div class="card profit-positive" id="resMarginCard">
+          <div class="title">정산 매출이익률</div>
+          <div class="val" id="resMarginRate">-</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 2: MLCC 품목별 업체별 견적 관리 -->
+    <div id="mlccTab" class="tab-content">
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 확인</div>
+      <form id="quoteForm" onsubmit="submitQuote(event)">
+        <div class="form-grid">
+          <label>제출 날짜 선택
+            <input type="date" id="qSubmissionDate" value="{{ default_date }}" required />
+          </label>
+          <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
+            <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
+            <datalist id="mlccPartList">
+              <option value="GRM033R60J225ME15D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM033R60J225ME47D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM155R61A106ME44D">1005 / 10uF (Murata)</option>
+              <option value="CL03A225MQ3NNNC">0603 / 2.2uF (삼성전기 동등품)</option>
+              <option value="CL05A106MP5NNNC">1005 / 10uF (삼성전기)</option>
+            </datalist>
+            <div id="mlccSuggestBox" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50; background:#1e293b; border:1px solid #38bdf8; border-radius:8px; margin-top:4px; max-height:190px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
+          </label>
+          <label>제출 업체명
+            <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / 대리점A" required />
+          </label>
+          <label>매입 통화 (선택)
+            <select id="qPurchaseCurr" onchange="triggerQuotePreview()">
+              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="USD">달러 (USD - 소수점 6자리)</option>
+            </select>
+          </label>
+          <label>매입 금액
+            <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+          </label>
+          <label>매출 통화 (선택)
+            <select id="qSalesCurr" onchange="triggerQuotePreview()">
+              <option value="USD">달러 (USD - 소수점 6자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+            </select>
+          </label>
+          <label>매출 금액
+            <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+          </label>
+          <label>부대비 비율 (%)
+            <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" oninput="triggerQuotePreview()" required />
+          </label>
+        </div>
+
+        <!-- 제출 및 저장 전 실시간 매출이익률 사전 확인 영역 -->
+        <div class="quote-preview-bar" id="quotePreviewBar">
+          <div class="preview-item">
+            <div class="p-label">🔍 예상 매출이익률 (사전확인)</div>
+            <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
+            <div class="p-sub" id="prevCalcBasis">매출 통화에 따라 자동 계산</div>
+          </div>
+          <div class="preview-item">
+            <div class="p-label">💵 예상 정산 순이익</div>
+            <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
+            <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
+          </div>
+          <div class="preview-item">
+            <div class="p-label">🌐 적용 실시간 환율</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">-</div>
+            <div class="p-sub">달러 기준 실시간 환율 (USD/JPY)</div>
+          </div>
+        </div>
+
+        <input type="hidden" id="editingQuoteId" value="" />
+        <div class="btn-group">
+          <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">⚡ 매출이익률 다시 계산</button>
+          <button type="submit" class="primary-btn" id="submitBtn">💾 견적서 신규 저장</button>
+          <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; cursor:pointer; font-weight:700; padding:12px 20px; border-radius:8px; font-size:0.95rem;">❌ 수정 취소</button>
+        </div>
+      </form>
+
+      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순)</div>
+      <div class="filter-bar">
+        <label style="flex-direction:row; align-items:center; gap:8px;">
+          🔍 MLCC 종류 선택 조회:
+          <select id="filterMlccType" onchange="loadSavedQuotes()" style="min-width:280px;">
+            <option value="">전체 품목 보기 (저장된 견적 전체)</option>
+          </select>
+        </label>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>제출일자</th>
+            <th>MLCC 종류</th>
+            <th>업체명</th>
+            <th>적용 실시간 환율</th>
+            <th>매입금액</th>
+            <th>부대비(%)</th>
+            <th>매출금액</th>
+            <th>정산 이익금액</th>
+            <th>매출이익률</th>
+            <th style="text-align:center;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="quoteTableBody">
+          <tr><td colspan="8" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역을 불러오는 중입니다...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function openTab(tabId, evt) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      evt.target.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    const MLCC_CATALOG = [
+      { code: "GRM033R60J225ME15D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM033R60J225ME47D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM155R61A106ME44D", desc: "무라타 1005 / 10V / 10uF" },
+      { code: "CL03A225MQ3NNNC", desc: "삼성전기 0603 / 6.3V / 2.2uF" },
+      { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
+    ];
+
+    function renderMlccSuggestions(query) {
+      const box = document.getElementById('mlccSuggestBox');
+      const q = (query || '').trim().toLowerCase();
+      const filtered = MLCC_CATALOG.filter(item =>
+        !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${query}</strong>" 그대로 사용 가능</div>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      box.innerHTML = filtered.map(item => `
+        <div onclick="selectMlccPart('${item.code}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+          <span style="font-weight:700; color:#38bdf8;">${item.code}</span>
+          <span style="font-size:0.78rem; color:#94a3b8;">${item.desc}</span>
+        </div>
+      `).join('');
+      box.style.display = 'block';
+    }
+
+    function showMlccDropdown() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function handleMlccTyping() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function selectMlccPart(code) {
+      document.getElementById('qMlccType').value = code;
+      document.getElementById('mlccSuggestBox').style.display = 'none';
+    }
+
+    document.addEventListener('click', function(e) {
+      const input = document.getElementById('qMlccType');
+      const box = document.getElementById('mlccSuggestBox');
+      if (input && box && !input.contains(e.target) && !box.contains(e.target)) {
+        box.style.display = 'none';
+      }
+    });
+
+    let previewTimer = null;
+    function triggerQuotePreview(immediate = false) {
+      if (previewTimer) clearTimeout(previewTimer);
+      if (immediate) {
+        fetchQuotePreview();
+      } else {
+        previewTimer = setTimeout(fetchQuotePreview, 300);
+      }
+    }
+
+    async function fetchQuotePreview() {
+      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
+      const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
+      const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
+
+      if (pAmt <= 0 || sAmt <= 0) {
+        document.getElementById('prevMarginRate').innerText = '0.00%';
+        document.getElementById('prevNetProfit').innerText = '0.00';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/quotes/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            overhead_pct: overhead
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const m = data.metrics;
+          
+          const marginRateElem = document.getElementById('prevMarginRate');
+          const netProfitElem = document.getElementById('prevNetProfit');
+          
+          marginRateElem.innerText = `${m.margin_rate}%`;
+          document.getElementById('prevCalcBasis').innerText = `(${m.calc_basis})`;
+
+          const isPositive = m.margin_rate_raw >= 0;
+          const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+          marginRateElem.style.color = color;
+          netProfitElem.style.color = color;
+
+          if (sCurr === 'KRW') {
+            netProfitElem.innerText = `${m.net_profit_krw} 원`;
+            document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
+          } else {
+            netProfitElem.innerText = `$${m.net_profit_usd}`;
+            document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
+          }
+
+          if (m.applied_rates) {
+            document.getElementById('prevAppliedRates').innerText = m.applied_rates;
+          }
+        }
+      } catch (err) {
+        console.error('Preview error:', err);
+      }
+    }
+
+    async function loadDashboardRates() {
+      try {
+        const res = await fetch('/api/rates');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.usd_summary) {
+            const u = data.usd_summary;
+            document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
+            document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
+            const uIsUp = Boolean(u.is_up) || String(u.change_val || '').trim().startsWith('+');
+            const uIsDown = Boolean(u.is_down) || String(u.change_val || '').trim().startsWith('-');
+            const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
+            document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
+          }
+          if (data.oil_summary) {
+            const wti = data.oil_summary.wti || {};
+            const brent = data.oil_summary.brent || {};
+
+            const wtiIsUp = Boolean(wti.is_up) || String(wti.change_val || '').trim().startsWith('+');
+            const wtiIsDown = Boolean(wti.is_down) || String(wti.change_val || '').trim().startsWith('-');
+            const wtiCls = wtiIsUp ? 'up' : (wtiIsDown ? 'down' : '');
+
+            const brentIsUp = Boolean(brent.is_up) || String(brent.change_val || '').trim().startsWith('+');
+            const brentIsDown = Boolean(brent.is_down) || String(brent.change_val || '').trim().startsWith('-');
+            const brentCls = brentIsUp ? 'up' : (brentIsDown ? 'down' : '');
+
+            document.getElementById('wtiVal').innerText = `$${wti.close || '75.00'}`;
+            document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wti.change_val || '0.00'} (${wti.change_rate || '0.00%'})</span>`;
+
+            document.getElementById('brentVal').innerText = `$${brent.close || '78.00'}`;
+            document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brent.change_val || '0.00'} (${brent.change_rate || '0.00%'})</span>`;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function calculateTrade(e) {
+      e.preventDefault();
+      const payload = {
+        jpy_total_price: parseFloat(document.getElementById('tJpyPrice').value),
+        purchase_date: document.getElementById('tPurchaseDate').value,
+        usd_total_price: parseFloat(document.getElementById('tUsdPrice').value),
+        sales_date: document.getElementById('tSalesDate').value,
+        other_expenses_krw: parseFloat(document.getElementById('tOtherExpenses').value || 0)
+      };
+
+      const res = await fetch('/api/calculate-trade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById('resJpyRate').innerText = `${data.applied_jpy100_rate} 원`;
+        document.getElementById('resUsdRate').innerText = `${data.applied_usd_rate} 원`;
+        document.getElementById('resKrwPurchase').innerText = `${data.krw_purchase} 원`;
+        document.getElementById('resKrwSales').innerText = `${data.krw_sales} 원`;
+        
+        document.getElementById('resNetProfit').innerText = `${data.net_profit} 원`;
+        document.getElementById('resMarginRate').innerText = `${data.margin_rate}%`;
+
+        const profitCard = document.getElementById('resProfitCard');
+        const marginCard = document.getElementById('resMarginCard');
+
+        if (data.net_profit_raw >= 0) {
+          profitCard.className = 'card profit-positive';
+          marginCard.className = 'card profit-positive';
+        } else {
+          profitCard.className = 'card profit-negative';
+          marginCard.className = 'card profit-negative';
+        }
+
+        document.getElementById('tradeResultCards').style.display = 'grid';
+      } else {
+        alert('무역 손익 정산 실패! 입력 파라미터를 확인해 주세요.');
+      }
+    }
+
+    async function submitQuote(e) {
+      e.preventDefault();
+      const editingId = document.getElementById('editingQuoteId').value;
+      const mlccType = document.getElementById('qMlccType').value.trim();
+
+      const payload = {
+        submission_date: document.getElementById('qSubmissionDate').value,
+        mlcc_type: mlccType,
+        vendor: document.getElementById('qVendor').value,
+        purchase_currency: document.getElementById('qPurchaseCurr').value,
+        purchase_amount: parseFloat(document.getElementById('qPurchaseAmt').value),
+        sales_currency: document.getElementById('qSalesCurr').value,
+        sales_amount: parseFloat(document.getElementById('qSalesAmt').value),
+        overhead_pct: parseFloat(document.getElementById('qOverheadPct').value),
+      };
+
+      const url = editingId ? `/api/quotes/${editingId}` : '/api/quotes';
+      const method = editingId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        alert(editingId ? '기존 견적 내역이 성공적으로 수정·업데이트되었습니다.' : '새로운 견적서가 성공적으로 저장되었습니다.');
+        resetQuoteForm();
+        loadSavedQuotes();
+      } else {
+        alert('견적서 저장/수정 중 오류가 발생했습니다.');
+      }
+    }
+
+    function resetQuoteForm() {
+      document.getElementById('editingQuoteId').value = '';
+      document.getElementById('submitBtn').innerText = '💾 견적서 신규 저장';
+      document.getElementById('submitBtn').style.background = '#2563eb';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      document.getElementById('qMlccType').value = '';
+      document.getElementById('qVendor').value = '';
+      document.getElementById('qPurchaseAmt').value = '';
+      document.getElementById('qSalesAmt').value = '';
+      triggerQuotePreview(true);
+    }
+
+    async function deleteQuote(quoteId, mlccType) {
+      if (!confirm(`'${mlccType}' 견적 내역을 정말 삭제하시겠습니까?`)) return;
+
+      const res = await fetch(`/api/quotes/${quoteId}`, { method: 'DELETE' });
+      if (res.ok) {
+        alert('해당 견적 내역이 삭제되었습니다.');
+        if (document.getElementById('editingQuoteId').value === quoteId) {
+          resetQuoteForm();
+        }
+        loadSavedQuotes();
+      } else {
+        alert('삭제 처리 중 오류가 발생했습니다.');
+      }
+    }
+
+    let allSavedQuotesCache = [];
+
+    function updateFilterDropdown(quotes, currentSelection) {
+      const select = document.getElementById('filterMlccType');
+      if (!select) return;
+      
+      // Extract unique mlcc_type values from actual saved quotes
+      const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
+      
+      let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
+      uniqueTypes.forEach(t => {
+        const isSelected = (t === currentSelection) ? 'selected' : '';
+        html += `<option value="${t.replace(/"/g, '&quot;')}" ${isSelected}>${t}</option>`;
+      });
+      select.innerHTML = html;
+    }
+
+    async function loadSavedQuotes() {
+      const selectElem = document.getElementById('filterMlccType');
+      const selectedType = selectElem ? selectElem.value : '';
+      
+      // Always fetch all saved quotes to update the filter dropdown dynamically from saved entries only
+      const allRes = await fetch('/api/quotes');
+      if (allRes.ok) {
+        const allData = await allRes.json();
+        allSavedQuotesCache = allData.quotes || [];
+        updateFilterDropdown(allSavedQuotesCache, selectedType);
+      }
+
+      const filteredQuotes = selectedType
+        ? allSavedQuotesCache.filter(q => q.mlcc_type === selectedType)
+        : allSavedQuotesCache;
+
+      const tbody = document.getElementById('quoteTableBody');
+      tbody.innerHTML = '';
+      
+      if (!filteredQuotes || filteredQuotes.length === 0) {
+        if (!selectedType && allSavedQuotesCache.length === 0) {
+          try {
+            const cachedRaw = localStorage.getItem('mlcc_quotes_cache');
+            const cachedList = cachedRaw ? JSON.parse(cachedRaw) : [];
+            if (Array.isArray(cachedList) && cachedList.length > 0) {
+              for (const cq of cachedList) {
+                if (cq && cq.mlcc_type && cq.vendor) {
+                  await fetch('/api/quotes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      submission_date: cq.submission_date || new Date().toISOString().slice(0, 10),
+                      mlcc_type: cq.mlcc_type,
+                      vendor: cq.vendor,
+                      purchase_currency: cq.purchase_currency || 'JPY',
+                      purchase_amount: parseFloat(cq.purchase_amount || 0),
+                      sales_currency: cq.sales_currency || 'USD',
+                      sales_amount: parseFloat(cq.sales_amount || 0),
+                      overhead_pct: parseFloat(cq.overhead_pct || 3.0),
+                      notes: cq.notes || ''
+                    })
+                  });
+                }
+              }
+              return loadSavedQuotes();
+            }
+          } catch (e) {}
+        }
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+        return;
+      }
+
+      try { localStorage.setItem('mlcc_quotes_cache', JSON.stringify(allSavedQuotesCache)); } catch (e) {}
+      filteredQuotes.forEach(q => {
+          const isPositive = parseFloat(q.margin_rate) >= 0;
+          const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
+          
+          let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+
+          const quoteJson = JSON.stringify(q).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+          const ratesText = q.applied_rates || '-';
+          const row = `
+            <tr>
+              <td>${q.submission_date}</td>
+              <td><strong>${q.mlcc_type}</strong></td>
+              <td>${q.vendor}</td>
+              <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${ratesText}</td>
+              <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span></td>
+              <td>${q.overhead_pct}%</td>
+              <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
+              <td style="${profitStyle}">${profitDisplay}</td>
+              <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis})</span></td>
+              <td style="text-align:center; white-space:nowrap;">
+                <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">📥 수정/불러오기</button>
+                <button type="button" onclick="deleteQuote('${q.id}', '${q.mlcc_type}')" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">🗑️ 삭제</button>
+              </td>
+            </tr>
+          `;
+          tbody.innerHTML += row;
+        });
+    }
+
+        function loadQuoteIntoForm(q) {
+      if (!q) return;
+      document.getElementById('editingQuoteId').value = q.id || '';
+      document.getElementById('submitBtn').innerText = '✏️ 수정 내용 저장';
+      document.getElementById('submitBtn').style.background = '#059669';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+
+      document.getElementById('qSubmissionDate').value = q.submission_date || '';
+      document.getElementById('qMlccType').value = q.mlcc_type || '';
+      document.getElementById('qVendor').value = q.vendor || '';
+      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'JPY';
+      document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
+      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
+      document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
+
+      triggerQuotePreview(true);
+      window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
+    }
+
+    const CURRENT_VERSION = 'V1.0';
+
+    function updateHeaderDateVersion() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const dateStr = `${yyyy}${mm}${dd}`;
+      const elem = document.getElementById('appVersionDisplay');
+      if (elem) {
+        elem.innerText = `${dateStr} - ${CURRENT_VERSION}`;
+      }
+    }
+
+    window.onload = () => {
+      updateHeaderDateVersion();
+      loadDashboardRates();
+      loadSavedQuotes();
+    };
+  </script>
+</body>
+</html>
