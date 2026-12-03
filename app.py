@@ -256,8 +256,9 @@ async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales
         elif curr == "USD": return fmt_num(amt, 6)
         else: return fmt_num(amt, 2)
 
-    # Calculate applied exchange rates text description
-    rate_desc = f"1 USD = {fmt_num(usd_krw, 2)} KRW / 100 JPY = {fmt_num(jpy100_krw, 2)} KRW"
+    # Calculate applied exchange rates (USD/KRW, USD/JPY, JPY100/KRW)
+    usd_jpy = (usd_krw / (jpy100_krw / 100.0)) if jpy100_krw else 155.0
+    rate_desc = f"1 USD = {fmt_num(usd_jpy, 2)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
 
     return {
         "purchase_krw": fmt_num(purchase_krw, 2),
