@@ -773,6 +773,32 @@
         tbody.innerHTML = '';
         
         if (!data.quotes || data.quotes.length === 0) {
+          try {
+            const cachedRaw = localStorage.getItem('mlcc_quotes_cache');
+            const cachedList = cachedRaw ? JSON.parse(cachedRaw) : [];
+            if (!selectedType && Array.isArray(cachedList) && cachedList.length > 0) {
+              for (const cq of cachedList) {
+                if (cq && cq.mlcc_type && cq.vendor) {
+                  await fetch('/api/quotes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      submission_date: cq.submission_date || new Date().toISOString().slice(0, 10),
+                      mlcc_type: cq.mlcc_type,
+                      vendor: cq.vendor,
+                      purchase_currency: cq.purchase_currency || 'JPY',
+                      purchase_amount: parseFloat(cq.purchase_amount || 0),
+                      sales_currency: cq.sales_currency || 'USD',
+                      sales_amount: parseFloat(cq.sales_amount || 0),
+                      overhead_pct: parseFloat(cq.overhead_pct || 3.0),
+                      notes: cq.notes || ''
+                    })
+                  });
+                }
+              }
+              return loadSavedQuotes();
+            }
+          } catch (e) {}
           tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
           return;
         }
