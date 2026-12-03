@@ -440,6 +440,11 @@
             <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
             <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
           </div>
+          <div class="preview-item">
+            <div class="p-label">🌐 적용 실시간 환율</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">-</div>
+            <div class="p-sub">서울 외환시장/실시간 시장 환율</div>
+          </div>
         </div>
 
         <div class="btn-group">
@@ -468,6 +473,7 @@
             <th>제출일자</th>
             <th>MLCC 종류</th>
             <th>업체명</th>
+            <th>적용 실시간 환율</th>
             <th>매입금액</th>
             <th>부대비(%)</th>
             <th>매출금액</th>
@@ -602,6 +608,10 @@
             netProfitElem.innerText = `$${m.net_profit_usd}`;
             document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
           }
+
+          if (m.applied_rates) {
+            document.getElementById('prevAppliedRates').innerText = m.applied_rates;
+          }
         }
       } catch (err) {
         console.error('Preview error:', err);
@@ -714,7 +724,7 @@
         tbody.innerHTML = '';
         
         if (!data.quotes || data.quotes.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
           return;
         }
 
@@ -725,11 +735,13 @@
           let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
 
           const quoteJson = JSON.stringify(q).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+          const ratesText = q.applied_rates || '-';
           const row = `
             <tr>
               <td>${q.submission_date}</td>
               <td><strong>${q.mlcc_type}</strong></td>
               <td>${q.vendor}</td>
+              <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${ratesText}</td>
               <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span></td>
               <td>${q.overhead_pct}%</td>
               <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
