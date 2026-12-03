@@ -389,17 +389,16 @@
           <label>제출 날짜 선택
             <input type="date" id="qSubmissionDate" value="{{ default_date }}" required />
           </label>
-          <label>MLCC 종류 선택
-            <select id="qMlccType" required>
-              <option value="GRM033R60J225ME15D">GRM033R60J225ME15D (0603 / 2.2uF)</option>
-              <option value="GRM033R60J225ME47D">GRM033R60J225ME47D (0603 / 2.2uF)</option>
-              <option value="CL03A225MQ3NNNC">CL03A225MQ3NNNC (삼성전기 동등품)</option>
-              <option value="CL05A106MP5NNNC">CL05A106MP5NNNC (1005 / 10uF)</option>
-              <option value="CUSTOM">직접 입력</option>
-            </select>
-          </label>
-          <label id="customMlccWrap" style="display:none;">MLCC 품목 직접 입력
-            <input type="text" id="qMlccCustom" placeholder="예: GRM155R61A106ME44D" />
+          <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
+            <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
+            <datalist id="mlccPartList">
+              <option value="GRM033R60J225ME15D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM033R60J225ME47D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM155R61A106ME44D">1005 / 10uF (Murata)</option>
+              <option value="CL03A225MQ3NNNC">0603 / 2.2uF (삼성전기 동등품)</option>
+              <option value="CL05A106MP5NNNC">1005 / 10uF (삼성전기)</option>
+            </datalist>
+            <div id="mlccSuggestBox" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50; background:#1e293b; border:1px solid #38bdf8; border-radius:8px; margin-top:4px; max-height:190px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
           </label>
           <label>제출 업체명
             <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / 대리점A" required />
@@ -491,8 +490,57 @@
       document.getElementById(tabId).classList.add('active');
     }
 
-    document.getElementById('qMlccType').addEventListener('change', function() {
-      document.getElementById('customMlccWrap').style.display = (this.value === 'CUSTOM') ? 'flex' : 'none';
+    const MLCC_CATALOG = [
+      { code: "GRM033R60J225ME15D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM033R60J225ME47D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM155R61A106ME44D", desc: "무라타 1005 / 10V / 10uF" },
+      { code: "CL03A225MQ3NNNC", desc: "삼성전기 0603 / 6.3V / 2.2uF" },
+      { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
+    ];
+
+    function renderMlccSuggestions(query) {
+      const box = document.getElementById('mlccSuggestBox');
+      const q = (query || '').trim().toLowerCase();
+      const filtered = MLCC_CATALOG.filter(item =>
+        !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${query}</strong>" 그대로 사용 가능</div>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      box.innerHTML = filtered.map(item => `
+        <div onclick="selectMlccPart('${item.code}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+          <span style="font-weight:700; color:#38bdf8;">${item.code}</span>
+          <span style="font-size:0.78rem; color:#94a3b8;">${item.desc}</span>
+        </div>
+      `).join('');
+      box.style.display = 'block';
+    }
+
+    function showMlccDropdown() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function handleMlccTyping() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function selectMlccPart(code) {
+      document.getElementById('qMlccType').value = code;
+      document.getElementById('mlccSuggestBox').style.display = 'none';
+    }
+
+    document.addEventListener('click', function(e) {
+      const input = document.getElementById('qMlccType');
+      const box = document.getElementById('mlccSuggestBox');
+      if (input && box && !input.contains(e.target) && !box.contains(e.target)) {
+        box.style.display = 'none';
+      }
     });
 
     let previewTimer = null;
@@ -627,10 +675,7 @@
 
     async function submitQuote(e) {
       e.preventDefault();
-      let mlccType = document.getElementById('qMlccType').value;
-      if (mlccType === 'CUSTOM') {
-        mlccType = document.getElementById('qMlccCustom').value.trim();
-      }
+      const mlccType = document.getElementById('qMlccType').value.trim();
 
       const payload = {
         submission_date: document.getElementById('qSubmissionDate').value,
