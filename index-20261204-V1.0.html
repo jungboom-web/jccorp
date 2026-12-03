@@ -245,7 +245,6 @@
     .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
     .card.profit-negative .val { color: var(--accent-red); }
 
-    /* 견적서 사전 미리보기 바 */
     .quote-preview-bar {
       background: #0f172a;
       border: 2px dashed #0284c7;
@@ -302,7 +301,6 @@
       <span class="badge">서울 외환시장 기준가 적용</span>
     </h1>
 
-    <!-- 상단 대시보드 -->
     <div class="top-dashboard">
       <div class="dash-box highlight-box">
         <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">-</span></h3>
@@ -326,13 +324,11 @@
       </div>
     </div>
 
-    <!-- 탭 선택 -->
     <div class="tabs">
       <button class="tab-btn active" onclick="openTab('tradeTab', event)">🧮 무역 손익 정산기</button>
       <button class="tab-btn" onclick="openTab('mlccTab', event)">📑 MLCC 품목별·업체별 견적 관리</button>
     </div>
 
-    <!-- 탭 1: 무역 손익 정산기 -->
     <div id="tradeTab" class="tab-content active">
       <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
       <form id="tradeForm" onsubmit="calculateTrade(event)">
@@ -384,7 +380,6 @@
       </div>
     </div>
 
-    <!-- 탭 2: MLCC 품목별 업체별 견적 관리 -->
     <div id="mlccTab" class="tab-content">
       <div class="section-title">MLCC 견적 작성 및 실시간 이익률 확인</div>
       <form id="quoteForm" onsubmit="submitQuote(event)">
@@ -431,7 +426,6 @@
           </label>
         </div>
 
-        <!-- 제출 및 저장 전 실시간 매출이익률 사전 확인 영역 -->
         <div class="quote-preview-bar" id="quotePreviewBar">
           <div class="preview-item">
             <div class="p-label">🔍 예상 매출이익률 (사전확인)</div>
@@ -767,7 +761,6 @@
       const select = document.getElementById('filterMlccType');
       if (!select) return;
       
-      // Extract unique mlcc_type values from actual saved quotes
       const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
       
       let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
@@ -782,7 +775,6 @@
       const selectElem = document.getElementById('filterMlccType');
       const selectedType = selectElem ? selectElem.value : '';
       
-      // Always fetch all saved quotes to update the filter dropdown dynamically from saved entries only
       const allRes = await fetch('/api/quotes');
       if (allRes.ok) {
         const allData = await allRes.json();
@@ -860,7 +852,7 @@
         });
     }
 
-        function loadQuoteIntoForm(q) {
+    function loadQuoteIntoForm(q) {
       if (!q) return;
       document.getElementById('editingQuoteId').value = q.id || '';
       document.getElementById('submitBtn').innerText = '✏️ 수정 내용 저장';
