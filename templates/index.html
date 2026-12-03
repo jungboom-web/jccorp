@@ -183,6 +183,12 @@
 
     input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
 
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
     button.primary-btn {
       background: #2563eb;
       color: #fff;
@@ -194,6 +200,18 @@
       font-size: 0.95rem;
     }
     button.primary-btn:hover { background: #1d4ed8; }
+
+    button.preview-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.preview-btn:hover { background: #0369a1; }
 
     .filter-bar {
       display: flex;
@@ -226,6 +244,23 @@
     .card.profit-positive .val { color: var(--accent-green); }
     .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
     .card.profit-negative .val { color: var(--accent-red); }
+
+    /* 견적서 사전 미리보기 바 */
+    .quote-preview-bar {
+      background: #0f172a;
+      border: 2px dashed #0284c7;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      align-items: center;
+    }
+    .preview-item { text-align: center; }
+    .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+    .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
+    .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
 
     table {
       width: 100%;
@@ -294,7 +329,7 @@
       <button class="tab-btn" onclick="openTab('mlccTab', event)">📑 MLCC 품목별·업체별 견적 관리</button>
     </div>
 
-    <!-- 탭 1: 무역 손익 정산기 (복원 완료) -->
+    <!-- 탭 1: 무역 손익 정산기 -->
     <div id="tradeTab" class="tab-content active">
       <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
       <form id="tradeForm" onsubmit="calculateTrade(event)">
@@ -348,7 +383,7 @@
 
     <!-- 탭 2: MLCC 품목별 업체별 견적 관리 -->
     <div id="mlccTab" class="tab-content">
-      <div class="section-title">MLCC 견적 작성 및 저장</div>
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 확인</div>
       <form id="quoteForm" onsubmit="submitQuote(event)">
         <div class="form-grid">
           <label>제출 날짜 선택
@@ -370,30 +405,48 @@
             <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / 대리점A" required />
           </label>
           <label>매입 통화 (선택)
-            <select id="qPurchaseCurr">
+            <select id="qPurchaseCurr" onchange="triggerQuotePreview()">
               <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
               <option value="USD">달러 (USD - 소수점 6자리)</option>
             </select>
           </label>
           <label>매입 금액
-            <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" required />
+            <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
           </label>
           <label>매출 통화 (선택)
-            <select id="qSalesCurr">
+            <select id="qSalesCurr" onchange="triggerQuotePreview()">
               <option value="USD">달러 (USD - 소수점 6자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
               <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
             </select>
           </label>
           <label>매출 금액
-            <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" required />
+            <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
           </label>
           <label>부대비 비율 (%)
-            <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" required />
+            <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" oninput="triggerQuotePreview()" required />
           </label>
         </div>
-        <button type="submit" class="primary-btn">💾 견적서 제출 및 저장</button>
+
+        <!-- 제출 및 저장 전 실시간 매출이익률 사전 확인 영역 -->
+        <div class="quote-preview-bar" id="quotePreviewBar">
+          <div class="preview-item">
+            <div class="p-label">🔍 예상 매출이익률 (사전확인)</div>
+            <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
+            <div class="p-sub" id="prevCalcBasis">매출 통화에 따라 자동 계산</div>
+          </div>
+          <div class="preview-item">
+            <div class="p-label">💵 예상 정산 순이익</div>
+            <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
+            <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">⚡ 매출이익률 다시 계산</button>
+          <button type="submit" class="primary-btn">💾 견적서 제출 및 저장</button>
+        </div>
       </form>
 
       <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순)</div>
@@ -441,6 +494,70 @@
     document.getElementById('qMlccType').addEventListener('change', function() {
       document.getElementById('customMlccWrap').style.display = (this.value === 'CUSTOM') ? 'flex' : 'none';
     });
+
+    let previewTimer = null;
+    function triggerQuotePreview(immediate = false) {
+      if (previewTimer) clearTimeout(previewTimer);
+      if (immediate) {
+        fetchQuotePreview();
+      } else {
+        previewTimer = setTimeout(fetchQuotePreview, 300);
+      }
+    }
+
+    async function fetchQuotePreview() {
+      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
+      const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
+      const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
+
+      if (pAmt <= 0 || sAmt <= 0) {
+        document.getElementById('prevMarginRate').innerText = '0.00%';
+        document.getElementById('prevNetProfit').innerText = '0.00';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/quotes/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            overhead_pct: overhead
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const m = data.metrics;
+          
+          const marginRateElem = document.getElementById('prevMarginRate');
+          const netProfitElem = document.getElementById('prevNetProfit');
+          
+          marginRateElem.innerText = `${m.margin_rate}%`;
+          document.getElementById('prevCalcBasis').innerText = `(${m.calc_basis})`;
+
+          const isPositive = m.margin_rate_raw >= 0;
+          const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+          marginRateElem.style.color = color;
+          netProfitElem.style.color = color;
+
+          if (sCurr === 'KRW') {
+            netProfitElem.innerText = `${m.net_profit_krw} 원`;
+            document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
+          } else {
+            netProfitElem.innerText = `$${m.net_profit_usd}`;
+            document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
+          }
+        }
+      } catch (err) {
+        console.error('Preview error:', err);
+      }
+    }
 
     async function loadDashboardRates() {
       try {
@@ -533,7 +650,7 @@
       });
 
       if (res.ok) {
-        alert('견적서가 저장되었습니다.');
+        alert('견적서가 제출 및 저장되었습니다.');
         loadSavedQuotes();
       } else {
         alert('견적서 저장 중 오류가 발생했습니다.');
