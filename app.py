@@ -256,6 +256,9 @@ async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales
         elif curr == "USD": return fmt_num(amt, 6)
         else: return fmt_num(amt, 2)
 
+    # Calculate applied exchange rates text description
+    rate_desc = f"1 USD = {fmt_num(usd_krw, 2)} KRW / 100 JPY = {fmt_num(jpy100_krw, 2)} KRW"
+
     return {
         "purchase_krw": fmt_num(purchase_krw, 2),
         "purchase_usd": fmt_num(purchase_usd, 6),
@@ -269,6 +272,9 @@ async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales
         "calc_basis": calc_basis,
         "purchase_formatted": format_by_currency(purchase_amt, purchase_curr),
         "sales_formatted": format_by_currency(sales_amt, sales_curr),
+        "applied_rates": rate_desc,
+        "usd_krw_rate": fmt_num(usd_krw, 2),
+        "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
     }
 
 @app.post("/api/quotes/preview")
@@ -312,6 +318,7 @@ async def create_quote(req: QuoteRequest):
         "net_profit_usd": metrics["net_profit_usd"],
         "margin_rate": metrics["margin_rate"],
         "calc_basis": metrics["calc_basis"],
+        "applied_rates": metrics["applied_rates"],
         "notes": req.notes or ""
     }
 
