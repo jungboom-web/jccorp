@@ -460,11 +460,7 @@
         <label style="flex-direction:row; align-items:center; gap:8px;">
           🔍 MLCC 종류 선택 조회:
           <select id="filterMlccType" onchange="loadSavedQuotes()" style="min-width:280px;">
-            <option value="">전체 품목 보기</option>
-            <option value="GRM033R60J225ME15D">GRM033R60J225ME15D</option>
-            <option value="GRM033R60J225ME47D">GRM033R60J225ME47D</option>
-            <option value="CL03A225MQ3NNNC">CL03A225MQ3NNNC</option>
-            <option value="CL05A106MP5NNNC">CL05A106MP5NNNC</option>
+            <option value="">전체 품목 보기 (저장된 견적 전체)</option>
           </select>
         </label>
       </div>
@@ -762,21 +758,48 @@
       }
     }
 
-    async function loadSavedQuotes() {
-      const selectedType = document.getElementById('filterMlccType').value;
-      const url = selectedType ? `/api/quotes?mlcc_type=${encodeURIComponent(selectedType)}` : '/api/quotes';
+    let allSavedQuotesCache = [];
+
+    function updateFilterDropdown(quotes, currentSelection) {
+      const select = document.getElementById('filterMlccType');
+      if (!select) return;
       
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        const tbody = document.getElementById('quoteTableBody');
-        tbody.innerHTML = '';
-        
-        if (!data.quotes || data.quotes.length === 0) {
+      // Extract unique mlcc_type values from actual saved quotes
+      const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
+      
+      let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
+      uniqueTypes.forEach(t => {
+        const isSelected = (t === currentSelection) ? 'selected' : '';
+        html += `<option value="${t.replace(/"/g, '&quot;')}" ${isSelected}>${t}</option>`;
+      });
+      select.innerHTML = html;
+    }
+
+    async function loadSavedQuotes() {
+      const selectElem = document.getElementById('filterMlccType');
+      const selectedType = selectElem ? selectElem.value : '';
+      
+      // Always fetch all saved quotes to update the filter dropdown dynamically from saved entries only
+      const allRes = await fetch('/api/quotes');
+      if (allRes.ok) {
+        const allData = await allRes.json();
+        allSavedQuotesCache = allData.quotes || [];
+        updateFilterDropdown(allSavedQuotesCache, selectedType);
+      }
+
+      const filteredQuotes = selectedType
+        ? allSavedQuotesCache.filter(q => q.mlcc_type === selectedType)
+        : allSavedQuotesCache;
+
+      const tbody = document.getElementById('quoteTableBody');
+      tbody.innerHTML = '';
+      
+      if (!filteredQuotes || filteredQuotes.length === 0) {
+        if (!selectedType && allSavedQuotesCache.length === 0) {
           try {
             const cachedRaw = localStorage.getItem('mlcc_quotes_cache');
             const cachedList = cachedRaw ? JSON.parse(cachedRaw) : [];
-            if (!selectedType && Array.isArray(cachedList) && cachedList.length > 0) {
+            if (Array.isArray(cachedList) && cachedList.length > 0) {
               for (const cq of cachedList) {
                 if (cq && cq.mlcc_type && cq.vendor) {
                   await fetch('/api/quotes', {
@@ -799,12 +822,13 @@
               return loadSavedQuotes();
             }
           } catch (e) {}
-          tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
-          return;
         }
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+        return;
+      }
 
-        try { localStorage.setItem('mlcc_quotes_cache', JSON.stringify(data.quotes)); } catch (e) {}
-        data.quotes.forEach(q => {
+      try { localStorage.setItem('mlcc_quotes_cache', JSON.stringify(allSavedQuotesCache)); } catch (e) {}
+      filteredQuotes.forEach(q => {
           const isPositive = parseFloat(q.margin_rate) >= 0;
           const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
           
