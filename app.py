@@ -329,6 +329,70 @@ async def create_quote(req: QuoteRequest):
 
     return {"status": "success", "quote": new_quote}
 
+
+class QuoteUpdateRequest(BaseModel):
+    submission_date: str
+    mlcc_type: str
+    vendor: str
+    purchase_currency: str
+    purchase_amount: float
+    sales_currency: str
+    sales_amount: float
+    overhead_pct: float
+    notes: Optional[str] = ""
+
+@app.put("/api/quotes/{quote_id}")
+async def update_quote(quote_id: str, req: QuoteUpdateRequest):
+    quotes = load_quotes()
+    idx = next((i for i, q in enumerate(quotes) if q.get("id") == quote_id), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
+    
+    purchase_curr = req.purchase_currency.upper()
+    sales_curr = req.sales_currency.upper()
+    
+    metrics = await calculate_quote_metrics(
+        purchase_curr, req.purchase_amount,
+        sales_curr, req.sales_amount,
+        req.overhead_pct
+    )
+
+    quotes[idx].update({
+        "submission_date": req.submission_date,
+        "mlcc_type": req.mlcc_type,
+        "vendor": req.vendor,
+        "purchase_currency": purchase_curr,
+        "purchase_amount": req.purchase_amount,
+        "purchase_formatted": metrics["purchase_formatted"],
+        "purchase_krw": metrics["purchase_krw"],
+        "purchase_usd": metrics["purchase_usd"],
+        "sales_currency": sales_curr,
+        "sales_amount": req.sales_amount,
+        "sales_formatted": metrics["sales_formatted"],
+        "sales_krw": metrics["sales_krw"],
+        "sales_usd": metrics["sales_usd"],
+        "overhead_pct": fmt_num(req.overhead_pct, 2),
+        "net_profit_krw": metrics["net_profit_krw"],
+        "net_profit_usd": metrics["net_profit_usd"],
+        "margin_rate": metrics["margin_rate"],
+        "calc_basis": metrics["calc_basis"],
+        "applied_rates": metrics["applied_rates"],
+        "notes": req.notes or "",
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    })
+
+    save_quotes(quotes)
+    return {"status": "success", "quote": quotes[idx]}
+
+@app.delete("/api/quotes/{quote_id}")
+async def delete_quote(quote_id: str):
+    quotes = load_quotes()
+    new_quotes = [q for q in quotes if q.get("id") != quote_id]
+    if len(new_quotes) == len(quotes):
+        raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
+    save_quotes(new_quotes)
+    return {"status": "success", "message": "견적 내역이 삭제되었습니다."}
+
 @app.get("/api/rates")
 async def get_rates(
     end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD (기준일)"),
