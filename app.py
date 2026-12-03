@@ -50,6 +50,13 @@ class QuoteRequest(BaseModel):
     overhead_pct: float
     notes: Optional[str] = ""
 
+class QuotePreviewRequest(BaseModel):
+    purchase_currency: str
+    purchase_amount: float
+    sales_currency: str
+    sales_amount: float
+    overhead_pct: float
+
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
     if val is None:
         return None
@@ -203,51 +210,38 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None)):
     sorted_quotes = sorted(quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
     return {"quotes": sorted_quotes}
 
-@app.post("/api/quotes")
-async def create_quote(req: QuoteRequest):
+async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales_curr: str, sales_amt: float, overhead_pct: float):
     rates = await get_current_rate_dict()
     usd_krw = rates["USD_KRW"]
     jpy100_krw = rates["JPY100_KRW"]
 
-    # 1) 원화 환산 함수
     def to_krw(amt: float, curr: str) -> float:
         curr = curr.upper()
-        if curr == "KRW":
-            return amt
-        elif curr == "USD":
-            return amt * usd_krw
-        elif curr == "JPY":
-            return amt * (jpy100_krw / 100.0)
+        if curr == "KRW": return amt
+        elif curr == "USD": return amt * usd_krw
+        elif curr == "JPY": return amt * (jpy100_krw / 100.0)
         return amt
 
-    # 2) 달러 환산 함수
     def to_usd(amt: float, curr: str) -> float:
         curr = curr.upper()
-        if curr == "USD":
-            return amt
-        elif curr == "KRW":
-            return amt / usd_krw if usd_krw else 0.0
+        if curr == "USD": return amt
+        elif curr == "KRW": return amt / usd_krw if usd_krw else 0.0
         elif curr == "JPY":
-            # JPY -> KRW -> USD
             krw_val = amt * (jpy100_krw / 100.0)
             return krw_val / usd_krw if usd_krw else 0.0
         return amt
 
-    sales_curr = req.sales_currency.upper()
-    purchase_curr = req.purchase_currency.upper()
-
-    purchase_krw = to_krw(req.purchase_amount, purchase_curr)
-    sales_krw = to_krw(req.sales_amount, sales_curr)
-    overhead_krw = purchase_krw * (req.overhead_pct / 100.0)
+    purchase_krw = to_krw(purchase_amt, purchase_curr)
+    sales_krw = to_krw(sales_amt, sales_curr)
+    overhead_krw = purchase_krw * (overhead_pct / 100.0)
     total_cost_krw = purchase_krw + overhead_krw
 
-    purchase_usd = to_usd(req.purchase_amount, purchase_curr)
-    sales_usd = to_usd(req.sales_amount, sales_curr)
-    overhead_usd = purchase_usd * (req.overhead_pct / 100.0)
+    purchase_usd = to_usd(purchase_amt, purchase_curr)
+    sales_usd = to_usd(sales_amt, sales_curr)
+    overhead_usd = purchase_usd * (overhead_pct / 100.0)
     total_cost_usd = purchase_usd + overhead_usd
 
-    # 유저 조건: 매출이 원화일 때는 원화 기준 매출이익률, 외화(USD, JPY)일 때는 달러 환산 매출이익률
-    if sales_curr == "KRW":
+    if sales_curr.upper() == "KRW":
         net_profit_main = sales_krw - total_cost_krw
         margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
         calc_basis = "원화(KRW) 기준"
@@ -256,15 +250,46 @@ async def create_quote(req: QuoteRequest):
         margin_rate = (net_profit_main / sales_usd * 100.0) if sales_usd > 0 else 0.0
         calc_basis = "달러(USD) 환산 기준"
 
-    # 표시 포맷 설정: 엔화 3자리, 달러 6자리, 원화 2자리
     def format_by_currency(amt: float, curr: str) -> str:
         curr = curr.upper()
-        if curr == "JPY":
-            return fmt_num(amt, 3)
-        elif curr == "USD":
-            return fmt_num(amt, 6)
-        else: # KRW
-            return fmt_num(amt, 2)
+        if curr == "JPY": return fmt_num(amt, 3)
+        elif curr == "USD": return fmt_num(amt, 6)
+        else: return fmt_num(amt, 2)
+
+    return {
+        "purchase_krw": fmt_num(purchase_krw, 2),
+        "purchase_usd": fmt_num(purchase_usd, 6),
+        "sales_krw": fmt_num(sales_krw, 2),
+        "sales_usd": fmt_num(sales_usd, 6),
+        "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
+        "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
+        "net_profit_main_raw": net_profit_main,
+        "margin_rate": fmt_num(margin_rate, 2),
+        "margin_rate_raw": round(margin_rate, 2),
+        "calc_basis": calc_basis,
+        "purchase_formatted": format_by_currency(purchase_amt, purchase_curr),
+        "sales_formatted": format_by_currency(sales_amt, sales_curr),
+    }
+
+@app.post("/api/quotes/preview")
+async def preview_quote(req: QuotePreviewRequest):
+    metrics = await calculate_quote_metrics(
+        req.purchase_currency, req.purchase_amount,
+        req.sales_currency, req.sales_amount,
+        req.overhead_pct
+    )
+    return {"status": "success", "metrics": metrics}
+
+@app.post("/api/quotes")
+async def create_quote(req: QuoteRequest):
+    purchase_curr = req.purchase_currency.upper()
+    sales_curr = req.sales_currency.upper()
+    
+    metrics = await calculate_quote_metrics(
+        purchase_curr, req.purchase_amount,
+        sales_curr, req.sales_amount,
+        req.overhead_pct
+    )
 
     new_quote = {
         "id": datetime.now(KST).strftime("%Y%m%d%H%M%S%f"),
@@ -274,19 +299,19 @@ async def create_quote(req: QuoteRequest):
         "vendor": req.vendor,
         "purchase_currency": purchase_curr,
         "purchase_amount": req.purchase_amount,
-        "purchase_formatted": format_by_currency(req.purchase_amount, purchase_curr),
-        "purchase_krw": fmt_num(purchase_krw, 2),
-        "purchase_usd": fmt_num(purchase_usd, 6),
+        "purchase_formatted": metrics["purchase_formatted"],
+        "purchase_krw": metrics["purchase_krw"],
+        "purchase_usd": metrics["purchase_usd"],
         "sales_currency": sales_curr,
         "sales_amount": req.sales_amount,
-        "sales_formatted": format_by_currency(req.sales_amount, sales_curr),
-        "sales_krw": fmt_num(sales_krw, 2),
-        "sales_usd": fmt_num(sales_usd, 6),
+        "sales_formatted": metrics["sales_formatted"],
+        "sales_krw": metrics["sales_krw"],
+        "sales_usd": metrics["sales_usd"],
         "overhead_pct": fmt_num(req.overhead_pct, 2),
-        "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
-        "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
-        "margin_rate": fmt_num(margin_rate, 2),
-        "calc_basis": calc_basis,
+        "net_profit_krw": metrics["net_profit_krw"],
+        "net_profit_usd": metrics["net_profit_usd"],
+        "margin_rate": metrics["margin_rate"],
+        "calc_basis": metrics["calc_basis"],
         "notes": req.notes or ""
     }
 
