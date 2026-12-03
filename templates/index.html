@@ -3,71 +3,271 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & 환율·원유 대시보드 및 MLCC 견적 관리 시스템</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
-    .container { max-width: 1180px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-    h1 { margin-top: 0; font-size: 1.4rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; color: #1e293b; display: flex; align-items: center; justify-content: space-between; }
-    .badge { background: #dbeafe; color: #1d4ed8; font-size: 0.78rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
-    
-    .top-dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .dash-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; }
-    .dash-box.highlight-box { background: #f0f9ff; border-color: #bae6fd; }
-    .dash-box h3 { margin: 0 0 10px 0; font-size: 0.95rem; color: #334155; display: flex; align-items: center; justify-content: space-between; }
-    .dash-main-val { font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
-    .dash-sub-info { font-size: 0.88rem; font-weight: 600; display: flex; gap: 12px; align-items: center; }
-    .up { color: #dc2626; }
-    .down { color: #2563eb; }
-    
-    .oil-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
-    .oil-item { background: #fff; border: 1px solid #e2e8f0; padding: 10px 12px; border-radius: 8px; }
-    .oil-name { font-size: 0.8rem; font-weight: 700; color: #475569; margin-bottom: 4px; }
-    .oil-val { font-size: 1.1rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-input: #334155;
+      --border-color: #475569;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #4ade80;
+      --accent-red: #f87171;
+    }
 
-    .section-title { font-size: 1.15rem; font-weight: 700; margin-top: 36px; margin-bottom: 14px; color: #1e293b; border-left: 4px solid #2563eb; padding-left: 10px; display: flex; justify-content: space-between; align-items: center; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+    }
 
-    .tabs { display: flex; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 20px; }
-    .tab-btn { padding: 10px 18px; border: none; background: none; font-weight: 700; font-size: 0.95rem; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; }
-    .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      border: 1px solid var(--border-color);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 14px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      background: #1e3a8a;
+      color: #93c5fd;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #2563eb;
+    }
+
+    .top-dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .dash-box {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .dash-box.highlight-box {
+      background: #0284c715;
+      border-color: #0284c7;
+    }
+
+    .dash-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dash-main-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-sub-info {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .up { color: var(--accent-red); }
+    .down { color: var(--accent-blue); }
+
+    .oil-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .oil-item {
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+    .oil-val { font-size: 1.1rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: none;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text-sub);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent-blue);
+      border-bottom-color: var(--accent-blue);
+    }
     .tab-content { display: none; }
     .tab-content.active { display: block; }
 
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 16px; }
-    label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 6px; color: #334155; font-weight: 600; }
-    input, select, button, textarea { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 24px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+      border-left: 4px solid var(--accent-blue);
+      padding-left: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      background: #0f172a;
+      padding: 22px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.88rem;
+      gap: 8px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    input, select, button {
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+
     input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
-    button.primary-btn { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px 20px; border-radius: 8px; }
+
+    button.primary-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
     button.primary-btn:hover { background: #1d4ed8; }
 
-    .filter-bar { display: flex; gap: 12px; align-items: center; background: #f1f5f9; padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; }
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: #0f172a;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
 
-    .result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px; text-align: center; }
-    .card .title { font-size: 0.78rem; color: #64748b; margin-bottom: 6px; }
-    .card .val { font-size: 1.15rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-    .card.profit-positive { background: #f0fdf4; border-color: #bbf7d0; }
-    .card.profit-positive .val { color: #16a34a; }
-    .card.profit-negative { background: #fef2f2; border-color: #fecaca; }
-    .card.profit-negative .val { color: #dc2626; }
+    .result-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
 
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
-    th, td { padding: 10px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-variant-numeric: tabular-nums; }
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 16px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
+    .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .card.profit-positive { background: #064e3b20; border-color: #059669; }
+    .card.profit-positive .val { color: var(--accent-green); }
+    .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
+    .card.profit-negative .val { color: var(--accent-red); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
     th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
-    th { background: #f1f5f9; font-weight: 600; color: #334155; }
-    .tag-currency { font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: #e2e8f0; font-weight: 700; }
+    th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
+    .tag-currency {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #334155;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .basis-tag {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      display: block;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>
-      무역 손익 정산 & 환율·원유 대시보드
-      <span class="badge">서울 외환시장 기준가</span>
+      무역 손익 정산 & MLCC 견적 관리 대시보드
+      <span class="badge">서울 외환시장 기준가 적용</span>
     </h1>
 
-    <!-- 상단 요약 대시보드 -->
-    <div class="top-dashboard" id="dashboardSummary">
+    <!-- 상단 대시보드 -->
+    <div class="top-dashboard">
       <div class="dash-box highlight-box">
-        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem; color:#64748b;">-</span></h3>
+        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">-</span></h3>
         <div class="dash-main-val" id="dashUsdKrw">1,350.00 KRW</div>
         <div class="dash-sub-info" id="dashRateChange">전일 대비 변동 불러오는 중...</div>
       </div>
@@ -88,21 +288,73 @@
       </div>
     </div>
 
-    <!-- 탭 컨트롤 -->
+    <!-- 탭 선택 -->
     <div class="tabs">
-      <button class="tab-btn active" onclick="openTab('mlccTab')">📑 MLCC 품목별·업체별 견적 관리</button>
-      <button class="tab-btn" onclick="openTab('tradeTab')">🧮 무역 손익 정산기</button>
+      <button class="tab-btn active" onclick="openTab('tradeTab', event)">🧮 무역 손익 정산기</button>
+      <button class="tab-btn" onclick="openTab('mlccTab', event)">📑 MLCC 품목별·업체별 견적 관리</button>
     </div>
 
-    <!-- 탭 1: MLCC 품목별 업체별 견적 관리 -->
-    <div id="mlccTab" class="tab-content active">
+    <!-- 탭 1: 무역 손익 정산기 (복원 완료) -->
+    <div id="tradeTab" class="tab-content active">
+      <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
+      <form id="tradeForm" onsubmit="calculateTrade(event)">
+        <div class="form-grid">
+          <label>엔화 총 매입가 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 금액 입력 (소수점 3자리)" required />
+          </label>
+          <label>매입 일자 (월말 기준가 적용)
+            <input type="date" id="tPurchaseDate" value="{{ default_date }}" required />
+          </label>
+          <label>달러 총 매출가 (USD)
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 금액 입력 (소수점 6자리)" required />
+          </label>
+          <label>매출 일자 (월말 기준가 적용)
+            <input type="date" id="tSalesDate" value="{{ default_date }}" required />
+          </label>
+          <label>기타 발생 비용 (KRW)
+            <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
+          </label>
+        </div>
+        <button type="submit" class="primary-btn">⚡ 무역 손익 정산 실행</button>
+      </form>
+
+      <div class="result-cards" id="tradeResultCards" style="display:none;">
+        <div class="card">
+          <div class="title">적용 엔화 환율 (100엔당)</div>
+          <div class="val" id="resJpyRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">적용 달러 환율 (1달러당)</div>
+          <div class="val" id="resUsdRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매입 원화 환산액</div>
+          <div class="val" id="resKrwPurchase">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매출 원화 환산액</div>
+          <div class="val" id="resKrwSales">-</div>
+        </div>
+        <div class="card profit-positive" id="resProfitCard">
+          <div class="title">정산 순이익 (KRW)</div>
+          <div class="val" id="resNetProfit">-</div>
+        </div>
+        <div class="card profit-positive" id="resMarginCard">
+          <div class="title">정산 매출이익률</div>
+          <div class="val" id="resMarginRate">-</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 2: MLCC 품목별 업체별 견적 관리 -->
+    <div id="mlccTab" class="tab-content">
       <div class="section-title">MLCC 견적 작성 및 저장</div>
       <form id="quoteForm" onsubmit="submitQuote(event)">
         <div class="form-grid">
-          <label>제출 날짜
+          <label>제출 날짜 선택
             <input type="date" id="qSubmissionDate" value="{{ default_date }}" required />
           </label>
-          <label>MLCC 종류
+          <label>MLCC 종류 선택
             <select id="qMlccType" required>
               <option value="GRM033R60J225ME15D">GRM033R60J225ME15D (0603 / 2.2uF)</option>
               <option value="GRM033R60J225ME47D">GRM033R60J225ME47D (0603 / 2.2uF)</option>
@@ -114,24 +366,24 @@
           <label id="customMlccWrap" style="display:none;">MLCC 품목 직접 입력
             <input type="text" id="qMlccCustom" placeholder="예: GRM155R61A106ME44D" />
           </label>
-          <label>업체명 (제출 업체)
+          <label>제출 업체명
             <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / 대리점A" required />
           </label>
-          <label>매입 통화
+          <label>매입 통화 (선택)
             <select id="qPurchaseCurr">
-              <option value="JPY">엔화 (JPY)</option>
-              <option value="KRW">원화 (KRW)</option>
-              <option value="USD">달러 (USD)</option>
+              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="USD">달러 (USD - 소수점 6자리)</option>
             </select>
           </label>
           <label>매입 금액
             <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" required />
           </label>
-          <label>매출 통화
+          <label>매출 통화 (선택)
             <select id="qSalesCurr">
-              <option value="USD">달러 (USD)</option>
-              <option value="KRW">원화 (KRW)</option>
-              <option value="JPY">엔화 (JPY)</option>
+              <option value="USD">달러 (USD - 소수점 6자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
             </select>
           </label>
           <label>매출 금액
@@ -144,11 +396,11 @@
         <button type="submit" class="primary-btn">💾 견적서 제출 및 저장</button>
       </form>
 
-      <div class="section-title">기존 제출된 MLCC 견적 조회 (최근 제출 순)</div>
+      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순)</div>
       <div class="filter-bar">
         <label style="flex-direction:row; align-items:center; gap:8px;">
           🔍 MLCC 종류 선택 조회:
-          <select id="filterMlccType" onchange="loadSavedQuotes()" style="min-width:260px;">
+          <select id="filterMlccType" onchange="loadSavedQuotes()" style="min-width:280px;">
             <option value="">전체 품목 보기</option>
             <option value="GRM033R60J225ME15D">GRM033R60J225ME15D</option>
             <option value="GRM033R60J225ME47D">GRM033R60J225ME47D</option>
@@ -164,31 +416,25 @@
             <th>제출일자</th>
             <th>MLCC 종류</th>
             <th>업체명</th>
-            <th>매입금액(원화환산)</th>
+            <th>매입금액</th>
             <th>부대비(%)</th>
-            <th>매출금액(원화환산)</th>
-            <th>순이익(원)</th>
+            <th>매출금액</th>
+            <th>정산 이익금액</th>
             <th>매출이익률</th>
           </tr>
         </thead>
         <tbody id="quoteTableBody">
-          <tr><td colspan="8" style="text-align:center; padding:20px;">제출된 견적 정보를 불러오는 중입니다...</td></tr>
+          <tr><td colspan="8" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역을 불러오는 중입니다...</td></tr>
         </tbody>
       </table>
-    </div>
-
-    <!-- 탭 2: 기존 무역 손익 정산기 -->
-    <div id="tradeTab" class="tab-content">
-      <div class="section-title">무역 손익 정산 (엔화 매입 / 달러 매출)</div>
-      <!-- 기존 정산 폼 및 대시보드 유지 -->
     </div>
   </div>
 
   <script>
-    function openTab(tabId) {
+    function openTab(tabId, evt) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      event.target.classList.add('active');
+      evt.target.classList.add('active');
       document.getElementById(tabId).classList.add('active');
     }
 
@@ -219,6 +465,49 @@
       }
     }
 
+    async function calculateTrade(e) {
+      e.preventDefault();
+      const payload = {
+        jpy_total_price: parseFloat(document.getElementById('tJpyPrice').value),
+        purchase_date: document.getElementById('tPurchaseDate').value,
+        usd_total_price: parseFloat(document.getElementById('tUsdPrice').value),
+        sales_date: document.getElementById('tSalesDate').value,
+        other_expenses_krw: parseFloat(document.getElementById('tOtherExpenses').value || 0)
+      };
+
+      const res = await fetch('/api/calculate-trade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById('resJpyRate').innerText = `${data.applied_jpy100_rate} 원`;
+        document.getElementById('resUsdRate').innerText = `${data.applied_usd_rate} 원`;
+        document.getElementById('resKrwPurchase').innerText = `${data.krw_purchase} 원`;
+        document.getElementById('resKrwSales').innerText = `${data.krw_sales} 원`;
+        
+        document.getElementById('resNetProfit').innerText = `${data.net_profit} 원`;
+        document.getElementById('resMarginRate').innerText = `${data.margin_rate}%`;
+
+        const profitCard = document.getElementById('resProfitCard');
+        const marginCard = document.getElementById('resMarginCard');
+
+        if (data.net_profit_raw >= 0) {
+          profitCard.className = 'card profit-positive';
+          marginCard.className = 'card profit-positive';
+        } else {
+          profitCard.className = 'card profit-negative';
+          marginCard.className = 'card profit-negative';
+        }
+
+        document.getElementById('tradeResultCards').style.display = 'grid';
+      } else {
+        alert('무역 손익 정산 실패! 입력 파라미터를 확인해 주세요.');
+      }
+    }
+
     async function submitQuote(e) {
       e.preventDefault();
       let mlccType = document.getElementById('qMlccType').value;
@@ -244,7 +533,7 @@
       });
 
       if (res.ok) {
-        alert('견적서가 정상적으로 제출 및 저장되었습니다.');
+        alert('견적서가 저장되었습니다.');
         loadSavedQuotes();
       } else {
         alert('견적서 저장 중 오류가 발생했습니다.');
@@ -262,22 +551,26 @@
         tbody.innerHTML = '';
         
         if (!data.quotes || data.quotes.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#64748b;">제출된 견적 내역이 없습니다.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
           return;
         }
 
         data.quotes.forEach(q => {
-          const profitClass = q.net_profit_krw >= 0 ? 'color:#16a34a; font-weight:700;' : 'color:#dc2626; font-weight:700;';
+          const isPositive = parseFloat(q.margin_rate) >= 0;
+          const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
+          
+          let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+
           const row = `
             <tr>
               <td>${q.submission_date}</td>
               <td><strong>${q.mlcc_type}</strong></td>
               <td>${q.vendor}</td>
-              <td>${q.purchase_amount.toLocaleString()} <span class="tag-currency">${q.purchase_currency}</span><br><small style="color:#64748b;">(약 ${q.purchase_krw.toLocaleString()}원)</small></td>
+              <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span></td>
               <td>${q.overhead_pct}%</td>
-              <td>${q.sales_amount.toLocaleString()} <span class="tag-currency">${q.sales_currency}</span><br><small style="color:#64748b;">(약 ${q.sales_krw.toLocaleString()}원)</small></td>
-              <td style="${profitClass}">${q.net_profit_krw.toLocaleString()}원</td>
-              <td style="${profitClass}">${q.margin_rate}%</td>
+              <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
+              <td style="${profitStyle}">${profitDisplay}</td>
+              <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis})</span></td>
             </tr>
           `;
           tbody.innerHTML += row;
