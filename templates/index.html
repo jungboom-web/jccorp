@@ -321,7 +321,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V1.5</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V1.6</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -527,7 +527,7 @@
       { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
     ];
 
-    /* 기본 HB 견적서 필수 데이터 */
+    /* 기본 복구용 필수 견적서 데이터 */
     const DEFAULT_PRESERVED_QUOTES = [
       {
         id: "quote_hb_001",
@@ -780,6 +780,7 @@
       }
     }
 
+    /* 영구 보존 및 양방향 스마트 병합 로직 (삭제 방지 핵심) */
     function getQuotesFromLocalStorage() {
       let list = [];
       try {
@@ -789,15 +790,17 @@
         }
       } catch (e) {}
 
-      if (!Array.isArray(list) || list.length === 0) {
-        return DEFAULT_PRESERVED_QUOTES;
-      }
+      if (!Array.isArray(list)) list = [];
 
-      const hasHb = list.some(q => (q.vendor || '').toUpperCase() === 'HB');
-      if (!hasHb) {
-        list = [...DEFAULT_PRESERVED_QUOTES, ...list];
-        saveQuotesToLocalStorage(list);
-      }
+      // DEFAULT_PRESERVED_QUOTES 중 누락된 항목이 있다면 수동 삭제된 항목이 아닌 기본 데이터로서 자동 복원 병합
+      DEFAULT_PRESERVED_QUOTES.forEach(defQ => {
+        const exists = list.some(q => q.id === defQ.id || (q.vendor === defQ.vendor && q.mlcc_type === defQ.mlcc_type));
+        if (!exists) {
+          list.push(defQ);
+        }
+      });
+
+      saveQuotesToLocalStorage(list);
       return list;
     }
 
@@ -942,12 +945,21 @@
       
       let localQuotes = getQuotesFromLocalStorage();
 
+      /* 백엔드 API와의 스마트 병합 (로컬 데이터 덮어쓰기 유실 방지) */
       try {
         const allRes = await fetch('/api/quotes');
         if (allRes.ok) {
           const allData = await allRes.json();
-          if (allData.quotes && allData.quotes.length > 0) {
-            localQuotes = allData.quotes;
+          if (allData.quotes && Array.isArray(allData.quotes) && allData.quotes.length > 0) {
+            // 서버에서 내려오는 견적과 로컬 견적을 ID 기준으로 무손실 합병
+            const serverMap = new Map();
+            allData.quotes.forEach(q => serverMap.set(q.id, q));
+            localQuotes.forEach(q => {
+              if (!serverMap.has(q.id)) {
+                serverMap.set(q.id, q);
+              }
+            });
+            localQuotes = Array.from(serverMap.values());
             saveQuotesToLocalStorage(localQuotes);
           }
         }
@@ -1017,10 +1029,9 @@
     }
 
     function updateHeaderDateVersion() {
-      const fileName = "index.html";
       const elem = document.getElementById('appVersionDisplay');
       if (elem) {
-        elem.innerText = "20261204-V1.5";
+        elem.innerText = "20261204-V1.6";
       }
     }
 
