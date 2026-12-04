@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.1)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.0)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V2.1</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V2.0</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -505,17 +505,17 @@
     </div>
 
     <div id="tradeTab" class="tab-content">
-      <div class="section-title">무역 정산 계산 (달러 매입 / 달러 매출 기준)</div>
+      <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
       <form id="tradeForm" onsubmit="return calculateTrade(event);">
         <div class="form-grid">
-          <label>달러 총 매입가 (USD)
-            <input type="number" step="any" id="tUsdPurchasePrice" class="num-input" placeholder="달러 매입가 입력 (소수점 6자리)" required />
+          <label>엔화 총 매입가 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 금액 입력 (소수점 3자리)" required />
           </label>
           <label>매입 일자 (월말 기준가 적용)
             <input type="date" id="tPurchaseDate" value="2026-12-04" required />
           </label>
           <label>달러 총 매출가 (USD)
-            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 매출가 입력 (소수점 6자리)" required />
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 금액 입력 (소수점 6자리)" required />
           </label>
           <label>매출 일자 (월말 기준가 적용)
             <input type="date" id="tSalesDate" value="2026-12-04" required />
@@ -529,11 +529,11 @@
 
       <div class="result-cards" id="tradeResultCards" style="display:none;">
         <div class="card">
-          <div class="title">적용 매입 달러 환율 (1달러당)</div>
-          <div class="val" id="resPurchaseUsdRate">-</div>
+          <div class="title">적용 엔화 환율 (100엔당)</div>
+          <div class="val" id="resJpyRate">-</div>
         </div>
         <div class="card">
-          <div class="title">적용 매출 달러 환율 (1달러당)</div>
+          <div class="title">적용 달러 환율 (1달러당)</div>
           <div class="val" id="resUsdRate">-</div>
         </div>
         <div class="card">
@@ -557,11 +557,10 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261204-V2.1";
+    const APP_VERSION = "20261204-V2.0";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
-    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v21';
+    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v20';
     const LEGACY_KEYS = [
-      'mlcc_quotes_cache_v20',
       'mlcc_quotes_cache_v19',
       'mlcc_quotes_cache_v18',
       'mlcc_quotes_cache_v17',
@@ -572,8 +571,8 @@
       'mlcc_quotes_cache_v12',
       'mlcc_quotes_cache_v11'
     ];
-    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v21';
-    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v21';
+    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v20';
+    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v20';
 
     let marketUsdKrw = 1321.50;
     let marketUsdJpy = 160.35;
@@ -846,16 +845,12 @@
 
     async function calculateTrade(e) {
       if (e && e.preventDefault) e.preventDefault();
-      const usdPurchaseVal = parseFloat(document.getElementById('tUsdPurchasePrice').value);
-      const usdSalesVal = parseFloat(document.getElementById('tUsdPrice').value);
-      const otherExpVal = parseFloat(document.getElementById('tOtherExpenses').value || 0);
-
       const payload = {
-        usd_purchase_price: usdPurchaseVal,
+        jpy_total_price: parseFloat(document.getElementById('tJpyPrice').value),
         purchase_date: document.getElementById('tPurchaseDate').value,
-        usd_total_price: usdSalesVal,
+        usd_total_price: parseFloat(document.getElementById('tUsdPrice').value),
         sales_date: document.getElementById('tSalesDate').value,
-        other_expenses_krw: otherExpVal
+        other_expenses_krw: parseFloat(document.getElementById('tOtherExpenses').value || 0)
       };
 
       try {
@@ -867,7 +862,7 @@
 
         if (res.ok) {
           const data = await res.json();
-          document.getElementById('resPurchaseUsdRate').innerText = `${data.applied_purchase_usd_rate || data.applied_usd_rate || marketUsdKrw.toFixed(2)} 원`;
+          document.getElementById('resJpyRate').innerText = `${data.applied_jpy100_rate} 원`;
           document.getElementById('resUsdRate').innerText = `${data.applied_usd_rate} 원`;
           document.getElementById('resKrwPurchase').innerText = `${data.krw_purchase} 원`;
           document.getElementById('resKrwSales').innerText = `${data.krw_sales} 원`;
@@ -886,33 +881,10 @@
           }
 
           document.getElementById('tradeResultCards').style.display = 'grid';
-          return false;
         }
-      } catch (err) {}
-
-      const rate = marketUsdKrw;
-      const krwPurchase = usdPurchaseVal * rate;
-      const krwSales = usdSalesVal * rate;
-      const netProfitRaw = krwSales - krwPurchase - otherExpVal;
-      const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
-
-      document.getElementById('resPurchaseUsdRate').innerText = `${rate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resUsdRate').innerText = `${rate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resMarginRate').innerText = `${marginRateRaw.toFixed(2)}%`;
-
-      const profitCard = document.getElementById('resProfitCard');
-      const marginCard = document.getElementById('resMarginCard');
-      if (netProfitRaw >= 0) {
-        profitCard.className = 'card profit-positive';
-        marginCard.className = 'card profit-positive';
-      } else {
-        profitCard.className = 'card profit-negative';
-        marginCard.className = 'card profit-negative';
+      } catch (err) {
+        alert('무역 손익 정산 계산을 진행합니다.');
       }
-      document.getElementById('tradeResultCards').style.display = 'grid';
       return false;
     }
 
