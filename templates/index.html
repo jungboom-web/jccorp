@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.4)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.5)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V2.4</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V2.5</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -442,7 +442,7 @@
     </div>
 
     <div id="mlccTab" class="tab-content">
-      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 확인 (1 USD → JPY 매입환율 변환)</div>
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 100JPY→USD · 원화→원화)</div>
       <form id="quoteForm" onsubmit="return submitQuote(event);">
         <div class="form-grid">
           <label>제출 날짜 선택
@@ -465,7 +465,7 @@
           <label>매입 통화 (선택)
             <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
               <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
-              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+              <option value="JPY">엔화 (100JPY 기준 - 소수점 3자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
             </select>
           </label>
@@ -474,14 +474,14 @@
           </label>
           <label>
             <span class="label-row">
-              <span id="purchaseRateLabel">매입 환율 (1 USD→JPY 실시간 · 수정가능)</span>
+              <span id="purchaseRateLabel">매입 환율 (USD→USD 실시간 · 수정가능)</span>
               <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
             </span>
-            <input type="number" step="0.0001" id="qPurchaseRate" class="num-input" value="160.3500" oninput="onManualRateInput()" required />
+            <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualRateInput()" required />
           </label>
           <label>매출 통화 (선택)
-            <select id="qSalesCurr" onchange="triggerQuotePreview()">
-              <option value="USD">달러 (USD - 소수점 6자리)</option>
+            <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
+              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
               <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
             </select>
@@ -498,7 +498,7 @@
           <div class="preview-item">
             <div class="p-label">예상 매출이익률 (사전확인)</div>
             <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
-            <div class="p-sub" id="prevCalcBasis">매출 통화에 따라 자동 계산</div>
+            <div class="p-sub" id="prevCalcBasis">USD→USD · 100JPY→USD · 원화→원화 기준</div>
           </div>
           <div class="preview-item">
             <div class="p-label">예상 정산 순이익</div>
@@ -507,8 +507,8 @@
           </div>
           <div class="preview-item">
             <div class="p-label">적용 실시간 환율</div>
-            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)</div>
-            <div class="p-sub" id="prevRateModeSub">1 USD → JPY (160.3500 JPY) 실시간 변환 연동 (직접 수정 반영)</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (100 JPY→USD: 0.623636)</div>
+            <div class="p-sub" id="prevRateModeSub">USD→USD · 100JPY→USD · 원화→원화 실시간 변환 연동</div>
           </div>
         </div>
 
@@ -557,7 +557,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261204-V2.4";
+    const APP_VERSION = "20261204-V2.5";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -599,52 +599,78 @@
       { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
     ];
 
-    function getUsdToJpyRate() {
+    function getRealtime100JpyToUsd() {
+      return (100 / marketUsdJpy);
+    }
+
+    function getCurrentRateModeInfo() {
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
+
+      if (pCurr === 'KRW' && sCurr === 'KRW') {
+        return {
+          mode: 'KRW_TO_KRW',
+          label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 4,
+          badgePrefix: '원화→원화'
+        };
+      }
+      if (pCurr === 'JPY') {
+        return {
+          mode: '100JPY_TO_USD',
+          label: '매입 환율 (100JPY→USD 실시간 · 수정가능)',
+          defaultRate: getRealtime100JpyToUsd(),
+          decimals: 6,
+          badgePrefix: '100JPY→USD'
+        };
+      }
+      if (pCurr === 'USD' && sCurr === 'USD') {
+        return {
+          mode: 'USD_TO_USD',
+          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 6,
+          badgePrefix: 'USD→USD'
+        };
+      }
+      if (pCurr === 'USD') {
+        return {
+          mode: 'USD_TO_USD',
+          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 6,
+          badgePrefix: 'USD→USD'
+        };
+      }
+      return {
+        mode: 'KRW_TO_KRW',
+        label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+        defaultRate: 1.0000,
+        decimals: 4,
+        badgePrefix: '원화→원화'
+      };
+    }
+
+    function getActivePurchaseRate() {
+      const info = getCurrentRateModeInfo();
       const rateInput = document.getElementById('qPurchaseRate');
       const val = rateInput ? parseFloat(rateInput.value) : NaN;
       if (!isNaN(val) && val > 0) {
         return val;
       }
-      return Number(marketUsdJpy.toFixed(4));
+      return Number(info.defaultRate.toFixed(info.decimals));
     }
 
     function syncPurchaseRateInput(force = false) {
-      const pCurr = document.getElementById('qPurchaseCurr').value;
-      const sCurr = document.getElementById('qSalesCurr').value;
+      const info = getCurrentRateModeInfo();
       const rateInput = document.getElementById('qPurchaseRate');
       const labelEl = document.getElementById('purchaseRateLabel');
 
-      let defaultRate = marketUsdJpy;
-      let labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
-
-      if (pCurr === 'USD' && sCurr === 'JPY') {
-        defaultRate = marketUsdJpy;
-        labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
-      } else if (pCurr === 'JPY' && sCurr === 'USD') {
-        defaultRate = 1 / marketUsdJpy;
-        labelText = '매입 환율 (1 JPY→USD 실시간 · 수정가능)';
-      } else if (pCurr === 'USD' && sCurr === 'USD') {
-        defaultRate = 1.0000;
-        labelText = '매입 환율 (USD→USD 실시간 · 수정가능)';
-      } else if (pCurr === 'KRW' && sCurr === 'KRW') {
-        defaultRate = 1.0000;
-        labelText = '매입 환율 (원화→원화 실시간 · 수정가능)';
-      } else if (pCurr === 'JPY') {
-        defaultRate = marketUsdJpy;
-        labelText = '매입 환율 (1 USD→JPY 기준 실시간 · 수정가능)';
-      } else {
-        defaultRate = marketUsdJpy;
-        labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
-      }
-
-      labelEl.innerText = labelText;
+      labelEl.innerText = info.label;
 
       if (force || !isManualRateOverride) {
-        if (defaultRate < 0.1) {
-          rateInput.value = Number(defaultRate.toFixed(6)).toString();
-        } else {
-          rateInput.value = Number(defaultRate.toFixed(4)).toFixed(4);
-        }
+        rateInput.value = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
         isManualRateOverride = false;
       }
     }
@@ -766,18 +792,58 @@
       return `전일비 ${txt}`;
     }
 
+    function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
+      const usdRate = marketUsdKrw;
+      const rate100JpyToUsd = getRealtime100JpyToUsd();
+      const jpyToKrwRate = (rate100JpyToUsd / 100) * usdRate;
+
+      let pKrw = 0;
+      if (pCurr === 'JPY') {
+        const convertedUsd = (pAmt / 100) * activeRate;
+        pKrw = convertedUsd * usdRate;
+      } else if (pCurr === 'USD') {
+        const convertedUsd = pAmt * activeRate;
+        pKrw = convertedUsd * usdRate;
+      } else {
+        pKrw = pAmt * activeRate;
+      }
+
+      let sKrw = 0;
+      if (sCurr === 'USD') {
+        sKrw = sAmt * usdRate;
+      } else if (sCurr === 'JPY') {
+        sKrw = sAmt * jpyToKrwRate;
+      } else {
+        sKrw = sAmt;
+      }
+
+      const netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
+      const netProfitUsd = netProfitKrw / usdRate;
+      const marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
+
+      return {
+        pKrw,
+        sKrw,
+        netProfitKrw,
+        netProfitUsd,
+        marginRate
+      };
+    }
+
     async function fetchQuotePreview() {
       const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
       const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
       const pCurr = document.getElementById('qPurchaseCurr').value;
       const sCurr = document.getElementById('qSalesCurr').value;
       const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
-      const usdToJpy = getUsdToJpyRate();
+      const info = getCurrentRateModeInfo();
+      const activeRate = getActivePurchaseRate();
+      const rt100JpyUsd = getRealtime100JpyToUsd();
 
-      document.getElementById('prevAppliedRates').innerText = `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 USD = ${usdToJpy.toFixed(4)} JPY)`;
-      document.getElementById('prevRateModeSub').innerText = isManualRateOverride
-        ? `1 USD → JPY (${usdToJpy.toFixed(4)} JPY) 사용자 수정 변환 반영`
-        : `1 USD → JPY (${usdToJpy.toFixed(4)} JPY) 실시간 변환 연동`;
+      document.getElementById('prevAppliedRates').innerText =
+        `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (100 JPY→USD: ${rt100JpyUsd.toFixed(6)})`;
+      document.getElementById('prevRateModeSub').innerText =
+        `${info.badgePrefix}: ${activeRate.toFixed(info.decimals)} ${isManualRateOverride ? '(수동 수정 반영)' : '(실시간 변환 연동)'}`;
 
       if (pAmt <= 0 || sAmt <= 0) {
         document.getElementById('prevMarginRate').innerText = '0.00%';
@@ -785,27 +851,15 @@
         return;
       }
 
-      const usdRate = marketUsdKrw;
-      const jpyToKrwRate = usdRate / usdToJpy;
-
-      let pKrw = 0;
-      if (pCurr === 'USD') {
-        const convertedJpy = pAmt * usdToJpy;
-        pKrw = convertedJpy * jpyToKrwRate;
-      } else if (pCurr === 'JPY') {
-        pKrw = pAmt * jpyToKrwRate;
-      } else {
-        pKrw = pAmt;
-      }
-
-      let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * jpyToKrwRate : sAmt);
-      let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
-      let marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
+      const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+        pCurr, pAmt, activeRate, sCurr, sAmt, overhead
+      );
 
       const marginRateElem = document.getElementById('prevMarginRate');
       const netProfitElem = document.getElementById('prevNetProfit');
       marginRateElem.innerText = `${marginRate.toFixed(2)}%`;
-      document.getElementById('prevCalcBasis').innerText = `(${sCurr} 매출 · 1 USD→JPY ${usdToJpy.toFixed(4)} 변환 기준)`;
+      document.getElementById('prevCalcBasis').innerText =
+        `(${info.badgePrefix} ${activeRate.toFixed(info.decimals)} · ${sCurr} 매출 기준)`;
 
       const isPositive = marginRate >= 0;
       const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
@@ -816,7 +870,7 @@
         netProfitElem.innerText = `${netProfitKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
         document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
       } else {
-        netProfitElem.innerText = `$${(netProfitKrw / usdRate).toFixed(6)}`;
+        netProfitElem.innerText = `$${netProfitUsd.toFixed(6)}`;
         document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
       }
     }
@@ -1055,8 +1109,8 @@
       const overhead = parseFloat(document.getElementById('qOverheadPct').value);
       const subDate = document.getElementById('qSubmissionDate').value;
 
-      const usdToJpy = getUsdToJpyRate();
-      const purchaseRate = usdToJpy;
+      const info = getCurrentRateModeInfo();
+      const purchaseRate = getActivePurchaseRate();
 
       const nowMs = Date.now();
       const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
@@ -1069,23 +1123,9 @@
       if (submitBtn) submitBtn.disabled = true;
 
       try {
-        const usdRate = marketUsdKrw;
-        const jpyToKrwRate = usdRate / usdToJpy;
-
-        let pKrw = 0;
-        if (pCurr === 'USD') {
-          const convertedJpy = pAmt * usdToJpy;
-          pKrw = convertedJpy * jpyToKrwRate;
-        } else if (pCurr === 'JPY') {
-          pKrw = pAmt * jpyToKrwRate;
-        } else {
-          pKrw = pAmt;
-        }
-
-        let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * jpyToKrwRate : sAmt);
-        let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
-        let netProfitUsd = netProfitKrw / usdRate;
-        let marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
+        const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+          pCurr, pAmt, purchaseRate, sCurr, sAmt, overhead
+        );
 
         const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
         const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
@@ -1111,6 +1151,8 @@
               purchase_amount: pAmt,
               purchase_formatted: pFormatted,
               purchase_rate: purchaseRate,
+              rate_mode: info.badgePrefix,
+              rate_decimals: info.decimals,
               sales_currency: sCurr,
               sales_amount: sAmt,
               sales_formatted: sFormatted,
@@ -1134,6 +1176,8 @@
             purchase_amount: pAmt,
             purchase_formatted: pFormatted,
             purchase_rate: purchaseRate,
+            rate_mode: info.badgePrefix,
+            rate_decimals: info.decimals,
             sales_currency: sCurr,
             sales_amount: sAmt,
             sales_formatted: sFormatted,
@@ -1162,6 +1206,7 @@
             purchase_currency: pCurr,
             purchase_amount: pAmt,
             purchase_rate: purchaseRate,
+            rate_mode: info.badgePrefix,
             sales_currency: sCurr,
             sales_amount: sAmt,
             overhead_pct: overhead,
@@ -1180,7 +1225,7 @@
         showStatusBanner(
           editingId
             ? '업체 견적 내역이 수정·저장되었습니다. (기존 저장 내역 유지)'
-            : `새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다. (1 USD→JPY: ${purchaseRate.toFixed(4)})`
+            : `새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다. (${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)})`
         );
         resetQuoteForm();
         await loadSavedQuotes(true);
@@ -1312,8 +1357,10 @@
         const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
 
         let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+        const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 6 : (q.purchase_currency === 'USD' ? 6 : 4));
+        const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '100JPY→USD' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
         const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
-          ? `<span class="basis-tag">1 USD→JPY: ${q.purchase_rate.toFixed(4)}</span>`
+          ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
           : '';
 
         const cleanQuote = { ...q, applied_rates: STANDARD_RATE_TEXT };
@@ -1353,16 +1400,19 @@
       document.getElementById('qVendor').value = q.vendor || '';
       document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'USD';
       document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
+      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
+      document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
+
+      const info = getCurrentRateModeInfo();
+      document.getElementById('purchaseRateLabel').innerText = info.label;
       if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
-        document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(4);
+        document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(info.decimals);
         isManualRateOverride = true;
       } else {
         isManualRateOverride = false;
         syncPurchaseRateInput(true);
       }
-      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
-      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
-      document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
 
       triggerQuotePreview(true);
       window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
