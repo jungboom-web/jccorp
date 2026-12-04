@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.3)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.4)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V2.3</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V2.4</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -557,7 +557,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261204-V2.3";
+    const APP_VERSION = "20261204-V2.4";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -608,31 +608,43 @@
       return Number(marketUsdJpy.toFixed(4));
     }
 
-    function getRealtimePurchaseRate(curr) {
-      if (curr === 'USD') {
-        return Number(marketUsdJpy.toFixed(4));
-      }
-      if (curr === 'JPY') {
-        return Number((marketUsdKrw / marketUsdJpy).toFixed(4));
-      }
-      return 1.0000;
-    }
-
     function syncPurchaseRateInput(force = false) {
       const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
       const rateInput = document.getElementById('qPurchaseRate');
       const labelEl = document.getElementById('purchaseRateLabel');
 
-      if (pCurr === 'USD') {
-        labelEl.innerText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
+      let defaultRate = marketUsdJpy;
+      let labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
+
+      if (pCurr === 'USD' && sCurr === 'JPY') {
+        defaultRate = marketUsdJpy;
+        labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
+      } else if (pCurr === 'JPY' && sCurr === 'USD') {
+        defaultRate = 1 / marketUsdJpy;
+        labelText = '매입 환율 (1 JPY→USD 실시간 · 수정가능)';
+      } else if (pCurr === 'USD' && sCurr === 'USD') {
+        defaultRate = 1.0000;
+        labelText = '매입 환율 (USD→USD 실시간 · 수정가능)';
+      } else if (pCurr === 'KRW' && sCurr === 'KRW') {
+        defaultRate = 1.0000;
+        labelText = '매입 환율 (원화→원화 실시간 · 수정가능)';
       } else if (pCurr === 'JPY') {
-        labelEl.innerText = '매입 환율 (1 USD→JPY 기준 실시간 · 수정가능)';
+        defaultRate = marketUsdJpy;
+        labelText = '매입 환율 (1 USD→JPY 기준 실시간 · 수정가능)';
       } else {
-        labelEl.innerText = '매입 환율 (1 USD→JPY 기준 실시간 · 수정가능)';
+        defaultRate = marketUsdJpy;
+        labelText = '매입 환율 (1 USD→JPY 실시간 · 수정가능)';
       }
 
+      labelEl.innerText = labelText;
+
       if (force || !isManualRateOverride) {
-        rateInput.value = Number(marketUsdJpy.toFixed(4)).toFixed(4);
+        if (defaultRate < 0.1) {
+          rateInput.value = Number(defaultRate.toFixed(6)).toString();
+        } else {
+          rateInput.value = Number(defaultRate.toFixed(4)).toFixed(4);
+        }
         isManualRateOverride = false;
       }
     }
