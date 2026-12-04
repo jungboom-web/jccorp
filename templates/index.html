@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.1)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.0)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V2.1</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V2.0</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -413,9 +413,9 @@
           </label>
           <label>매입 통화 (선택)
             <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
-              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
               <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="USD">달러 (USD - 소수점 6자리)</option>
             </select>
           </label>
           <label>매입 금액
@@ -423,10 +423,10 @@
           </label>
           <label>
             <span class="label-row">
-              <span id="purchaseRateLabel">매입 환율 (1 USD→KRW 실시간 · 수정가능)</span>
+              <span id="purchaseRateLabel">매입 환율 (실시간 자동 · 수정가능)</span>
               <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
             </span>
-            <input type="number" step="0.0001" id="qPurchaseRate" class="num-input" value="1321.5000" oninput="onManualRateInput()" required />
+            <input type="number" step="0.0001" id="qPurchaseRate" class="num-input" value="8.2420" oninput="onManualRateInput()" required />
           </label>
           <label>매출 통화 (선택)
             <select id="qSalesCurr" onchange="triggerQuotePreview()">
@@ -456,8 +456,8 @@
           </div>
           <div class="preview-item">
             <div class="p-label">적용 실시간 환율</div>
-            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)</div>
-            <div class="p-sub" id="prevRateModeSub">매입 환율(달러 기준) 실시간 연동 (직접 수정 반영)</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 160.35 JPY (1 USD = 1,321.50 KRW)</div>
+            <div class="p-sub" id="prevRateModeSub">매입 환율 실시간 연동 (직접 수정 반영)</div>
           </div>
         </div>
 
@@ -505,17 +505,17 @@
     </div>
 
     <div id="tradeTab" class="tab-content">
-      <div class="section-title">무역 정산 계산 (달러 매입 / 달러 매출 기준)</div>
+      <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 기준)</div>
       <form id="tradeForm" onsubmit="return calculateTrade(event);">
         <div class="form-grid">
-          <label>달러 총 매입가 (USD)
-            <input type="number" step="any" id="tUsdPurchasePrice" class="num-input" placeholder="달러 매입가 입력 (소수점 6자리)" required />
+          <label>엔화 총 매입가 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 금액 입력 (소수점 3자리)" required />
           </label>
           <label>매입 일자 (월말 기준가 적용)
             <input type="date" id="tPurchaseDate" value="2026-12-04" required />
           </label>
           <label>달러 총 매출가 (USD)
-            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 매출가 입력 (소수점 6자리)" required />
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 금액 입력 (소수점 6자리)" required />
           </label>
           <label>매출 일자 (월말 기준가 적용)
             <input type="date" id="tSalesDate" value="2026-12-04" required />
@@ -529,11 +529,11 @@
 
       <div class="result-cards" id="tradeResultCards" style="display:none;">
         <div class="card">
-          <div class="title">적용 매입 달러 환율 (1달러당)</div>
-          <div class="val" id="resPurchaseUsdRate">-</div>
+          <div class="title">적용 엔화 환율 (100엔당)</div>
+          <div class="val" id="resJpyRate">-</div>
         </div>
         <div class="card">
-          <div class="title">적용 매출 달러 환율 (1달러당)</div>
+          <div class="title">적용 달러 환율 (1달러당)</div>
           <div class="val" id="resUsdRate">-</div>
         </div>
         <div class="card">
@@ -557,11 +557,10 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261204-V2.1";
-    const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
-    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v21';
+    const APP_VERSION = "20261204-V2.0";
+    const STANDARD_RATE_TEXT = "1 USD = 160.35 JPY (1 USD = 1,321.50 KRW)";
+    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v20';
     const LEGACY_KEYS = [
-      'mlcc_quotes_cache_v20',
       'mlcc_quotes_cache_v19',
       'mlcc_quotes_cache_v18',
       'mlcc_quotes_cache_v17',
@@ -572,8 +571,8 @@
       'mlcc_quotes_cache_v12',
       'mlcc_quotes_cache_v11'
     ];
-    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v21';
-    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v21';
+    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v20';
+    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v20';
 
     let marketUsdKrw = 1321.50;
     let marketUsdJpy = 160.35;
@@ -599,11 +598,11 @@
     ];
 
     function getRealtimePurchaseRate(curr) {
-      if (curr === 'USD') {
-        return Number(marketUsdKrw.toFixed(4));
-      }
       if (curr === 'JPY') {
         return Number((marketUsdKrw / marketUsdJpy).toFixed(4));
+      }
+      if (curr === 'USD') {
+        return Number(marketUsdKrw.toFixed(4));
       }
       return 1.0000;
     }
@@ -613,10 +612,10 @@
       const rateInput = document.getElementById('qPurchaseRate');
       const labelEl = document.getElementById('purchaseRateLabel');
 
-      if (pCurr === 'USD') {
-        labelEl.innerText = '매입 환율 (1 USD→KRW 실시간 · 수정가능)';
-      } else if (pCurr === 'JPY') {
+      if (pCurr === 'JPY') {
         labelEl.innerText = '매입 환율 (1 JPY→KRW 실시간 · 수정가능)';
+      } else if (pCurr === 'USD') {
+        labelEl.innerText = '매입 환율 (1 USD→KRW 실시간 · 수정가능)';
       } else {
         labelEl.innerText = '매입 환율 (KRW 기준 · 수정가능)';
       }
@@ -755,8 +754,8 @@
 
       document.getElementById('prevAppliedRates').innerText = STANDARD_RATE_TEXT;
       document.getElementById('prevRateModeSub').innerText = isManualRateOverride
-        ? `사용자 수정 매입 환율(${pCurr}) 적용 (${effectivePurchaseRate.toFixed(4)})`
-        : `실시간 매입 환율(${pCurr}) 자동 적용 (${effectivePurchaseRate.toFixed(4)})`;
+        ? `사용자 수정 매입 환율 적용 (${effectivePurchaseRate.toFixed(4)})`
+        : `실시간 매입 환율 자동 적용 (${effectivePurchaseRate.toFixed(4)})`;
 
       if (pAmt <= 0 || sAmt <= 0) {
         document.getElementById('prevMarginRate').innerText = '0.00%';
@@ -846,16 +845,12 @@
 
     async function calculateTrade(e) {
       if (e && e.preventDefault) e.preventDefault();
-      const usdPurchaseVal = parseFloat(document.getElementById('tUsdPurchasePrice').value);
-      const usdSalesVal = parseFloat(document.getElementById('tUsdPrice').value);
-      const otherExpVal = parseFloat(document.getElementById('tOtherExpenses').value || 0);
-
       const payload = {
-        usd_purchase_price: usdPurchaseVal,
+        jpy_total_price: parseFloat(document.getElementById('tJpyPrice').value),
         purchase_date: document.getElementById('tPurchaseDate').value,
-        usd_total_price: usdSalesVal,
+        usd_total_price: parseFloat(document.getElementById('tUsdPrice').value),
         sales_date: document.getElementById('tSalesDate').value,
-        other_expenses_krw: otherExpVal
+        other_expenses_krw: parseFloat(document.getElementById('tOtherExpenses').value || 0)
       };
 
       try {
@@ -867,7 +862,7 @@
 
         if (res.ok) {
           const data = await res.json();
-          document.getElementById('resPurchaseUsdRate').innerText = `${data.applied_purchase_usd_rate || data.applied_usd_rate || marketUsdKrw.toFixed(2)} 원`;
+          document.getElementById('resJpyRate').innerText = `${data.applied_jpy100_rate} 원`;
           document.getElementById('resUsdRate').innerText = `${data.applied_usd_rate} 원`;
           document.getElementById('resKrwPurchase').innerText = `${data.krw_purchase} 원`;
           document.getElementById('resKrwSales').innerText = `${data.krw_sales} 원`;
@@ -886,33 +881,10 @@
           }
 
           document.getElementById('tradeResultCards').style.display = 'grid';
-          return false;
         }
-      } catch (err) {}
-
-      const rate = marketUsdKrw;
-      const krwPurchase = usdPurchaseVal * rate;
-      const krwSales = usdSalesVal * rate;
-      const netProfitRaw = krwSales - krwPurchase - otherExpVal;
-      const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
-
-      document.getElementById('resPurchaseUsdRate').innerText = `${rate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resUsdRate').innerText = `${rate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resMarginRate').innerText = `${marginRateRaw.toFixed(2)}%`;
-
-      const profitCard = document.getElementById('resProfitCard');
-      const marginCard = document.getElementById('resMarginCard');
-      if (netProfitRaw >= 0) {
-        profitCard.className = 'card profit-positive';
-        marginCard.className = 'card profit-positive';
-      } else {
-        profitCard.className = 'card profit-negative';
-        marginCard.className = 'card profit-negative';
+      } catch (err) {
+        alert('무역 손익 정산 계산을 진행합니다.');
       }
-      document.getElementById('tradeResultCards').style.display = 'grid';
       return false;
     }
 
@@ -1311,7 +1283,7 @@
       document.getElementById('qSubmissionDate').value = q.submission_date || '';
       document.getElementById('qMlccType').value = q.mlcc_type || '';
       document.getElementById('qVendor').value = q.vendor || '';
-      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'USD';
+      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'JPY';
       document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
       if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
         document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(4);
