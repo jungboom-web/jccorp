@@ -238,18 +238,6 @@
     }
     button.preview-btn:hover { background: #0369a1; }
 
-    button.reset-cache-btn {
-      background: #d97706;
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      font-weight: 700;
-      padding: 12px 18px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-    }
-    button.reset-cache-btn:hover { background: #b45309; }
-
     .filter-bar {
       display: flex;
       gap: 12px;
@@ -333,7 +321,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V1.4</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V1.5</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -436,7 +424,6 @@
         <div class="btn-group">
           <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">⚡ 매출이익률 다시 계산</button>
           <button type="submit" class="primary-btn" id="submitBtn">💾 견적서 신규 저장</button>
-          <button type="button" class="reset-cache-btn" onclick="forceRestoreDefaultQuotes()">🔄 기본 HB 견적 강제 복구</button>
           <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; cursor:pointer; font-weight:700; padding:12px 20px; border-radius:8px; font-size:0.95rem;">❌ 수정 취소</button>
         </div>
       </form>
@@ -793,7 +780,6 @@
       }
     }
 
-    /* 지능형 통합 복구: HB 견적 항목이 누락된 경우 기본 HB 항목 자동 병합 로직 구축 */
     function getQuotesFromLocalStorage() {
       let list = [];
       try {
@@ -807,20 +793,12 @@
         return DEFAULT_PRESERVED_QUOTES;
       }
 
-      // HB 업체 항목 존재 여부 검증
       const hasHb = list.some(q => (q.vendor || '').toUpperCase() === 'HB');
       if (!hasHb) {
-        // HB 견적 항목 자동 통합 병합 후 저장
         list = [...DEFAULT_PRESERVED_QUOTES, ...list];
         saveQuotesToLocalStorage(list);
       }
       return list;
-    }
-
-    function forceRestoreDefaultQuotes() {
-      saveQuotesToLocalStorage(DEFAULT_PRESERVED_QUOTES);
-      loadSavedQuotes();
-      alert('기본 HB 견적서 목록이 강제로 복구되었습니다.');
     }
 
     async function submitQuote(e) {
@@ -1039,13 +1017,10 @@
     }
 
     function updateHeaderDateVersion() {
-      const fileName = "index-20261204-V1.4.html";
-      const match = fileName.match(/(\d{8}-V\d+\.\d+)/i);
-      const versionStr = match ? match[1] : '20261204-V1.4';
-      
+      const fileName = "index.html";
       const elem = document.getElementById('appVersionDisplay');
       if (elem) {
-        elem.innerText = versionStr;
+        elem.innerText = "20261204-V1.5";
       }
     }
 
