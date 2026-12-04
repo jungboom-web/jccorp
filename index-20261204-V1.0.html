@@ -44,6 +44,27 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .version-badge {
+      font-size: 0.85rem;
+      background: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      vertical-align: middle;
+      white-space: nowrap;
     }
 
     .badge {
@@ -294,9 +315,9 @@
 <body>
   <div class="container">
     <h1>
-      <div>
-        무역 손익 정산 & MLCC 견적 관리 대시보드
-        <span id="appVersionDisplay" style="font-size:0.85rem; background:#0f172a; color:#38bdf8; border:1px solid #38bdf8; padding:3px 10px; border-radius:6px; margin-left:10px; font-weight:600; vertical-align:middle;">-</span>
+      <div class="title-area">
+        <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
+        <span class="version-badge" id="appVersionDisplay">20261204 - V1.0</span>
       </div>
       <span class="badge">서울 외환시장 기준가 적용</span>
     </h1>
