@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.0)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -26,7 +26,7 @@
     }
 
     .container {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
       background: var(--bg-card);
       padding: 28px;
@@ -82,7 +82,7 @@
 
     .top-dashboard {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 16px;
       margin-bottom: 28px;
     }
@@ -132,11 +132,12 @@
     .oil-item {
       background: #1e293b;
       border: 1px solid var(--border-color);
-      padding: 10px 12px;
+      padding: 12px;
       border-radius: 8px;
     }
     .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
-    .oil-val { font-size: 1.1rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .oil-val { font-size: 1.15rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+    .oil-change { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
     .tabs {
       display: flex;
@@ -189,6 +190,28 @@
       gap: 8px;
       color: var(--text-sub);
       font-weight: 600;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mini-reset-btn {
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      border-radius: 4px;
+      border: 1px solid #38bdf8;
+      background: #1e293b;
+      color: #38bdf8;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .mini-reset-btn:hover {
+      background: #0284c7;
+      color: #fff;
     }
 
     input, select, button {
@@ -279,7 +302,7 @@
       padding: 18px;
       margin-bottom: 20px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 16px;
       align-items: center;
     }
@@ -334,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V1.9</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V2.0</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -342,21 +365,21 @@
     <div class="top-dashboard">
       <div class="dash-box highlight-box">
         <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-03)</span></h3>
-        <div class="dash-main-val" id="dashUsdKrw">1,321.51 KRW</div>
+        <div class="dash-main-val" id="dashUsdKrw">1,321.50 KRW</div>
         <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -5.88원 (-0.44%)</span></div>
       </div>
       <div class="dash-box">
-        <h3>국제 원유 마감 시세</h3>
+        <h3>국제 원유 마감 시세 (전일비 등락폭 · 등락률)</h3>
         <div class="oil-grid">
           <div class="oil-item">
-            <div class="oil-name">WTI 선물</div>
+            <div class="oil-name">WTI 선물 마감</div>
             <div class="oil-val" id="wtiVal">$84.33</div>
-            <div id="wtiChange" style="font-size:0.75rem;"><span class="up">+1.93 (+2.34%)</span></div>
+            <div class="oil-change" id="wtiChange"><span class="up">전일비 +1.93 (+2.34%)</span></div>
           </div>
           <div class="oil-item">
-            <div class="oil-name">브렌트유 선물</div>
+            <div class="oil-name">브렌트유 선물 마감</div>
             <div class="oil-val" id="brentVal">$90.18</div>
-            <div id="brentChange" style="font-size:0.75rem;"><span class="down">-5.48 (-5.73%)</span></div>
+            <div class="oil-change" id="brentChange"><span class="down">전일비 -5.48 (-5.73%)</span></div>
           </div>
         </div>
       </div>
@@ -389,7 +412,7 @@
             <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / HB" required />
           </label>
           <label>매입 통화 (선택)
-            <select id="qPurchaseCurr" onchange="triggerQuotePreview()">
+            <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
               <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
               <option value="USD">달러 (USD - 소수점 6자리)</option>
@@ -397,6 +420,13 @@
           </label>
           <label>매입 금액
             <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+          </label>
+          <label>
+            <span class="label-row">
+              <span id="purchaseRateLabel">매입 환율 (실시간 자동 · 수정가능)</span>
+              <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
+            </span>
+            <input type="number" step="0.0001" id="qPurchaseRate" class="num-input" value="8.2420" oninput="onManualRateInput()" required />
           </label>
           <label>매출 통화 (선택)
             <select id="qSalesCurr" onchange="triggerQuotePreview()">
@@ -427,7 +457,7 @@
           <div class="preview-item">
             <div class="p-label">적용 실시간 환율</div>
             <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 160.35 JPY (1 USD = 1,321.50 KRW)</div>
-            <div class="p-sub">달러 기준 실시간 환율 (USD/JPY · USD/KRW)</div>
+            <div class="p-sub" id="prevRateModeSub">매입 환율 실시간 연동 (직접 수정 반영)</div>
           </div>
         </div>
 
@@ -444,13 +474,12 @@
       <div class="filter-bar">
         <label style="flex-direction:row; align-items:center; gap:8px;">
           MLCC 종류 선택 조회:
-          <select id="filterMlccType" onchange="loadSavedQuotes()" style="min-width:280px;">
+          <select id="filterMlccType" onchange="loadSavedQuotes(true)" style="min-width:280px;">
             <option value="">전체 품목 보기 (저장된 견적 전체)</option>
           </select>
         </label>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button type="button" onclick="undoLastDelete()" id="undoDeleteBtn" style="display:none; padding:8px 14px; font-size:0.82rem; background:#059669; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">직전 삭제 복구</button>
-          <button type="button" onclick="restoreDefaultQuotes()" style="padding:8px 14px; font-size:0.82rem; background:#334155; color:#38bdf8; border:1px solid #475569; border-radius:6px; cursor:pointer; font-weight:700;">기본 샘플 견적 복원</button>
         </div>
       </div>
 
@@ -528,10 +557,26 @@
   </div>
 
   <script>
+    const APP_VERSION = "20261204-V2.0";
     const STANDARD_RATE_TEXT = "1 USD = 160.35 JPY (1 USD = 1,321.50 KRW)";
-    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v19';
-    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v19';
-    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v19';
+    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v20';
+    const LEGACY_KEYS = [
+      'mlcc_quotes_cache_v19',
+      'mlcc_quotes_cache_v18',
+      'mlcc_quotes_cache_v17',
+      'mlcc_quotes_cache_v16',
+      'mlcc_quotes_cache_v15',
+      'mlcc_quotes_cache_v14',
+      'mlcc_quotes_cache_v13',
+      'mlcc_quotes_cache_v12',
+      'mlcc_quotes_cache_v11'
+    ];
+    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v20';
+    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v20';
+
+    let marketUsdKrw = 1321.50;
+    let marketUsdJpy = 160.35;
+    let isManualRateOverride = false;
 
     let isSubmittingQuote = false;
     let lastSubmittedSignature = '';
@@ -552,7 +597,51 @@
       { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
     ];
 
-    const DEFAULT_PRESERVED_QUOTES = [];
+    function getRealtimePurchaseRate(curr) {
+      if (curr === 'JPY') {
+        return Number((marketUsdKrw / marketUsdJpy).toFixed(4));
+      }
+      if (curr === 'USD') {
+        return Number(marketUsdKrw.toFixed(4));
+      }
+      return 1.0000;
+    }
+
+    function syncPurchaseRateInput(force = false) {
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const rateInput = document.getElementById('qPurchaseRate');
+      const labelEl = document.getElementById('purchaseRateLabel');
+
+      if (pCurr === 'JPY') {
+        labelEl.innerText = '매입 환율 (1 JPY→KRW 실시간 · 수정가능)';
+      } else if (pCurr === 'USD') {
+        labelEl.innerText = '매입 환율 (1 USD→KRW 실시간 · 수정가능)';
+      } else {
+        labelEl.innerText = '매입 환율 (KRW 기준 · 수정가능)';
+      }
+
+      if (force || !isManualRateOverride) {
+        rateInput.value = getRealtimePurchaseRate(pCurr).toFixed(4);
+        isManualRateOverride = false;
+      }
+    }
+
+    function onManualRateInput() {
+      isManualRateOverride = true;
+      triggerQuotePreview();
+    }
+
+    function resetPurchaseRateToRealtime() {
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
+      triggerQuotePreview(true);
+    }
+
+    function onCurrencyOrRateContextChange() {
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
+      triggerQuotePreview();
+    }
 
     function showStatusBanner(msg, isError = false) {
       const banner = document.getElementById('quoteStatusBanner');
@@ -643,8 +732,15 @@
       if (immediate) {
         fetchQuotePreview();
       } else {
-        previewTimer = setTimeout(fetchQuotePreview, 300);
+        previewTimer = setTimeout(fetchQuotePreview, 250);
       }
+    }
+
+    function formatOilChangeText(rawChange, fallbackText) {
+      const txt = String(rawChange || fallbackText || '').trim();
+      if (!txt) return '';
+      if (txt.startsWith('전일비')) return txt;
+      return `전일비 ${txt}`;
     }
 
     async function fetchQuotePreview() {
@@ -653,8 +749,13 @@
       const pCurr = document.getElementById('qPurchaseCurr').value;
       const sCurr = document.getElementById('qSalesCurr').value;
       const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
+      const rawRateVal = parseFloat(document.getElementById('qPurchaseRate').value);
+      const effectivePurchaseRate = (!isNaN(rawRateVal) && rawRateVal > 0) ? rawRateVal : getRealtimePurchaseRate(pCurr);
 
       document.getElementById('prevAppliedRates').innerText = STANDARD_RATE_TEXT;
+      document.getElementById('prevRateModeSub').innerText = isManualRateOverride
+        ? `사용자 수정 매입 환율 적용 (${effectivePurchaseRate.toFixed(4)})`
+        : `실시간 매입 환율 자동 적용 (${effectivePurchaseRate.toFixed(4)})`;
 
       if (pAmt <= 0 || sAmt <= 0) {
         document.getElementById('prevMarginRate').innerText = '0.00%';
@@ -662,10 +763,10 @@
         return;
       }
 
-      const usdRate = 1321.50;
-      const jpyPerUsd = 160.35;
-      const jpyRate = usdRate / jpyPerUsd;
-      let pKrw = (pCurr === 'JPY') ? pAmt * jpyRate : (pCurr === 'USD' ? pAmt * usdRate : pAmt);
+      const usdRate = marketUsdKrw;
+      const jpyRate = marketUsdKrw / marketUsdJpy;
+
+      let pKrw = pAmt * effectivePurchaseRate;
       let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * jpyRate : sAmt);
       let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
       let marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
@@ -698,6 +799,10 @@
             const u = data.usd_summary;
             document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
             document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
+            const parsedUsd = parseFloat(String(u.d1_rate || '').replace(/,/g, ''));
+            if (!isNaN(parsedUsd) && parsedUsd > 0) {
+              marketUsdKrw = parsedUsd;
+            }
             const uIsUp = Boolean(u.is_up) || String(u.change_val || '').trim().startsWith('+');
             const uIsDown = Boolean(u.is_down) || String(u.change_val || '').trim().startsWith('-');
             const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
@@ -716,14 +821,25 @@
             const brentCls = brentIsUp ? 'up' : (brentIsDown ? 'down' : '');
 
             document.getElementById('wtiVal').innerText = `$${wti.close || '84.33'}`;
-            document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wti.change_val || '+1.93 (+2.34%)'}</span>`;
+            const wtiText = formatOilChangeText(
+              wti.change_display || (wti.change_val && wti.change_rate ? `${wti.change_val} (${wti.change_rate})` : wti.change_val),
+              '+1.93 (+2.34%)'
+            );
+            document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wtiText}</span>`;
 
             document.getElementById('brentVal').innerText = `$${brent.close || '90.18'}`;
-            document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brent.change_val || '-5.48 (-5.73%)'}</span>`;
+            const brentText = formatOilChangeText(
+              brent.change_display || (brent.change_val && brent.change_rate ? `${brent.change_val} (${brent.change_rate})` : brent.change_val),
+              '-5.48 (-5.73%)'
+            );
+            document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brentText}</span>`;
           }
         }
       } catch (e) {
         console.error(e);
+      } finally {
+        syncPurchaseRateInput(false);
+        fetchQuotePreview();
       }
     }
 
@@ -795,7 +911,11 @@
           applied_rates: STANDARD_RATE_TEXT
         }));
         const sorted = sortQuotesDescending(normalized);
-        localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(sorted));
+        const serialized = JSON.stringify(sorted);
+        localStorage.setItem(QUOTES_STORAGE_KEY, serialized);
+        LEGACY_KEYS.forEach(k => {
+          try { localStorage.setItem(k, serialized); } catch (_) {}
+        });
       } catch (e) {
         console.error("Local storage save error:", e);
       }
@@ -805,15 +925,18 @@
       const deletedIds = new Set(getDeletedIds());
       let list = [];
 
-      try {
-        const cachedRaw = localStorage.getItem(QUOTES_STORAGE_KEY);
-        if (cachedRaw !== null) {
-          const parsed = JSON.parse(cachedRaw);
-          if (Array.isArray(parsed)) {
-            list = parsed;
+      const candidateKeys = [QUOTES_STORAGE_KEY, ...LEGACY_KEYS];
+      for (const key of candidateKeys) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              list = list.concat(parsed);
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       const uniqueMap = new Map();
       list.forEach((q, idx) => {
@@ -827,13 +950,10 @@
       });
 
       const sortedList = sortQuotesDescending(Array.from(uniqueMap.values()));
-      saveQuotesToLocalStorage(sortedList);
+      if (sortedList.length > 0) {
+        saveQuotesToLocalStorage(sortedList);
+      }
       return sortedList;
-    }
-
-    function restoreDefaultQuotes() {
-      showStatusBanner('신규 저장된 견적 내역만 깔끔하게 관리되며, 기존 저장 견적은 그대로 유지됩니다.');
-      loadSavedQuotes(true);
     }
 
     function undoLastDelete() {
@@ -876,8 +996,11 @@
       const overhead = parseFloat(document.getElementById('qOverheadPct').value);
       const subDate = document.getElementById('qSubmissionDate').value;
 
+      const rawRateVal = parseFloat(document.getElementById('qPurchaseRate').value);
+      const purchaseRate = (!isNaN(rawRateVal) && rawRateVal > 0) ? rawRateVal : getRealtimePurchaseRate(pCurr);
+
       const nowMs = Date.now();
-      const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${sCurr}|${sAmt}|${overhead}`;
+      const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
       if (!editingId && signature === lastSubmittedSignature && (nowMs - lastSubmittedAt) < 2500) {
         return false;
       }
@@ -887,10 +1010,10 @@
       if (submitBtn) submitBtn.disabled = true;
 
       try {
-        const usdRate = 1321.50;
-        const jpyPerUsd = 160.35;
-        const jpyRate = usdRate / jpyPerUsd;
-        let pKrw = (pCurr === 'JPY') ? pAmt * jpyRate : (pCurr === 'USD' ? pAmt * usdRate : pAmt);
+        const usdRate = marketUsdKrw;
+        const jpyRate = marketUsdKrw / marketUsdJpy;
+
+        let pKrw = pAmt * purchaseRate;
         let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * jpyRate : sAmt);
         let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
         let netProfitUsd = netProfitKrw / usdRate;
@@ -919,6 +1042,7 @@
               purchase_currency: pCurr,
               purchase_amount: pAmt,
               purchase_formatted: pFormatted,
+              purchase_rate: purchaseRate,
               sales_currency: sCurr,
               sales_amount: sAmt,
               sales_formatted: sFormatted,
@@ -941,6 +1065,7 @@
             purchase_currency: pCurr,
             purchase_amount: pAmt,
             purchase_formatted: pFormatted,
+            purchase_rate: purchaseRate,
             sales_currency: sCurr,
             sales_amount: sAmt,
             sales_formatted: sFormatted,
@@ -968,6 +1093,7 @@
             vendor: vendor,
             purchase_currency: pCurr,
             purchase_amount: pAmt,
+            purchase_rate: purchaseRate,
             sales_currency: sCurr,
             sales_amount: sAmt,
             overhead_pct: overhead,
@@ -983,7 +1109,11 @@
           });
         } catch (err) {}
 
-        showStatusBanner(editingId ? '업체 견적 내역이 수정·저장되었습니다.' : '새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다.');
+        showStatusBanner(
+          editingId
+            ? '업체 견적 내역이 수정·저장되었습니다. (기존 저장 내역 유지)'
+            : `새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다. (적용 매입환율: ${purchaseRate.toFixed(4)})`
+        );
         resetQuoteForm();
         await loadSavedQuotes(true);
       } finally {
@@ -1002,6 +1132,8 @@
       document.getElementById('qVendor').value = '';
       document.getElementById('qPurchaseAmt').value = '';
       document.getElementById('qSalesAmt').value = '';
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
       triggerQuotePreview(true);
     }
 
@@ -1112,6 +1244,9 @@
         const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
 
         let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+        const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
+          ? `<span class="basis-tag">매입환율: ${q.purchase_rate.toFixed(4)}</span>`
+          : '';
 
         const cleanQuote = { ...q, applied_rates: STANDARD_RATE_TEXT };
         const quoteJson = JSON.stringify(cleanQuote).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
@@ -1123,7 +1258,7 @@
             <td><strong>${q.mlcc_type}</strong></td>
             <td><span style="color:#fbbf24; font-weight:700;">${q.vendor}</span></td>
             <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${STANDARD_RATE_TEXT}</td>
-            <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span></td>
+            <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span>${rateBadgeText}</td>
             <td>${q.overhead_pct}%</td>
             <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
             <td style="${profitStyle}">${profitDisplay}</td>
@@ -1150,6 +1285,13 @@
       document.getElementById('qVendor').value = q.vendor || '';
       document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'JPY';
       document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+      if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
+        document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(4);
+        isManualRateOverride = true;
+      } else {
+        isManualRateOverride = false;
+        syncPurchaseRateInput(true);
+      }
       document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
       document.getElementById('qSalesAmt').value = q.sales_amount || 0;
       document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
@@ -1161,12 +1303,13 @@
     function updateHeaderDateVersion() {
       const elem = document.getElementById('appVersionDisplay');
       if (elem) {
-        elem.innerText = "20261204-V1.9";
+        elem.innerText = APP_VERSION;
       }
     }
 
     window.onload = () => {
       updateHeaderDateVersion();
+      syncPurchaseRateInput(true);
       updateUndoButton();
       loadDashboardRates();
       loadSavedQuotes();
