@@ -334,7 +334,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V1.7</span>
+        <span class="version-badge" id="appVersionDisplay">20261204-V1.8</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -439,7 +439,7 @@
         </div>
       </form>
 
-      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순)</div>
+      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순)</div>
       <div id="quoteStatusBanner" class="status-banner"></div>
       <div class="filter-bar">
         <label style="flex-direction:row; align-items:center; gap:8px;">
@@ -528,10 +528,14 @@
   </div>
 
   <script>
-    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v17';
+    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v18';
     const LEGACY_QUOTES_KEY = 'mlcc_quotes_cache';
-    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v17';
-    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v17';
+    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v18';
+    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v18';
+
+    let isSubmittingQuote = false;
+    let lastSubmittedSignature = '';
+    let lastSubmittedAt = 0;
 
     function openTab(tabId, evt) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -566,7 +570,8 @@
         net_profit_krw: "380.60",
         margin_rate: "25.04",
         margin_rate_raw: 25.04,
-        calc_basis: "USD 매출 기준"
+        calc_basis: "USD 매출 기준",
+        created_seq: 1
       },
       {
         id: "quote_murata_001",
@@ -585,7 +590,8 @@
         net_profit_krw: "387.20",
         margin_rate: "24.42",
         margin_rate_raw: 24.42,
-        calc_basis: "USD 매출 기준"
+        calc_basis: "USD 매출 기준",
+        created_seq: 2
       }
     ];
 
@@ -829,9 +835,26 @@
       }
     }
 
+    function sortQuotesDescending(quotes) {
+      return [...quotes].sort((a, b) => {
+        const dateA = String(a.submission_date || '');
+        const dateB = String(b.submission_date || '');
+        if (dateA !== dateB) {
+          return dateB.localeCompare(dateA);
+        }
+        const seqA = Number(a.created_seq || 0);
+        const seqB = Number(b.created_seq || 0);
+        if (seqA !== seqB) {
+          return seqB - seqA;
+        }
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+    }
+
     function saveQuotesToLocalStorage(quotes) {
       try {
-        const serialized = JSON.stringify(quotes);
+        const sorted = sortQuotesDescending(quotes);
+        const serialized = JSON.stringify(sorted);
         localStorage.setItem(QUOTES_STORAGE_KEY, serialized);
         localStorage.setItem(LEGACY_QUOTES_KEY, serialized);
       } catch (e) {
@@ -863,9 +886,19 @@
         });
       }
 
-      list = list.filter(q => q && q.id && !deletedIds.has(q.id));
-      saveQuotesToLocalStorage(list);
-      return list;
+      const uniqueMap = new Map();
+      list.forEach((q, idx) => {
+        if (q && q.id && !deletedIds.has(q.id) && !uniqueMap.has(q.id)) {
+          uniqueMap.set(q.id, {
+            ...q,
+            created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
+          });
+        }
+      });
+
+      const sortedList = sortQuotesDescending(Array.from(uniqueMap.values()));
+      saveQuotesToLocalStorage(sortedList);
+      return sortedList;
     }
 
     function restoreDefaultQuotes() {
@@ -900,7 +933,7 @@
 
         const current = getQuotesFromLocalStorage();
         if (!current.some(q => q.id === deletedItem.id)) {
-          current.unshift(deletedItem);
+          current.push(deletedItem);
           saveQuotesToLocalStorage(current);
         }
 
@@ -915,6 +948,8 @@
 
     async function submitQuote(e) {
       e.preventDefault();
+      if (isSubmittingQuote) return;
+
       const editingId = document.getElementById('editingQuoteId').value;
       const mlccType = document.getElementById('qMlccType').value.trim();
       const vendor = document.getElementById('qVendor').value.trim();
@@ -925,89 +960,117 @@
       const overhead = parseFloat(document.getElementById('qOverheadPct').value);
       const subDate = document.getElementById('qSubmissionDate').value;
 
-      const usdRate = 1321.51;
-      const jpyRate = 8.67;
-      let pKrw = (pCurr === 'JPY') ? pAmt * (jpyRate / 100) : (pCurr === 'USD' ? pAmt * usdRate : pAmt);
-      let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * (jpyRate / 100) : sAmt);
-      let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
-      let netProfitUsd = netProfitKrw / usdRate;
-      let marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
-
-      const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
-      const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
-
-      let currentQuotes = getQuotesFromLocalStorage();
-      const targetId = editingId || ('quote_' + Date.now());
-
-      const updatedDeletedIds = getDeletedIds().filter(id => id !== targetId);
-      saveDeletedIds(updatedDeletedIds);
-
-      if (editingId) {
-        currentQuotes = currentQuotes.map(q => q.id === editingId ? {
-          ...q,
-          submission_date: subDate,
-          mlcc_type: mlccType,
-          vendor: vendor,
-          purchase_currency: pCurr,
-          purchase_amount: pAmt,
-          purchase_formatted: pFormatted,
-          sales_currency: sCurr,
-          sales_amount: sAmt,
-          sales_formatted: sFormatted,
-          overhead_pct: overhead,
-          net_profit_usd: netProfitUsd.toFixed(6),
-          net_profit_krw: netProfitKrw.toFixed(2),
-          margin_rate: marginRate.toFixed(2),
-          margin_rate_raw: marginRate
-        } : q);
-      } else {
-        const newQuote = {
-          id: targetId,
-          submission_date: subDate,
-          mlcc_type: mlccType,
-          vendor: vendor,
-          purchase_currency: pCurr,
-          purchase_amount: pAmt,
-          purchase_formatted: pFormatted,
-          sales_currency: sCurr,
-          sales_amount: sAmt,
-          sales_formatted: sFormatted,
-          overhead_pct: overhead,
-          applied_rates: "1 USD = 152.30 JPY",
-          net_profit_usd: netProfitUsd.toFixed(6),
-          net_profit_krw: netProfitKrw.toFixed(2),
-          margin_rate: marginRate.toFixed(2),
-          margin_rate_raw: marginRate,
-          calc_basis: sCurr + " 매출 기준"
-        };
-        currentQuotes.unshift(newQuote);
+      const nowMs = Date.now();
+      const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${sCurr}|${sAmt}|${overhead}`;
+      if (!editingId && signature === lastSubmittedSignature && (nowMs - lastSubmittedAt) < 1500) {
+        return;
       }
 
-      saveQuotesToLocalStorage(currentQuotes);
+      isSubmittingQuote = true;
+      const submitBtn = document.getElementById('submitBtn');
+      if (submitBtn) submitBtn.disabled = true;
 
       try {
-        const payload = {
-          submission_date: subDate,
-          mlcc_type: mlccType,
-          vendor: vendor,
-          purchase_currency: pCurr,
-          purchase_amount: pAmt,
-          sales_currency: sCurr,
-          sales_amount: sAmt,
-          overhead_pct: overhead,
-        };
-        const url = editingId ? `/api/quotes/${editingId}` : '/api/quotes';
-        const method = editingId ? 'PUT' : 'POST';
-        await fetch(url, {
-          method: method,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } catch (err) {}
+        const usdRate = 1321.51;
+        const jpyRate = 8.67;
+        let pKrw = (pCurr === 'JPY') ? pAmt * (jpyRate / 100) : (pCurr === 'USD' ? pAmt * usdRate : pAmt);
+        let sKrw = (sCurr === 'USD') ? sAmt * usdRate : (sCurr === 'JPY' ? sAmt * (jpyRate / 100) : sAmt);
+        let netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
+        let netProfitUsd = netProfitKrw / usdRate;
+        let marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
 
-      showStatusBanner(editingId ? '업체 견적 내역이 수정·저장되었습니다.' : '새로운 업체 견적서가 저장되었습니다.');
-      resetQuoteForm();
-      loadSavedQuotes();
+        const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
+        const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
+
+        let currentQuotes = getQuotesFromLocalStorage();
+        const maxSeq = currentQuotes.reduce((acc, q) => Math.max(acc, Number(q.created_seq || 0)), 1000);
+        const targetId = editingId || ('quote_' + nowMs + '_' + Math.random().toString(36).slice(2, 6));
+
+        const updatedDeletedIds = getDeletedIds().filter(id => id !== targetId);
+        saveDeletedIds(updatedDeletedIds);
+
+        let savedQuoteObj = null;
+
+        if (editingId) {
+          currentQuotes = currentQuotes.map(q => {
+            if (q.id !== editingId) return q;
+            savedQuoteObj = {
+              ...q,
+              submission_date: subDate,
+              mlcc_type: mlccType,
+              vendor: vendor,
+              purchase_currency: pCurr,
+              purchase_amount: pAmt,
+              purchase_formatted: pFormatted,
+              sales_currency: sCurr,
+              sales_amount: sAmt,
+              sales_formatted: sFormatted,
+              overhead_pct: overhead,
+              net_profit_usd: netProfitUsd.toFixed(6),
+              net_profit_krw: netProfitKrw.toFixed(2),
+              margin_rate: marginRate.toFixed(2),
+              margin_rate_raw: marginRate,
+              calc_basis: sCurr + " 매출 기준"
+            };
+            return savedQuoteObj;
+          });
+        } else {
+          savedQuoteObj = {
+            id: targetId,
+            submission_date: subDate,
+            mlcc_type: mlccType,
+            vendor: vendor,
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            purchase_formatted: pFormatted,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            sales_formatted: sFormatted,
+            overhead_pct: overhead,
+            applied_rates: "1 USD = 152.30 JPY",
+            net_profit_usd: netProfitUsd.toFixed(6),
+            net_profit_krw: netProfitKrw.toFixed(2),
+            margin_rate: marginRate.toFixed(2),
+            margin_rate_raw: marginRate,
+            calc_basis: sCurr + " 매출 기준",
+            created_seq: maxSeq + 1
+          };
+          currentQuotes = [savedQuoteObj, ...currentQuotes.filter(q => q.id !== targetId)];
+        }
+
+        saveQuotesToLocalStorage(currentQuotes);
+        lastSubmittedSignature = signature;
+        lastSubmittedAt = Date.now();
+
+        try {
+          const payload = {
+            id: targetId,
+            submission_date: subDate,
+            mlcc_type: mlccType,
+            vendor: vendor,
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            overhead_pct: overhead,
+            created_seq: savedQuoteObj ? savedQuoteObj.created_seq : (maxSeq + 1)
+          };
+          const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
+          const method = editingId ? 'PUT' : 'POST';
+          await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch (err) {}
+
+        showStatusBanner(editingId ? '업체 견적 내역이 수정·저장되었습니다.' : '새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다.');
+        resetQuoteForm();
+        await loadSavedQuotes();
+      } finally {
+        isSubmittingQuote = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
     }
 
     function resetQuoteForm() {
@@ -1089,17 +1152,17 @@
           const allData = await allRes.json();
           if (allData.quotes && Array.isArray(allData.quotes) && allData.quotes.length > 0) {
             const mergedMap = new Map();
-            allData.quotes.forEach(q => {
+            localQuotes.forEach(q => {
               if (q && q.id && !deletedIds.has(q.id)) {
                 mergedMap.set(q.id, q);
               }
             });
-            localQuotes.forEach(q => {
+            allData.quotes.forEach(q => {
               if (q && q.id && !deletedIds.has(q.id) && !mergedMap.has(q.id)) {
                 mergedMap.set(q.id, q);
               }
             });
-            localQuotes = Array.from(mergedMap.values());
+            localQuotes = sortQuotesDescending(Array.from(mergedMap.values()));
             saveQuotesToLocalStorage(localQuotes);
           }
         }
@@ -1108,9 +1171,11 @@
       updateFilterDropdown(localQuotes, selectedType);
       selectedType = selectElem ? selectElem.value : '';
 
-      const filteredQuotes = selectedType
-        ? localQuotes.filter(q => q.mlcc_type === selectedType)
-        : localQuotes;
+      const filteredQuotes = sortQuotesDescending(
+        selectedType
+          ? localQuotes.filter(q => q.mlcc_type === selectedType)
+          : localQuotes
+      );
 
       const tbody = document.getElementById('quoteTableBody');
       tbody.innerHTML = '';
@@ -1174,7 +1239,7 @@
     function updateHeaderDateVersion() {
       const elem = document.getElementById('appVersionDisplay');
       if (elem) {
-        elem.innerText = "20261204-V1.7";
+        elem.innerText = "20261204-V1.8";
       }
     }
 
