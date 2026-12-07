@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.12)</title>
+ <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.13)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -364,7 +364,7 @@
  <h1>
  <div class="title-area">
  <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261207-V2.12</span>
+ <span class="version-badge" id="appVersionDisplay">20261207-V2.13</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
@@ -467,7 +467,7 @@
 
  <!-- 탭 2: MLCC 견적 작성 및 실시간 이익률 -->
  <div id="mlccTab" class="tab-content">
- <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1USD→JPY · 원화→원화)</div>
+ <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</div>
  <form id="quoteForm" onsubmit="return submitQuote(event);">
  <div class="form-grid">
  <label>제출 날짜 선택
@@ -499,10 +499,10 @@
  </label>
  <label>
  <span class="label-row">
- <span id="purchaseRateLabel">매입 환율 (USD→USD 실시간 · 수정가능)</span>
+ <span id="purchaseRateLabel">매입 환율 (1JPY→USD: 1/실시간USD값 · 수동수정가능)</span>
  <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
  </span>
- <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualRateInput()" required />
+ <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" oninput="onManualRateInput()" required />
  </label>
  <label>매출 통화 (선택)
  <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
@@ -582,10 +582,11 @@
  </div>
 
  <script>
- const APP_VERSION = "20261207-V2.12";
- const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
- const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
+ const APP_VERSION = "20261207-V2.13";
+ const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 JPY = 0.006236 USD)";
+ const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v23';
  const LEGACY_KEYS = [
+ 'mlcc_quotes_cache_v22',
  'mlcc_quotes_cache_v21',
  'mlcc_quotes_cache_v20',
  'mlcc_quotes_cache_v19',
@@ -598,8 +599,8 @@
  'mlcc_quotes_cache_v12',
  'mlcc_quotes_cache_v11'
  ];
- const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v22';
- const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v22';
+ const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v23';
+ const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v23';
 
  let marketUsdKrw = 1321.50;
  let marketUsdJpy = 160.35;
@@ -649,7 +650,6 @@
  return historicalRateCache.get(targetDate);
  }
 
- // 1) 백엔드 /api/rates 조회 시도 (end_date 파라미터 지원 및 호환 파싱)
  try {
  const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW`);
  if (res.ok) {
@@ -681,11 +681,8 @@
  return result;
  }
  }
- } catch (e) {
- // Frankfurter fallback 진행
- }
+ } catch (e) {}
 
- // 2) Frankfurter 공개 환율 API 직접 조회 (주말/휴일 시 직전 영업일 자동 반영)
  const startDate = shiftIsoDate(targetDate, -10);
  const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=KRW&to=USD,JPY`;
  const ffRes = await fetch(ffUrl);
@@ -783,7 +780,7 @@
  if (pCurr === 'JPY') {
  return {
  mode: '1JPY_TO_USD',
- label: '매입 환율 (1USD→JPY: 실시간 USD/JPY · 수동수정가능)',
+ label: '매입 환율 (1JPY→USD: 1/실시간USD값 · 수동수정가능)',
  defaultRate: getRealtime1JpyToUsd(),
  decimals: 6,
  badgePrefix: '1JPY→USD'
@@ -1485,8 +1482,8 @@
  const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
 
  let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
- const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 3 : (q.purchase_currency === 'USD' ? 6 : 4));
- const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '1USD→JPY' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
+ const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 6 : (q.purchase_currency === 'USD' ? 6 : 4));
+ const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '1JPY→USD' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
  const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
  ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
  : '';
