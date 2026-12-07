@@ -3,781 +3,1564 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261207-V2.15)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.15)</title>
   <style>
     :root {
-      --bg-page: #070d19;
-      --bg-card: #0c1526;
-      --bg-panel: #111c32;
-      --bg-input: #233044;
-      --border-subtle: rgba(148, 163, 184, 0.16);
-      --border-focus: #38bdf8;
-      --text-primary: #e2e8f0;
-      --text-secondary: #cbd5e1;
-      --text-muted: #94a3b8;
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-input: #334155;
+      --border-color: #475569;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
       --accent-blue: #38bdf8;
-      --accent-cyan-bg: rgba(14, 165, 233, 0.12);
-      --pos-red: #f87171;
-      --neg-blue: #60a5fa;
-      --ok-green: #34d399;
-    }
-
-    * {
-      box-sizing: border-box;
+      --accent-green: #4ade80;
+      --accent-red: #f87171;
     }
 
     body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
-      padding: 24px 16px 52px;
-      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-      background-color: var(--bg-page);
-      color: var(--text-primary);
-      line-height: 1.5;
+      padding: 24px;
+      background-color: var(--bg-main);
+      color: var(--text-main);
     }
 
-    .app-wrap {
-      max-width: 1160px;
+    .container {
+      max-width: 1240px;
       margin: 0 auto;
-    }
-
-    .header-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .header-title {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-
-    .ver-badge {
-      display: inline-block;
-      margin-left: 8px;
-      padding: 2px 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent-blue);
-      background-color: var(--accent-cyan-bg);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 6px;
-      vertical-align: middle;
-    }
-
-    .header-sub {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn-secondary {
-      background-color: var(--bg-panel);
-      color: var(--text-primary);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--accent-blue);
-      color: var(--accent-blue);
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-
-    .card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      padding: 28px;
       border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      border: 1px solid var(--border-color);
     }
 
-    .card-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0 0 12px;
-      color: var(--text-primary);
+    h1 {
+      margin-top: 0;
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 14px;
+      color: var(--text-main);
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* 대상 이미지 수정 영역 (매입 환율 1USD→JPY · 수동수정가능) */
-    .fx-row {
-      display: flex;
-      align-items: stretch;
-      gap: 12px;
-    }
-
-    .fx-left {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .fx-label {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 4px;
-    }
-
-    .fx-formula {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 10px;
-      word-break: break-word;
-    }
-
-    .fx-formula strong {
-      color: var(--text-primary);
-      font-weight: 700;
-    }
-
-    .num-input {
-      width: 100%;
-      background-color: var(--bg-input);
-      color: var(--text-primary);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 18px;
-      font-weight: 700;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      outline: none;
-    }
-
-    .num-input:focus {
-      border-color: var(--border-focus);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-    }
-
-    .realtime-btn {
-      width: 54px;
-      flex-shrink: 0;
-      background-color: var(--accent-cyan-bg);
-      color: var(--accent-blue);
-      border: 1px solid var(--accent-blue);
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.25;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 6px 4px;
-    }
-
-    .realtime-btn:hover {
-      background-color: rgba(56, 189, 248, 0.22);
-    }
-
-    .fx-meta {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-subtle);
-      display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-area {
+      display: flex;
       align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .version-badge {
+      font-size: 0.9rem;
+      background: #fbbf24;
+      color: #0f172a;
+      border: 1px solid #f59e0b;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+      letter-spacing: 0.5px;
+    }
+
+    .badge {
+      background: #1e3a8a;
+      color: #93c5fd;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #2563eb;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .top-dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .dash-box {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .dash-box.highlight-box {
+      background: #0284c715;
+      border-color: #0284c7;
+    }
+
+    .dash-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dash-main-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-sub-info {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .up { color: var(--accent-red) !important; font-weight: 700; }
+    .down { color: var(--accent-blue) !important; font-weight: 700; }
+
+    .oil-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .oil-item {
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+    .oil-val { font-size: 1.15rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+    .oil-change { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .tabs {
+      display: flex;
       gap: 8px;
-      font-size: 12.5px;
-      color: var(--text-muted);
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 24px;
     }
-
-    .pos {
-      color: var(--pos-red);
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: none;
       font-weight: 700;
+      font-size: 1rem;
+      color: var(--text-sub);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
     }
-
-    .neg {
-      color: var(--neg-blue);
-      font-weight: 700;
+    .tab-btn.active {
+      color: var(--accent-blue);
+      border-bottom-color: var(--accent-blue);
     }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
 
-    .ok {
-      color: var(--ok-green);
+    .section-title {
+      font-size: 1.15rem;
       font-weight: 700;
+      margin-top: 24px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+      border-left: 4px solid var(--accent-blue);
+      padding-left: 12px;
     }
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      background: #0f172a;
+      padding: 22px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 20px;
     }
 
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.88rem;
+      gap: 8px;
+      color: var(--text-sub);
+      font-weight: 600;
     }
 
-    .field input,
-    .field select {
-      width: 100%;
-      background-color: var(--bg-input);
-      color: var(--text-primary);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 7px;
-      padding: 7px 10px;
-      font-size: 13.5px;
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mini-reset-btn {
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      border-radius: 4px;
+      border: 1px solid #38bdf8;
+      background: #1e293b;
+      color: #38bdf8;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .mini-reset-btn:hover {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    input, select, button {
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    input:focus, select:focus {
       outline: none;
+      border-color: var(--accent-blue);
     }
 
-    .field input:focus,
-    .field select:focus {
-      border-color: var(--border-focus);
+    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .date-status-hint {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      min-height: 16px;
+      font-weight: 600;
     }
 
-    .summary-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    .btn-group {
+      display: flex;
       gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button.primary-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.primary-btn:hover { background: #1d4ed8; }
+
+    button.preview-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.preview-btn:hover { background: #0369a1; }
+
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      background: #0f172a;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
       margin-bottom: 18px;
     }
 
-    .kpi-box {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-subtle);
+    .result-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 16px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
+    .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .card.profit-positive { background: #064e3b20; border-color: #059669; }
+    .card.profit-positive .val { color: var(--accent-green); }
+    .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
+    .card.profit-negative .val { color: var(--accent-red); }
+
+    .quote-preview-bar {
+      background: #0f172a;
+      border: 2px dashed #0284c7;
       border-radius: 12px;
-      padding: 14px 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      align-items: center;
     }
-
-    .kpi-label {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-
-    .kpi-val {
-      font-size: 18px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .kpi-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
+    .preview-item { text-align: center; }
+    .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+    .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
+    .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+      text-align: right;
       font-variant-numeric: tabular-nums;
     }
-
-    th, td {
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border-subtle);
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    th {
-      background-color: var(--bg-panel);
-      color: var(--text-secondary);
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
+    th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
+    .tag-currency {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #334155;
+      color: #38bdf8;
       font-weight: 700;
-      text-align: center;
     }
-
-    td:first-child, td:nth-child(2), td:nth-child(3) {
-      text-align: left;
+    .basis-tag {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      display: block;
+      margin-top: 2px;
     }
-
-    .t-input {
-      width: 105px;
-      background-color: var(--bg-input);
-      color: var(--text-primary);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 6px;
-      padding: 4px 6px;
-      font-size: 12.5px;
-      text-align: right;
-    }
-
-    .t-input.text {
-      width: 135px;
-      text-align: left;
-    }
-
-    .t-select {
-      background-color: var(--bg-input);
-      color: var(--text-primary);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 6px;
-      padding: 4px 6px;
-      font-size: 12.5px;
-    }
-
-    .del-btn {
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 5px;
-      padding: 3px 7px;
-      cursor: pointer;
-      font-size: 12px;
-    }
-
-    .del-btn:hover {
-      color: var(--pos-red);
-      border-color: var(--pos-red);
-    }
-
-    .add-row-bar {
-      margin-top: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+    .status-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #e2e8f0;
     }
   </style>
 </head>
 <body>
-  <div class="app-wrap">
-    <div class="header-bar">
-      <div>
-        <h1 class="header-title">
-          무역 손익 정산 &amp; MLCC 견적 관리 대시보드
-          <span class="ver-badge">20261207-V2.15</span>
-        </h1>
-        <div class="header-sub">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</div>
+  <div class="container">
+    <h1>
+      <div class="title-area">
+        <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.15</span>
       </div>
-      <div class="top-actions">
-        <button type="button" class="btn-secondary" id="addRowBtn">+ MLCC 품목 추가</button>
-        <button type="button" class="btn-secondary" id="resetDefaultBtn">기본값 초기화</button>
+      <span class="badge">서울 외환시장<br>기준가 적용</span>
+    </h1>
+
+    <div class="top-dashboard">
+      <div class="dash-box highlight-box">
+        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-04)</span></h3>
+        <div class="dash-main-val" id="dashUsdKrw">1,321.50 KRW</div>
+        <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -5.88원 (-0.44%)</span></div>
+      </div>
+      <div class="dash-box">
+        <h3>국제 원유 마감 시세 (전일비 등락폭 · 등락률)</h3>
+        <div class="oil-grid">
+          <div class="oil-item">
+            <div class="oil-name">WTI 선물 마감</div>
+            <div class="oil-val" id="wtiVal">$84.33</div>
+            <div class="oil-change" id="wtiChange"><span class="up">전일비 +1.93 (+2.34%)</span></div>
+          </div>
+          <div class="oil-item">
+            <div class="oil-name">브렌트유 선물 마감</div>
+            <div class="oil-val" id="brentVal">$90.18</div>
+            <div class="oil-change" id="brentChange"><span class="down">전일비 -5.48 (-5.73%)</span></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="grid-2">
-      <!-- 대상 이미지 수정 카드 (매입 환율 1USD→JPY · 수동수정가능) -->
-      <div class="card">
-        <div class="card-title">
-          <span>MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</span>
-          <span style="font-size:12px; color:var(--text-muted);">1÷0.006236 = 160.35</span>
-        </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnTrade" onclick="openTab('tradeTab', event)">무역 손익 정산기 (엔화 매입 → 달러 매출)</button>
+      <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
+    </div>
 
-        <div class="fx-row">
-          <div class="fx-left">
-            <div class="fx-label">매입 환율 (1USD→JPY · 수동수정가능)</div>
-            <div class="fx-formula" id="formulaDisplay">
-              계산값= (1÷USD/JPY) · 1÷0.006236 = <strong>160.350</strong>
-            </div>
-            <input
-              type="number"
-              id="usdToJpyInput"
-              class="num-input"
-              step="0.000001"
-              min="0.000001"
-              value="0.006236"
-              aria-label="매입 환율 (1USD→JPY)"
-            />
-          </div>
-          <button type="button" id="realtimeBtn" class="realtime-btn" title="기준값(0.006236 → 160.350) 적용">
-            <span>실</span>
-            <span>시</span>
-            <span>간</span>
-            <span>적</span>
-            <span>용</span>
-          </button>
-        </div>
-
-        <div class="fx-meta">
-          <div>
-            역산 기준 대비 변동: <span id="deltaDisplay">0.000 (0.00%)</span>
-          </div>
-          <div>
-            입력 환율(USD→JPY): <span id="jpyToUsdDisplay">0.006236</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 결제/원화 환산 기준 카드 -->
-      <div class="card">
-        <div class="card-title">
-          <span>무역 손익 정산 기준 환율</span>
-          <span style="font-size:12px; color:var(--text-muted);">KRW 소수점 2자리 · USD 6자리 · JPY 3자리</span>
-        </div>
+    <!-- 탭 1: 무역 손익 정산기 (메인/첫 번째 탭) -->
+    <div id="tradeTab" class="tab-content active">
+      <div class="section-title">무역 정산 계산기 (엔화 매입 → 달러 매출 환산)</div>
+      <form id="tradeForm" onsubmit="return calculateTrade(event);">
         <div class="form-grid">
-          <div class="field">
-            <label for="usdKrwInput">매매기준율 USD/KRW (원)</label>
-            <input type="number" id="usdKrwInput" step="0.01" min="1" value="1420.00" />
-          </div>
-          <div class="field">
-            <label for="jpyKrwInput">매매기준율 100JPY/KRW (원)</label>
-            <input type="number" id="jpyKrwInput" step="0.01" min="1" value="885.57" />
-          </div>
-          <div class="field">
-            <label for="buyerNameInput">거래처(바이어)</label>
-            <input type="text" id="buyerNameInput" value="동탄전자 (Buyer)" />
-          </div>
-          <div class="field">
-            <label for="quoteNoInput">견적번호 / 버전</label>
-            <input type="text" id="quoteNoInput" value="QT-20261207-V2.15" />
-          </div>
+          <label>엔화 총 매입 금액 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 총 매입 금액 입력 (소수점 3자리)" required />
+          </label>
+          <label>
+            <span class="label-row">
+              <span>매입 적용 환율 (100 JPY당 KRW)</span>
+              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('purchase', true)">일자환율 조회</button>
+            </span>
+            <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
+            <span class="date-status-hint" id="tPurchaseDateStatus"></span>
+          </label>
+          <label>매입 일자 (해당 일자 환율 적용)
+            <input type="date" id="tPurchaseDate" value="2026-12-07" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
+          </label>
+          <label>달러 총 매출 금액 (USD)
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
+          </label>
+          <label>
+            <span class="label-row">
+              <span>매출 적용 환율 (1 USD당 KRW)</span>
+              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('sales', true)">일자환율 조회</button>
+            </span>
+            <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1321.50" placeholder="예: 1321.50" required />
+            <span class="date-status-hint" id="tSalesDateStatus"></span>
+          </label>
+          <label>매출 일자 (해당 일자 환율 적용)
+            <input type="date" id="tSalesDate" value="2026-12-07" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
+          </label>
+          <label>기타 발생 비용 (KRW)
+            <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
+          </label>
+        </div>
+        <button type="submit" class="primary-btn">무역 손익 정산 실행 (엔화 매입 → 달러 매출 환산)</button>
+      </form>
+
+      <div class="result-cards" id="tradeResultCards" style="display:none;">
+        <div class="card">
+          <div class="title">적용 엔화 환율 (100엔당)</div>
+          <div class="val" id="resJpyRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">적용 달러 환율 (1달러당)</div>
+          <div class="val" id="resUsdRate">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매입 원화 환산액 (JPY→KRW)</div>
+          <div class="val" id="resKrwPurchase">-</div>
+        </div>
+        <div class="card">
+          <div class="title">매출 원화 환산액 (USD→KRW)</div>
+          <div class="val" id="resKrwSales">-</div>
+        </div>
+        <div class="card profit-positive" id="resProfitCard">
+          <div class="title">정산 순이익 (KRW)</div>
+          <div class="val" id="resNetProfit">-</div>
+        </div>
+        <div class="card profit-positive" id="resMarginCard">
+          <div class="title">정산 매출이익률 (%)</div>
+          <div class="val" id="resMarginRate">-</div>
         </div>
       </div>
     </div>
 
-    <!-- 실시간 이익률 요약 -->
-    <div class="summary-strip">
-      <div class="kpi-box">
-        <div class="kpi-label">총 매입금액 (원화 환산)</div>
-        <div class="kpi-val" id="totalCostKrw">0.00 원</div>
-        <div class="kpi-sub" id="totalCostSub">USD / JPY / KRW 품목 합산</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-label">총 견적매출 (원화 환산)</div>
-        <div class="kpi-val" id="totalSalesKrw">0.00 원</div>
-        <div class="kpi-sub" id="totalSalesSub">견적 수량 × 단가 합산</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-label">실시간 이익액 (원화 환산)</div>
-        <div class="kpi-val" id="totalProfitKrw">0.00 원</div>
-        <div class="kpi-sub" id="totalProfitSub">매출 - 매입</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-label">실시간 이익률 (%)</div>
-        <div class="kpi-val" id="totalMarginPct">0.00%</div>
-        <div class="kpi-sub" id="inverseRateSub">역산 값(1÷입력): 160.350</div>
-      </div>
-    </div>
-
-    <!-- MLCC 견적 및 이익률 품목 테이블 -->
-    <div class="card">
-      <div class="card-title">
-        <span>MLCC 견적 작성 및 품목별 이익률</span>
-        <span style="font-size:12px; color:var(--text-muted);">USD→USD · 1JPY→USD · 원화→원화</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>품번 (Part No.)</th>
-              <th>제조사/비고</th>
-              <th>정산경로</th>
-              <th>수량 (EA)</th>
-              <th>매입단가</th>
-              <th>견적단가</th>
-              <th>매입액(KRW)</th>
-              <th>매출액(KRW)</th>
-              <th>이익액(KRW)</th>
-              <th>이익률</th>
-              <th>삭제</th>
-            </tr>
-          </thead>
-          <tbody id="quoteTbody"></tbody>
-        </table>
-      </div>
-      <div class="add-row-bar">
-        <div style="font-size:12.5px; color:var(--text-muted);">
-          * <strong>1JPY→USD</strong> 정산 시 <code>매입 환율 (1USD→JPY · 수동수정가능)</code>의 역산 값(<code>1 ÷ 입력값</code>, 예: <code>1 ÷ 0.006236 = 160.35</code>)이 반영됩니다.
+    <!-- 탭 2: MLCC 견적 작성 및 실시간 이익률 -->
+    <div id="mlccTab" class="tab-content">
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</div>
+      <form id="quoteForm" onsubmit="return submitQuote(event);">
+        <div class="form-grid">
+          <label>제출 날짜 선택
+            <input type="date" id="qSubmissionDate" value="2026-12-07" required />
+          </label>
+          <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
+            <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
+            <datalist id="mlccPartList">
+              <option value="GRM033R60J225ME15D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM033R60J225ME47D">0603 / 2.2uF (Murata)</option>
+              <option value="GRM155R61A106ME44D">1005 / 10uF (Murata)</option>
+              <option value="CL03A225MQ3NNNC">0603 / 2.2uF (삼성전기 동등품)</option>
+              <option value="CL05A106MP5NNNC">1005 / 10uF (삼성전기)</option>
+            </datalist>
+            <div id="mlccSuggestBox" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50; background:#1e293b; border:1px solid #38bdf8; border-radius:8px; margin-top:4px; max-height:190px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
+          </label>
+          <label>제출 업체명
+            <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / HB" required />
+          </label>
+          <label>매입 통화 (선택)
+            <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
+              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
+              <option value="JPY">엔화 (1JPY 환산 - 소수점 6자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+            </select>
+          </label>
+          <label>매입 금액
+            <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+          </label>
+          <label>
+            <span class="label-row">
+              <span id="purchaseRateLabel">매입 환율 (1USD→JPY  · 수동수정가능) 계산값=(1÷USD/JPY) · 1÷160.35 = 0.006236</span>
+              <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
+            </span>
+            <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" oninput="onManualRateInput()" required />
+          </label>
+          <label>매출 통화 (선택)
+            <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
+              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
+              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+            </select>
+          </label>
+          <label>매출 금액
+            <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+          </label>
+          <label>부대비 비율 (%)
+            <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" oninput="triggerQuotePreview()" required />
+          </label>
         </div>
-        <button type="button" class="btn-secondary" id="addRowBtnBottom">+ MLCC 품목 추가</button>
+
+        <div class="quote-preview-bar" id="quotePreviewBar">
+          <div class="preview-item">
+            <div class="p-label">예상 매출이익률 (사전확인)</div>
+            <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
+            <div class="p-sub" id="prevCalcBasis">USD→USD · 1JPY→USD · 원화→원화 기준</div>
+          </div>
+          <div class="preview-item">
+            <div class="p-label">예상 정산 순이익</div>
+            <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
+            <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
+          </div>
+          <div class="preview-item">
+            <div class="p-label">적용 실시간 환율</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (1 JPY→USD: 0.006236)</div>
+            <div class="p-sub" id="prevRateModeSub">USD→USD · 1JPY→USD · 원화→원화 실시간 변환 연동</div>
+          </div>
+        </div>
+
+        <input type="hidden" id="editingQuoteId" value="" />
+        <div class="btn-group">
+          <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">매출이익률 다시 계산</button>
+          <button type="submit" class="primary-btn" id="submitBtn">견적서 신규 저장</button>
+          <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; border-radius:5px; font-size:0.95rem;">수정 취소</button>
+        </div>
+      </form>
+
+      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순 정렬)</div>
+      <div id="quoteStatusBanner" class="status-banner"></div>
+      <div class="filter-bar">
+        <label style="flex-direction:row; align-items:center; gap:8px;">
+          MLCC 종류 선택 조회:
+          <select id="filterMlccType" onchange="loadSavedQuotes(true)" style="min-width:280px;">
+            <option value="">전체 품목 보기 (저장된 견적 전체)</option>
+          </select>
+        </label>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" onclick="undoLastDelete()" id="undoDeleteBtn" style="display:none; padding:8px 14px; font-size:0.82rem; background:#059669; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">직전 삭제 복구</button>
+        </div>
       </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>제출일자</th>
+            <th>MLCC 종류</th>
+            <th>업체명</th>
+            <th>적용 실시간 환율</th>
+            <th>매입금액</th>
+            <th>부대비(%)</th>
+            <th>매출금액</th>
+            <th>정산 이익금액</th>
+            <th>매출이익률</th>
+            <th style="text-align:center;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="quoteTableBody">
+          <tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역을 불러오는 중입니다...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
   <script>
-    (function () {
-      const BASE_USD_TO_JPY = 0.006236;
-      const BASE_JPY_PER_USD = 1 / BASE_USD_TO_JPY;
+    const APP_VERSION = "20261207-V2.15";
+    const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 JPY = 0.006236 USD)";
+    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v24';
+    const LEGACY_KEYS = [
+      'mlcc_quotes_cache_v23',
+      'mlcc_quotes_cache_v22',
+      'mlcc_quotes_cache_v21',
+      'mlcc_quotes_cache_v20',
+      'mlcc_quotes_cache_v19',
+      'mlcc_quotes_cache_v18',
+      'mlcc_quotes_cache_v17',
+      'mlcc_quotes_cache_v16',
+      'mlcc_quotes_cache_v15',
+      'mlcc_quotes_cache_v14',
+      'mlcc_quotes_cache_v13',
+      'mlcc_quotes_cache_v12',
+      'mlcc_quotes_cache_v11'
+    ];
+    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v24';
+    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v24';
 
-      const INITIAL_ITEMS = [
-        {
-          partNo: "GRM033R60J225ME15D",
-          maker: "Murata 0201 2.2uF 6.3V",
-          mode: "JPY_TO_USD",
-          qty: 100000,
-          buyPrice: 0.45,
-          sellPrice: 0.003800
-        },
-        {
-          partNo: "GRM033R60J225ME47D",
-          maker: "Murata 0201 2.2uF 6.3V",
-          mode: "USD_TO_USD",
-          qty: 50000,
-          buyPrice: 0.002900,
-          sellPrice: 0.003650
-        },
-        {
-          partNo: "CL05A225MQ5NNNC",
-          maker: "Samsung 0402 2.2uF",
-          mode: "KRW_TO_KRW",
-          qty: 30000,
-          buyPrice: 4.20,
-          sellPrice: 5.50
+    let marketUsdKrw = 1321.50;
+    let marketUsdJpy = 160.35;
+    let isManualRateOverride = false;
+    const historicalRateCache = new Map();
+
+    let isSubmittingQuote = false;
+    let lastSubmittedSignature = '';
+    let lastSubmittedAt = 0;
+
+    function openTab(tabId, evt) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      if(evt && evt.target) evt.target.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    const MLCC_CATALOG = [
+      { code: "GRM033R60J225ME15D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM033R60J225ME47D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+      { code: "GRM155R61A106ME44D", desc: "무라타 1005 / 10V / 10uF" },
+      { code: "CL03A225MQ3NNNC", desc: "삼성전기 0603 / 6.3V / 2.2uF" },
+      { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
+    ];
+
+    function getRealtime1JpyToUsd() {
+      return (1 / marketUsdJpy);
+    }
+
+    function shiftIsoDate(dateStr, days) {
+      const parts = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      dt.setUTCDate(dt.getUTCDate() + days);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function parseRateNum(val) {
+      if (typeof val === 'number') return isFinite(val) ? val : NaN;
+      if (!val) return NaN;
+      const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.+-]/g, '');
+      const num = parseFloat(cleaned);
+      return isFinite(num) ? num : NaN;
+    }
+
+    async function fetchRatesForDate(targetDate) {
+      if (historicalRateCache.has(targetDate)) {
+        return historicalRateCache.get(targetDate);
+      }
+
+      try {
+        const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW`);
+        if (res.ok) {
+          const data = await res.json();
+          let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
+          let usdKrw = parseRateNum(data.usd_krw_rate ?? data.usd_rate);
+          let resolvedDate = targetDate;
+
+          if ((!isFinite(jpy100) || !isFinite(usdKrw)) && Array.isArray(data.rows) && data.rows.length > 0) {
+            const matchedRow = data.rows.find(r => r.date <= targetDate) || data.rows[0];
+            if (matchedRow) {
+              if (!isFinite(jpy100)) jpy100 = parseRateNum(matchedRow.jpy100_krw);
+              if ((!isFinite(jpy100) || jpy100 <= 0) && parseRateNum(matchedRow.jpy_krw) > 0) {
+                jpy100 = parseRateNum(matchedRow.jpy_krw) * 100;
+              }
+              if (!isFinite(usdKrw)) usdKrw = parseRateNum(matchedRow.usd_krw);
+              if (matchedRow.date) resolvedDate = matchedRow.date;
+            }
+          }
+
+          if (isFinite(jpy100) && jpy100 > 0 && isFinite(usdKrw) && usdKrw > 0) {
+            const result = {
+              jpy100Rate: Number(jpy100.toFixed(2)),
+              usdRate: Number(usdKrw.toFixed(2)),
+              effectiveDate: resolvedDate,
+              source: '서버 기준가'
+            };
+            historicalRateCache.set(targetDate, result);
+            return result;
+          }
         }
-      ];
+      } catch (e) {}
 
-      let items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+      const startDate = shiftIsoDate(targetDate, -10);
+      const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=KRW&to=USD,JPY`;
+      const ffRes = await fetch(ffUrl);
+      if (!ffRes.ok) {
+        throw new Error('환율 조회 실패');
+      }
+      const ffJson = await ffRes.json();
+      const ratesMap = ffJson && ffJson.rates ? ffJson.rates : {};
+      const validDates = Object.keys(ratesMap).filter(d => d <= targetDate).sort();
+      if (validDates.length === 0) {
+        throw new Error('해당 일자 환율 데이터 없음');
+      }
 
-      const usdToJpyInput = document.getElementById("usdToJpyInput");
-      const formulaDisplay = document.getElementById("formulaDisplay");
-      const deltaDisplay = document.getElementById("deltaDisplay");
-      const jpyToUsdDisplay = document.getElementById("jpyToUsdDisplay");
-      const realtimeBtn = document.getElementById("realtimeBtn");
-      const usdKrwInput = document.getElementById("usdKrwInput");
-      const jpyKrwInput = document.getElementById("jpyKrwInput");
-      const quoteTbody = document.getElementById("quoteTbody");
+      const bestDate = validDates[validDates.length - 1];
+      const dayRates = ratesMap[bestDate] || {};
+      const usdPerKrw = parseRateNum(dayRates.USD);
+      const jpyPerKrw = parseRateNum(dayRates.JPY);
 
-      function fmtKrw(n) {
-        return Number(n || 0).toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
+      if (!usdPerKrw || !jpyPerKrw) {
+        throw new Error('통화 환율 값 누락');
+      }
+
+      const usdKrw = 1 / usdPerKrw;
+      const jpy100 = (1 / jpyPerKrw) * 100;
+
+      const result = {
+        jpy100Rate: Number(jpy100.toFixed(2)),
+        usdRate: Number(usdKrw.toFixed(2)),
+        effectiveDate: bestDate,
+        source: bestDate === targetDate ? '해당일 환율' : `직전 영업일(${bestDate}) 환율`
+      };
+      historicalRateCache.set(targetDate, result);
+      return result;
+    }
+
+    async function applyDateRateForTrade(type, showFeedback = false) {
+      const isPurchase = type === 'purchase';
+      const dateInput = document.getElementById(isPurchase ? 'tPurchaseDate' : 'tSalesDate');
+      const rateInput = document.getElementById(isPurchase ? 'tJpyRate' : 'tUsdRate');
+      const statusEl = document.getElementById(isPurchase ? 'tPurchaseDateStatus' : 'tSalesDateStatus');
+      const targetDate = dateInput ? dateInput.value : '';
+      if (!targetDate) return;
+
+      if (statusEl) {
+        statusEl.style.color = '#38bdf8';
+        statusEl.innerText = `${targetDate} 환율 조회 중...`;
+      }
+
+      try {
+        const rateData = await fetchRatesForDate(targetDate);
+        if (isPurchase) {
+          rateInput.value = rateData.jpy100Rate.toFixed(2);
+        } else {
+          rateInput.value = rateData.usdRate.toFixed(2);
+        }
+
+        if (statusEl) {
+          statusEl.style.color = '#4ade80';
+          statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'})`;
+        }
+
+        if (showFeedback) {
+          showStatusBanner(`${isPurchase ? '매입' : '매출'} 일자(${targetDate}) 기준 환율(${rateData.effectiveDate})이 적용되었습니다.`);
+        }
+
+        const resultCardsVisible = document.getElementById('tradeResultCards')?.style.display === 'grid';
+        if (resultCardsVisible) {
+          calculateTrade();
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#fbbf24';
+          statusEl.innerText = `${targetDate} 자동 조회 불가 · 기존/수동 입력 환율 유지`;
+        }
+      }
+    }
+
+    async function onTradeDateChange(type) {
+      await applyDateRateForTrade(type, false);
+    }
+
+    function getCurrentRateModeInfo() {
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
+      const realtime1JpyUsd = getRealtime1JpyToUsd();
+      const calcFormula = `계산값=(1÷USD/JPY)`;
+      const calcDetail = `1÷${marketUsdJpy.toFixed(2)} = ${realtime1JpyUsd.toFixed(6)}`;
+
+      if (pCurr === 'KRW' && sCurr === 'KRW') {
+        return {
+          mode: 'KRW_TO_KRW',
+          label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 4,
+          badgePrefix: '원화→원화'
+        };
+      }
+      if (pCurr === 'JPY') {
+        return {
+          mode: '1JPY_TO_USD',
+          label: `매입 환율 (1USD→JPY  · 수동수정가능) ${calcFormula} · ${calcDetail}`,
+          defaultRate: realtime1JpyUsd,
+          decimals: 6,
+          badgePrefix: '1USD→JPY'
+        };
+      }
+      if (pCurr === 'USD' && sCurr === 'USD') {
+        return {
+          mode: 'USD_TO_USD',
+          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 6,
+          badgePrefix: 'USD→USD'
+        };
+      }
+      if (pCurr === 'USD') {
+        return {
+          mode: 'USD_TO_USD',
+          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
+          defaultRate: 1.0000,
+          decimals: 6,
+          badgePrefix: 'USD→USD'
+        };
+      }
+      return {
+        mode: 'KRW_TO_KRW',
+        label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+        defaultRate: 1.0000,
+        decimals: 4,
+        badgePrefix: '원화→원화'
+      };
+    }
+
+    function getActivePurchaseRate() {
+      const info = getCurrentRateModeInfo();
+      const rateInput = document.getElementById('qPurchaseRate');
+      const val = rateInput ? parseFloat(rateInput.value) : NaN;
+      if (!isNaN(val) && val > 0) {
+        return val;
+      }
+      return Number(info.defaultRate.toFixed(info.decimals));
+    }
+
+    function syncPurchaseRateInput(force = false) {
+      const info = getCurrentRateModeInfo();
+      const rateInput = document.getElementById('qPurchaseRate');
+      const labelEl = document.getElementById('purchaseRateLabel');
+
+      labelEl.innerText = info.label;
+
+      if (force || !isManualRateOverride) {
+        rateInput.value = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
+        isManualRateOverride = false;
+      }
+    }
+
+    function onManualRateInput() {
+      isManualRateOverride = true;
+      triggerQuotePreview();
+    }
+
+    function resetPurchaseRateToRealtime() {
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
+      triggerQuotePreview(true);
+    }
+
+    function onCurrencyOrRateContextChange() {
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
+      triggerQuotePreview();
+    }
+
+    function showStatusBanner(msg, isError = false) {
+      const banner = document.getElementById('quoteStatusBanner');
+      if (!banner) return;
+      banner.style.display = 'block';
+      banner.style.borderColor = isError ? '#f87171' : '#4ade80';
+      banner.style.color = isError ? '#fecaca' : '#bbf7d0';
+      banner.innerText = msg;
+    }
+
+    function getDeletedIds() {
+      try {
+        const raw = localStorage.getItem(DELETED_IDS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveDeletedIds(ids) {
+      try {
+        localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(new Set(ids))));
+      } catch (e) {
+        console.error("Deleted IDs save error:", e);
+      }
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('undoDeleteBtn');
+      if (!btn) return;
+      try {
+        const raw = localStorage.getItem(LAST_DELETED_KEY);
+        btn.style.display = raw ? 'inline-block' : 'none';
+      } catch (e) {
+        btn.style.display = 'none';
+      }
+    }
+
+    function renderMlccSuggestions(query) {
+      const box = document.getElementById('mlccSuggestBox');
+      const q = (query || '').trim().toLowerCase();
+      const filtered = MLCC_CATALOG.filter(item =>
+        !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${query}</strong>" 그대로 사용 가능</div>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      box.innerHTML = filtered.map(item => `
+        <div onclick="selectMlccPart('${item.code}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+          <span style="font-weight:700; color:#38bdf8;">${item.code}</span>
+          <span style="font-size:0.78rem; color:#94a3b8;">${item.desc}</span>
+        </div>
+      `).join('');
+      box.style.display = 'block';
+    }
+
+    function showMlccDropdown() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function handleMlccTyping() {
+      const val = document.getElementById('qMlccType').value;
+      renderMlccSuggestions(val);
+    }
+
+    function selectMlccPart(code) {
+      document.getElementById('qMlccType').value = code;
+      document.getElementById('mlccSuggestBox').style.display = 'none';
+    }
+
+    document.addEventListener('click', function(e) {
+      const input = document.getElementById('qMlccType');
+      const box = document.getElementById('mlccSuggestBox');
+      if (input && box && !input.contains(e.target) && !box.contains(e.target)) {
+        box.style.display = 'none';
+      }
+    });
+
+    let previewTimer = null;
+    function triggerQuotePreview(immediate = false) {
+      if (previewTimer) clearTimeout(previewTimer);
+      if (immediate) {
+        fetchQuotePreview();
+      } else {
+        previewTimer = setTimeout(fetchQuotePreview, 250);
+      }
+    }
+
+    function formatOilChangeText(rawChange, fallbackText) {
+      const txt = String(rawChange || fallbackText || '').trim();
+      if (!txt) return '';
+      if (txt.startsWith('전일비')) return txt;
+      return `전일비 ${txt}`;
+    }
+
+    function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
+      const usdRate = marketUsdKrw;
+      const rate1JpyToUsd = getRealtime1JpyToUsd();
+      const jpyToKrwRate = rate1JpyToUsd * usdRate;
+
+      let pKrw = 0;
+      if (pCurr === 'JPY') {
+        const convertedUsd = pAmt * activeRate;
+        pKrw = convertedUsd * usdRate;
+      } else if (pCurr === 'USD') {
+        const convertedUsd = pAmt * activeRate;
+        pKrw = convertedUsd * usdRate;
+      } else {
+        pKrw = pAmt * activeRate;
+      }
+
+      let sKrw = 0;
+      if (sCurr === 'USD') {
+        sKrw = sAmt * usdRate;
+      } else if (sCurr === 'JPY') {
+        sKrw = sAmt * jpyToKrwRate;
+      } else {
+        sKrw = sAmt;
+      }
+
+      const netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
+      const netProfitUsd = netProfitKrw / usdRate;
+      const marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
+
+      return {
+        pKrw,
+        sKrw,
+        netProfitKrw,
+        netProfitUsd,
+        marginRate
+      };
+    }
+
+    async function fetchQuotePreview() {
+      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
+      const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const sCurr = document.getElementById('qSalesCurr').value;
+      const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
+      const info = getCurrentRateModeInfo();
+      const activeRate = getActivePurchaseRate();
+      const rt1JpyUsd = getRealtime1JpyToUsd();
+
+      document.getElementById('prevAppliedRates').innerText =
+        `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 JPY→USD: ${rt1JpyUsd.toFixed(6)})`;
+      document.getElementById('prevRateModeSub').innerText =
+        `${info.badgePrefix}: ${activeRate.toFixed(info.decimals)} ${isManualRateOverride ? '(수동 수정 반영)' : '(실시간 변환 연동)'}`;
+
+      if (pAmt <= 0 || sAmt <= 0) {
+        document.getElementById('prevMarginRate').innerText = '0.00%';
+        document.getElementById('prevNetProfit').innerText = '0.00';
+        return;
+      }
+
+      const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+        pCurr, pAmt, activeRate, sCurr, sAmt, overhead
+      );
+
+      const marginRateElem = document.getElementById('prevMarginRate');
+      const netProfitElem = document.getElementById('prevNetProfit');
+      marginRateElem.innerText = `${marginRate.toFixed(2)}%`;
+      document.getElementById('prevCalcBasis').innerText =
+        `(${info.badgePrefix} ${activeRate.toFixed(info.decimals)} · ${sCurr} 매출 기준)`;
+
+      const isPositive = marginRate >= 0;
+      const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+      marginRateElem.style.color = color;
+      netProfitElem.style.color = color;
+
+      if (sCurr === 'KRW') {
+        netProfitElem.innerText = `${netProfitKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+        document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
+      } else {
+        netProfitElem.innerText = `$${netProfitUsd.toFixed(6)}`;
+        document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
+      }
+    }
+
+    async function loadDashboardRates() {
+      try {
+        const res = await fetch('/api/rates');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.usd_summary) {
+            const u = data.usd_summary;
+            document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
+            document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
+            const parsedUsd = parseFloat(String(u.d1_rate || '').replace(/,/g, ''));
+            if (!isNaN(parsedUsd) && parsedUsd > 0) {
+              marketUsdKrw = parsedUsd;
+            }
+            const uIsUp = Boolean(u.is_up) || String(u.change_val || '').trim().startsWith('+');
+            const uIsDown = Boolean(u.is_down) || String(u.change_val || '').trim().startsWith('-');
+            const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
+            document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
+          }
+          if (data.oil_summary) {
+            const wti = data.oil_summary.wti || {};
+            const brent = data.oil_summary.brent || {};
+
+            const wtiIsUp = Boolean(wti.is_up) || String(wti.change_val || '').trim().startsWith('+');
+            const wtiIsDown = Boolean(wti.is_down) || String(wti.change_val || '').trim().startsWith('-');
+            const wtiCls = wtiIsUp ? 'up' : (wtiIsDown ? 'down' : '');
+
+            const brentIsUp = Boolean(brent.is_up) || String(brent.change_val || '').trim().startsWith('+');
+            const brentIsDown = Boolean(brent.is_down) || String(brent.change_val || '').trim().startsWith('-');
+            const brentCls = brentIsUp ? 'up' : (brentIsDown ? 'down' : '');
+
+            document.getElementById('wtiVal').innerText = `$${wti.close || '84.33'}`;
+            const wtiText = formatOilChangeText(
+              wti.change_display || (wti.change_val && wti.change_rate ? `${wti.change_val} (${wti.change_rate})` : wti.change_val),
+              '+1.93 (+2.34%)'
+            );
+            document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wtiText}</span>`;
+
+            document.getElementById('brentVal').innerText = `$${brent.close || '90.18'}`;
+            const brentText = formatOilChangeText(
+              brent.change_display || (brent.change_val && brent.change_rate ? `${brent.change_val} (${brent.change_rate})` : brent.change_val),
+              '-5.48 (-5.73%)'
+            );
+            document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brentText}</span>`;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        syncPurchaseRateInput(false);
+        fetchQuotePreview();
+      }
+    }
+
+    async function calculateTrade(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const jpyVal = parseFloat(document.getElementById('tJpyPrice').value);
+      const jpyRateVal = parseFloat(document.getElementById('tJpyRate').value);
+      const usdVal = parseFloat(document.getElementById('tUsdPrice').value);
+      const usdRateVal = parseFloat(document.getElementById('tUsdRate').value);
+      const otherExpVal = parseFloat(document.getElementById('tOtherExpenses').value || 0);
+
+      const krwPurchase = (jpyVal / 100) * jpyRateVal;
+      const krwSales = usdVal * usdRateVal;
+      const netProfitRaw = krwSales - krwPurchase - otherExpVal;
+      const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
+
+      document.getElementById('resJpyRate').innerText = `${jpyRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resUsdRate').innerText = `${usdRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resMarginRate').innerText = `${marginRateRaw.toFixed(2)}%`;
+
+      const profitCard = document.getElementById('resProfitCard');
+      const marginCard = document.getElementById('resMarginCard');
+      if (netProfitRaw >= 0) {
+        profitCard.className = 'card profit-positive';
+        marginCard.className = 'card profit-positive';
+      } else {
+        profitCard.className = 'card profit-negative';
+        marginCard.className = 'card profit-negative';
+      }
+      document.getElementById('tradeResultCards').style.display = 'grid';
+      return false;
+    }
+
+    function sortQuotesDescending(quotes) {
+      return [...quotes].sort((a, b) => {
+        const dateA = String(a.submission_date || '');
+        const dateB = String(b.submission_date || '');
+        if (dateA !== dateB) {
+          return dateB.localeCompare(dateA);
+        }
+        const seqA = Number(a.created_seq || 0);
+        const seqB = Number(b.created_seq || 0);
+        if (seqA !== seqB) {
+          return seqB - seqA;
+        }
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+    }
+
+    function saveQuotesToLocalStorage(quotes) {
+      try {
+        const normalized = quotes.map(q => ({
+          ...q,
+          applied_rates: STANDARD_RATE_TEXT
+        }));
+        const sorted = sortQuotesDescending(normalized);
+        const serialized = JSON.stringify(sorted);
+        localStorage.setItem(QUOTES_STORAGE_KEY, serialized);
+        LEGACY_KEYS.forEach(k => {
+          try { localStorage.setItem(k, serialized); } catch (_) {}
         });
+      } catch (e) {
+        console.error("Local storage save error:", e);
+      }
+    }
+
+    function getQuotesFromLocalStorage() {
+      const deletedIds = new Set(getDeletedIds());
+      let list = [];
+
+      const candidateKeys = [QUOTES_STORAGE_KEY, ...LEGACY_KEYS];
+      for (const key of candidateKeys) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              list = list.concat(parsed);
+            }
+          }
+        } catch (e) {}
       }
 
-      function fmtJpy(n) {
-        return Number(n || 0).toLocaleString("en-US", {
-          minimumFractionDigits: 3,
-          maximumFractionDigits: 3
-        });
+      const uniqueMap = new Map();
+      list.forEach((q, idx) => {
+        if (q && q.id && !deletedIds.has(q.id) && !uniqueMap.has(q.id)) {
+          uniqueMap.set(q.id, {
+            ...q,
+            applied_rates: STANDARD_RATE_TEXT,
+            created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
+          });
+        }
+      });
+
+      const sortedList = sortQuotesDescending(Array.from(uniqueMap.values()));
+      if (sortedList.length > 0) {
+        saveQuotesToLocalStorage(sortedList);
+      }
+      return sortedList;
+    }
+
+    function undoLastDelete() {
+      try {
+        const raw = localStorage.getItem(LAST_DELETED_KEY);
+        if (!raw) return;
+        const deletedItem = JSON.parse(raw);
+        if (!deletedItem || !deletedItem.id) return;
+
+        const deletedIds = getDeletedIds().filter(id => id !== deletedItem.id);
+        saveDeletedIds(deletedIds);
+
+        const current = getQuotesFromLocalStorage();
+        if (!current.some(q => q.id === deletedItem.id)) {
+          current.push({ ...deletedItem, applied_rates: STANDARD_RATE_TEXT });
+          saveQuotesToLocalStorage(current);
+        }
+
+        localStorage.removeItem(LAST_DELETED_KEY);
+        updateUndoButton();
+        showStatusBanner(`'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 복구되었습니다.`);
+        loadSavedQuotes(false);
+      } catch (e) {
+        console.error("Undo delete error:", e);
+      }
+    }
+
+    async function submitQuote(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (isSubmittingQuote) return false;
+
+      const editingId = document.getElementById('editingQuoteId').value;
+      const mlccType = document.getElementById('qMlccType').value.trim();
+      const vendor = document.getElementById('qVendor').value.trim();
+      const pCurr = document.getElementById('qPurchaseCurr').value;
+      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value);
+      const sCurr = document.getElementById('qSalesCurr').value;
+      const sAmt = parseFloat(document.getElementById('qSalesAmt').value);
+      const overhead = parseFloat(document.getElementById('qOverheadPct').value);
+      const subDate = document.getElementById('qSubmissionDate').value;
+
+      const info = getCurrentRateModeInfo();
+      const purchaseRate = getActivePurchaseRate();
+
+      const nowMs = Date.now();
+      const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
+      if (!editingId && signature === lastSubmittedSignature && (nowMs - lastSubmittedAt) < 2500) {
+        return false;
       }
 
-      function getInverseJpyPerUsd() {
-        const val = parseFloat(usdToJpyInput.value);
-        if (!Number.isFinite(val) || val <= 0) return null;
-        return 1 / val;
+      isSubmittingQuote = true;
+      const submitBtn = document.getElementById('submitBtn');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+          pCurr, pAmt, purchaseRate, sCurr, sAmt, overhead
+        );
+
+        const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
+        const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
+
+        let currentQuotes = getQuotesFromLocalStorage();
+        const maxSeq = currentQuotes.reduce((acc, q) => Math.max(acc, Number(q.created_seq || 0)), 1000);
+        const targetId = editingId || ('quote_' + nowMs + '_' + Math.random().toString(36).slice(2, 6));
+
+        const updatedDeletedIds = getDeletedIds().filter(id => id !== targetId);
+        saveDeletedIds(updatedDeletedIds);
+
+        let savedQuoteObj = null;
+
+        if (editingId) {
+          currentQuotes = currentQuotes.map(q => {
+            if (q.id !== editingId) return q;
+            savedQuoteObj = {
+              ...q,
+              submission_date: subDate,
+              mlcc_type: mlccType,
+              vendor: vendor,
+              purchase_currency: pCurr,
+              purchase_amount: pAmt,
+              purchase_formatted: pFormatted,
+              purchase_rate: purchaseRate,
+              rate_mode: info.badgePrefix,
+              rate_decimals: info.decimals,
+              sales_currency: sCurr,
+              sales_amount: sAmt,
+              sales_formatted: sFormatted,
+              overhead_pct: overhead,
+              applied_rates: STANDARD_RATE_TEXT,
+              net_profit_usd: netProfitUsd.toFixed(6),
+              net_profit_krw: netProfitKrw.toFixed(2),
+              margin_rate: marginRate.toFixed(2),
+              margin_rate_raw: marginRate,
+              calc_basis: sCurr + " 매출 기준"
+            };
+            return savedQuoteObj;
+          });
+        } else {
+          savedQuoteObj = {
+            id: targetId,
+            submission_date: subDate,
+            mlcc_type: mlccType,
+            vendor: vendor,
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            purchase_formatted: pFormatted,
+            purchase_rate: purchaseRate,
+            rate_mode: info.badgePrefix,
+            rate_decimals: info.decimals,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            sales_formatted: sFormatted,
+            overhead_pct: overhead,
+            applied_rates: STANDARD_RATE_TEXT,
+            net_profit_usd: netProfitUsd.toFixed(6),
+            net_profit_krw: netProfitKrw.toFixed(2),
+            margin_rate: marginRate.toFixed(2),
+            margin_rate_raw: marginRate,
+            calc_basis: sCurr + " 매출 기준",
+            created_seq: maxSeq + 1
+          };
+          currentQuotes = [savedQuoteObj, ...currentQuotes.filter(q => q.id !== targetId)];
+        }
+
+        saveQuotesToLocalStorage(currentQuotes);
+        lastSubmittedSignature = signature;
+        lastSubmittedAt = Date.now();
+
+        try {
+          const payload = {
+            id: targetId,
+            submission_date: subDate,
+            mlcc_type: mlccType,
+            vendor: vendor,
+            purchase_currency: pCurr,
+            purchase_amount: pAmt,
+            purchase_rate: purchaseRate,
+            rate_mode: info.badgePrefix,
+            sales_currency: sCurr,
+            sales_amount: sAmt,
+            overhead_pct: overhead,
+            applied_rates: STANDARD_RATE_TEXT,
+            created_seq: savedQuoteObj ? savedQuoteObj.created_seq : (maxSeq + 1)
+          };
+          const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
+          const method = editingId ? 'PUT' : 'POST';
+          await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch (err) {
+          console.log("Server sync failed, retained in localStorage.");
+        }
+
+        showStatusBanner(
+          editingId
+            ? '업체 견적 내역이 수정·저장되었습니다.'
+            : `새로운 업체 견적서가 서버 및 로컬에 저장되었습니다. (${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)})`
+        );
+        resetQuoteForm();
+        await loadSavedQuotes(false);
+      } finally {
+        isSubmittingQuote = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
+      return false;
+    }
+
+    function resetQuoteForm() {
+      document.getElementById('editingQuoteId').value = '';
+      document.getElementById('submitBtn').innerText = '견적서 신규 저장';
+      document.getElementById('submitBtn').style.background = '#2563eb';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      document.getElementById('qMlccType').value = '';
+      document.getElementById('qVendor').value = '';
+      document.getElementById('qPurchaseAmt').value = '';
+      document.getElementById('qSalesAmt').value = '';
+      isManualRateOverride = false;
+      syncPurchaseRateInput(true);
+      triggerQuotePreview(true);
+    }
+
+    async function deleteQuote(quoteId, mlccType) {
+      if (!quoteId) return;
+      const label = mlccType || '해당';
+      if (!confirm(`'${label}' 견적 내역을 정말 삭제하시겠습니까?`)) return;
+
+      let currentQuotes = getQuotesFromLocalStorage();
+      const targetQuote = currentQuotes.find(q => q.id === quoteId);
+
+      if (targetQuote) {
+        try {
+          localStorage.setItem(LAST_DELETED_KEY, JSON.stringify({ ...targetQuote, applied_rates: STANDARD_RATE_TEXT }));
+        } catch (e) {}
       }
 
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/"/g, "&quot;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+      const deletedIds = getDeletedIds();
+      if (!deletedIds.includes(quoteId)) {
+        deletedIds.push(quoteId);
+        saveDeletedIds(deletedIds);
       }
 
-      function renderRows() {
-        quoteTbody.innerHTML = "";
-        items.forEach((item, idx) => {
-          const tr = document.createElement("tr");
-          const priceDecimals = item.mode === "KRW_TO_KRW" ? 2 : (item.mode === "JPY_TO_USD" ? 3 : 6);
+      const remainingQuotes = currentQuotes.filter(q => q.id !== quoteId);
+      saveQuotesToLocalStorage(remainingQuotes);
 
-          tr.innerHTML = `
-            <td><input type="text" class="t-input text" data-idx="${idx}" data-field="partNo" value="${escapeHtml(item.partNo)}" /></td>
-            <td><input type="text" class="t-input text" data-idx="${idx}" data-field="maker" value="${escapeHtml(item.maker)}" /></td>
-            <td style="text-align:center;">
-              <select class="t-select" data-idx="${idx}" data-field="mode">
-                <option value="USD_TO_USD" ${item.mode === "USD_TO_USD" ? "selected" : ""}>USD→USD</option>
-                <option value="JPY_TO_USD" ${item.mode === "JPY_TO_USD" ? "selected" : ""}>1JPY→USD</option>
-                <option value="KRW_TO_KRW" ${item.mode === "KRW_TO_KRW" ? "selected" : ""}>원화→원화</option>
-              </select>
+      try {
+        await fetch(`/api/quotes/${encodeURIComponent(quoteId)}`, { method: 'DELETE' });
+      } catch (e) {}
+
+      if (document.getElementById('editingQuoteId').value === quoteId) {
+        resetQuoteForm();
+      }
+
+      updateUndoButton();
+      showStatusBanner(`'${label}' 견적이 삭제되었습니다.`);
+      loadSavedQuotes(false);
+    }
+
+    function updateFilterDropdown(quotes, currentSelection) {
+      const select = document.getElementById('filterMlccType');
+      if (!select) return;
+
+      const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
+
+      let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
+      uniqueTypes.forEach(t => {
+        const isSelected = (t === currentSelection) ? 'selected' : '';
+        html += `<option value="${t.replace(/"/g, '&quot;')}" ${isSelected}>${t}</option>`;
+      });
+      select.innerHTML = html;
+
+      if (currentSelection && !uniqueTypes.includes(currentSelection)) {
+        select.value = '';
+      }
+    }
+
+    async function loadSavedQuotes(skipServerMerge = false) {
+      const selectElem = document.getElementById('filterMlccType');
+      let selectedType = selectElem ? selectElem.value : '';
+
+      const deletedIds = new Set(getDeletedIds());
+      let localQuotes = getQuotesFromLocalStorage();
+
+      if (!skipServerMerge) {
+        try {
+          const allRes = await fetch('/api/quotes');
+          if (allRes.ok) {
+            const allData = await allRes.json();
+            if (allData.quotes && Array.isArray(allData.quotes)) {
+              const mergedMap = new Map();
+              localQuotes.forEach(q => {
+                if (q && q.id && !deletedIds.has(q.id)) {
+                  mergedMap.set(q.id, { ...q, applied_rates: STANDARD_RATE_TEXT });
+                }
+              });
+              allData.quotes.forEach(q => {
+                if (q && q.id && !deletedIds.has(q.id) && !mergedMap.has(q.id)) {
+                  mergedMap.set(q.id, { ...q, applied_rates: STANDARD_RATE_TEXT });
+                }
+              });
+              localQuotes = sortQuotesDescending(Array.from(mergedMap.values()));
+              saveQuotesToLocalStorage(localQuotes);
+            }
+          }
+        } catch (e) {
+          console.log("Server quotes sync offline, displaying local cache.");
+        }
+      }
+
+      updateFilterDropdown(localQuotes, selectedType);
+      selectedType = selectElem ? selectElem.value : '';
+
+      const filteredQuotes = sortQuotesDescending(
+        selectedType
+          ? localQuotes.filter(q => q.mlcc_type === selectedType)
+          : localQuotes
+      );
+
+      const tbody = document.getElementById('quoteTableBody');
+      tbody.innerHTML = '';
+
+      if (!filteredQuotes || filteredQuotes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+        return;
+      }
+
+      filteredQuotes.forEach(q => {
+        const isPositive = parseFloat(q.margin_rate) >= 0;
+        const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
+
+        let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+        const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 6 : (q.purchase_currency === 'USD' ? 6 : 4));
+        const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '1USD→JPY' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
+        const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
+          ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
+          : '';
+
+        const cleanQuote = { ...q, applied_rates: STANDARD_RATE_TEXT };
+        const quoteJson = JSON.stringify(cleanQuote).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+        const safeId = encodeURIComponent(String(q.id || ''));
+        const safeMlcc = encodeURIComponent(String(q.mlcc_type || ''));
+        const row = `
+          <tr>
+            <td>${q.submission_date}</td>
+            <td><strong>${q.mlcc_type}</strong></td>
+            <td><span style="color:#fbbf24; font-weight:700;">${q.vendor}</span></td>
+            <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${STANDARD_RATE_TEXT}</td>
+            <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span>${rateBadgeText}</td>
+            <td>${q.overhead_pct}%</td>
+            <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
+            <td style="${profitStyle}">${profitDisplay}</td>
+            <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
+            <td style="text-align:center; white-space:nowrap;">
+              <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
+              <button type="button" onclick="deleteQuote(decodeURIComponent('${safeId}'), decodeURIComponent('${safeMlcc}'))" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
             </td>
-            <td><input type="number" class="t-input" data-idx="${idx}" data-field="qty" step="1" min="0" value="${item.qty}" /></td>
-            <td><input type="number" class="t-input" data-idx="${idx}" data-field="buyPrice" step="0.000001" min="0" value="${Number(item.buyPrice).toFixed(priceDecimals)}" /></td>
-            <td><input type="number" class="t-input" data-idx="${idx}" data-field="sellPrice" step="0.000001" min="0" value="${Number(item.sellPrice).toFixed(priceDecimals)}" /></td>
-            <td id="costKrw-${idx}">0.00</td>
-            <td id="salesKrw-${idx}">0.00</td>
-            <td id="profitKrw-${idx}">0.00</td>
-            <td id="margin-${idx}">0.00%</td>
-            <td style="text-align:center;"><button type="button" class="del-btn" data-del="${idx}">삭제</button></td>
-          `;
-          quoteTbody.appendChild(tr);
-        });
+          </tr>
+        `;
+        tbody.innerHTML += row;
+      });
+    }
 
-        recalculateAll();
+    function loadQuoteIntoForm(q) {
+      if (!q) return;
+      document.getElementById('editingQuoteId').value = q.id || '';
+      document.getElementById('submitBtn').innerText = '수정 내용 저장';
+      document.getElementById('submitBtn').style.background = '#059669';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+
+      document.getElementById('qSubmissionDate').value = q.submission_date || '';
+      document.getElementById('qMlccType').value = q.mlcc_type || '';
+      document.getElementById('qVendor').value = q.vendor || '';
+      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'USD';
+      document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
+      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
+      document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
+
+      const info = getCurrentRateModeInfo();
+      document.getElementById('purchaseRateLabel').innerText = info.label;
+      if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
+        document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(info.decimals);
+        isManualRateOverride = true;
+      } else {
+        isManualRateOverride = false;
+        syncPurchaseRateInput(true);
       }
 
-      function recalculateAll() {
-        const rawUsdToJpy = parseFloat(usdToJpyInput.value);
-        const invJpyPerUsd = getInverseJpyPerUsd();
-        const usdKrw = parseFloat(usdKrwInput.value) || 0;
+      triggerQuotePreview(true);
+      window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
+    }
 
-        if (invJpyPerUsd === null) {
-          formulaDisplay.innerHTML = "계산값= (1÷USD/JPY) · 유효한 양수를 입력하세요";
-          deltaDisplay.textContent = "-";
-          deltaDisplay.className = "";
-          jpyToUsdDisplay.textContent = "-";
-        } else {
-          const diff = invJpyPerUsd - BASE_JPY_PER_USD;
-          const pct = (diff / BASE_JPY_PER_USD) * 100;
-
-          formulaDisplay.innerHTML =
-            "계산값= (1÷USD/JPY) · 1÷" +
-            rawUsdToJpy.toFixed(6) +
-            " = <strong>" +
-            fmtJpy(invJpyPerUsd) +
-            "</strong>";
-
-          jpyToUsdDisplay.textContent = rawUsdToJpy.toFixed(6);
-
-          const sign = diff > 0 ? "+" : "";
-          deltaDisplay.textContent = `${sign}${fmtJpy(diff)} (${sign}${pct.toFixed(2)}%)`;
-          deltaDisplay.className = diff > 0 ? "pos" : (diff < 0 ? "neg" : "");
-        }
-
-        const effectiveJpyToUsd = invJpyPerUsd !== null ? (1 / invJpyPerUsd) : BASE_USD_TO_JPY;
-
-        let totalCostKrw = 0;
-        let totalSalesKrw = 0;
-
-        items.forEach((item, idx) => {
-          const qty = parseFloat(item.qty) || 0;
-          const buyP = parseFloat(item.buyPrice) || 0;
-          const sellP = parseFloat(item.sellPrice) || 0;
-
-          let costKrw = 0;
-          let salesKrw = 0;
-
-          if (item.mode === "USD_TO_USD") {
-            costKrw = qty * buyP * usdKrw;
-            salesKrw = qty * sellP * usdKrw;
-          } else if (item.mode === "JPY_TO_USD") {
-            const buyUsd = buyP * effectiveJpyToUsd;
-            costKrw = qty * buyUsd * usdKrw;
-            salesKrw = qty * sellP * usdKrw;
-          } else {
-            costKrw = qty * buyP;
-            salesKrw = qty * sellP;
-          }
-
-          const profitKrw = salesKrw - costKrw;
-          const margin = salesKrw > 0 ? (profitKrw / salesKrw) * 100 : 0;
-
-          totalCostKrw += costKrw;
-          totalSalesKrw += salesKrw;
-
-          const costEl = document.getElementById(`costKrw-${idx}`);
-          const salesEl = document.getElementById(`salesKrw-${idx}`);
-          const profitEl = document.getElementById(`profitKrw-${idx}`);
-          const marginEl = document.getElementById(`margin-${idx}`);
-
-          if (costEl) costEl.textContent = fmtKrw(costKrw);
-          if (salesEl) salesEl.textContent = fmtKrw(salesKrw);
-          if (profitEl) {
-            profitEl.textContent = `${profitKrw > 0 ? "+" : ""}${fmtKrw(profitKrw)}`;
-            profitEl.className = profitKrw > 0 ? "pos" : (profitKrw < 0 ? "neg" : "");
-          }
-          if (marginEl) {
-            marginEl.textContent = `${margin.toFixed(2)}%`;
-            marginEl.className = margin > 0 ? "pos" : (margin < 0 ? "neg" : "");
-          }
-        });
-
-        const totalProfitKrw = totalSalesKrw - totalCostKrw;
-        const totalMargin = totalSalesKrw > 0 ? (totalProfitKrw / totalSalesKrw) * 100 : 0;
-
-        document.getElementById("totalCostKrw").textContent = `${fmtKrw(totalCostKrw)} 원`;
-        document.getElementById("totalCostSub").textContent = `총 ${items.length}개 품목 매입 합계`;
-
-        document.getElementById("totalSalesKrw").textContent = `${fmtKrw(totalSalesKrw)} 원`;
-        document.getElementById("totalSalesSub").textContent = `총 ${items.length}개 품목 견적 매출`;
-
-        const profitBox = document.getElementById("totalProfitKrw");
-        profitBox.textContent = `${totalProfitKrw > 0 ? "+" : ""}${fmtKrw(totalProfitKrw)} 원`;
-        profitBox.className = `kpi-val ${totalProfitKrw > 0 ? "pos" : (totalProfitKrw < 0 ? "neg" : "")}`;
-
-        const marginBox = document.getElementById("totalMarginPct");
-        marginBox.textContent = `${totalMargin.toFixed(2)}%`;
-        marginBox.className = `kpi-val ${totalMargin > 0 ? "pos" : (totalMargin < 0 ? "neg" : "")}`;
-
-        document.getElementById("inverseRateSub").textContent =
-          invJpyPerUsd !== null ? `역산 값(1÷입력): ${fmtJpy(invJpyPerUsd)}` : "역산 환율 입력 필요";
+    function updateHeaderDateVersion() {
+      const elem = document.getElementById('appVersionDisplay');
+      if (elem) {
+        elem.innerText = APP_VERSION;
       }
+    }
 
-      usdToJpyInput.addEventListener("input", recalculateAll);
-      usdKrwInput.addEventListener("input", recalculateAll);
-      jpyKrwInput.addEventListener("input", recalculateAll);
-
-      realtimeBtn.addEventListener("click", function () {
-        usdToJpyInput.value = BASE_USD_TO_JPY.toFixed(6);
-        recalculateAll();
-      });
-
-      quoteTbody.addEventListener("input", function (e) {
-        const target = e.target;
-        const idx = parseInt(target.getAttribute("data-idx"), 10);
-        const field = target.getAttribute("data-field");
-        if (!Number.isInteger(idx) || !field || !items[idx]) return;
-
-        if (field === "partNo" || field === "maker") {
-          items[idx][field] = target.value;
-        } else {
-          items[idx][field] = parseFloat(target.value) || 0;
-        }
-        recalculateAll();
-      });
-
-      quoteTbody.addEventListener("change", function (e) {
-        const target = e.target;
-        const idx = parseInt(target.getAttribute("data-idx"), 10);
-        const field = target.getAttribute("data-field");
-        if (field === "mode" && Number.isInteger(idx) && items[idx]) {
-          items[idx].mode = target.value;
-          renderRows();
-        }
-      });
-
-      quoteTbody.addEventListener("click", function (e) {
-        const btn = e.target.closest(".del-btn");
-        if (!btn) return;
-        const idx = parseInt(btn.getAttribute("data-del"), 10);
-        if (Number.isInteger(idx)) {
-          items.splice(idx, 1);
-          renderRows();
-        }
-      });
-
-      function addNewItem() {
-        items.push({
-          partNo: "GRM155R60J106ME15D",
-          maker: "Murata 0402 10uF 6.3V",
-          mode: "JPY_TO_USD",
-          qty: 10000,
-          buyPrice: 1.20,
-          sellPrice: 0.010500
-        });
-        renderRows();
-      }
-
-      document.getElementById("addRowBtn").addEventListener("click", addNewItem);
-      document.getElementById("addRowBtnBottom").addEventListener("click", addNewItem);
-
-      document.getElementById("resetDefaultBtn").addEventListener("click", function () {
-        usdToJpyInput.value = BASE_USD_TO_JPY.toFixed(6);
-        usdKrwInput.value = "1420.00";
-        jpyKrwInput.value = "885.57";
-        items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
-        renderRows();
-      });
-
-      renderRows();
-    })();
+    window.onload = () => {
+      updateHeaderDateVersion();
+      syncPurchaseRateInput(true);
+      updateUndoButton();
+      loadDashboardRates();
+      loadSavedQuotes(false);
+    };
   </script>
 </body>
 </html>
