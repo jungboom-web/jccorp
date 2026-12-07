@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.8)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.9)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -230,6 +230,13 @@
 
     input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
 
+    .date-status-hint {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      min-height: 16px;
+      font-weight: 600;
+    }
+
     .btn-group {
       display: flex;
       gap: 12px;
@@ -357,7 +364,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261207-V2.8</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.9</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -398,20 +405,30 @@
           <label>엔화 총 매입 금액 (JPY)
             <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 총 매입 금액 입력 (소수점 3자리)" required />
           </label>
-          <label>매입 적용 환율 (100 JPY당 KRW)
+          <label>
+            <span class="label-row">
+              <span>매입 적용 환율 (100 JPY당 KRW)</span>
+              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('purchase', true)">일자환율 조회</button>
+            </span>
             <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
+            <span class="date-status-hint" id="tPurchaseDateStatus"></span>
           </label>
           <label>매입 일자 (해당 일자 환율 적용)
-            <input type="date" id="tPurchaseDate" value="2026-12-07" onchange="onTradeDateChange('purchase')" required />
+            <input type="date" id="tPurchaseDate" value="2026-12-07" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
           </label>
           <label>달러 총 매출 금액 (USD)
             <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
           </label>
-          <label>매출 적용 환율 (1 USD당 KRW)
+          <label>
+            <span class="label-row">
+              <span>매출 적용 환율 (1 USD당 KRW)</span>
+              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('sales', true)">일자환율 조회</button>
+            </span>
             <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1321.50" placeholder="예: 1321.50" required />
+            <span class="date-status-hint" id="tSalesDateStatus"></span>
           </label>
           <label>매출 일자 (해당 일자 환율 적용)
-            <input type="date" id="tSalesDate" value="2026-12-07" onchange="onTradeDateChange('sales')" required />
+            <input type="date" id="tSalesDate" value="2026-12-07" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
           </label>
           <label>기타 발생 비용 (KRW)
             <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
@@ -565,7 +582,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261207-V2.8";
+    const APP_VERSION = "20261207-V2.9";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -587,6 +604,7 @@
     let marketUsdKrw = 1321.50;
     let marketUsdJpy = 160.35;
     let isManualRateOverride = false;
+    const historicalRateCache = new Map();
 
     let isSubmittingQuote = false;
     let lastSubmittedSignature = '';
@@ -611,24 +629,142 @@
       return (1 / marketUsdJpy);
     }
 
-    async function onTradeDateChange(type) {
-      const dateInput = type === 'purchase' ? document.getElementById('tPurchaseDate') : document.getElementById('tSalesDate');
-      const targetDate = dateInput.value;
-      if (!targetDate) return;
+    function shiftIsoDate(dateStr, days) {
+      const parts = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      dt.setUTCDate(dt.getUTCDate() + days);
+      return dt.toISOString().slice(0, 10);
+    }
 
+    function parseRateNum(val) {
+      if (typeof val === 'number') return isFinite(val) ? val : NaN;
+      if (!val) return NaN;
+      const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.+-]/g, '');
+      const num = parseFloat(cleaned);
+      return isFinite(num) ? num : NaN;
+    }
+
+    async function fetchRatesForDate(targetDate) {
+      if (historicalRateCache.has(targetDate)) {
+        return historicalRateCache.get(targetDate);
+      }
+
+      // 1) 백엔드 /api/rates 조회 시도 (end_date 파라미터 지원 및 호환 파싱)
       try {
-        const res = await fetch(`/api/rates?date=${targetDate}`);
+        const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW`);
         if (res.ok) {
           const data = await res.json();
-          if (type === 'purchase' && data.jpy_rate) {
-            document.getElementById('tJpyRate').value = parseFloat(data.jpy_rate).toFixed(2);
-          } else if (type === 'sales' && data.usd_rate) {
-            document.getElementById('tUsdRate').value = parseFloat(data.usd_rate).toFixed(2);
+          let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
+          let usdKrw = parseRateNum(data.usd_krw_rate ?? data.usd_rate);
+          let resolvedDate = targetDate;
+
+          if ((!isFinite(jpy100) || !isFinite(usdKrw)) && Array.isArray(data.rows) && data.rows.length > 0) {
+            const matchedRow = data.rows.find(r => r.date <= targetDate) || data.rows[0];
+            if (matchedRow) {
+              if (!isFinite(jpy100)) jpy100 = parseRateNum(matchedRow.jpy100_krw);
+              if ((!isFinite(jpy100) || jpy100 <= 0) && parseRateNum(matchedRow.jpy_krw) > 0) {
+                jpy100 = parseRateNum(matchedRow.jpy_krw) * 100;
+              }
+              if (!isFinite(usdKrw)) usdKrw = parseRateNum(matchedRow.usd_krw);
+              if (matchedRow.date) resolvedDate = matchedRow.date;
+            }
+          }
+
+          if (isFinite(jpy100) && jpy100 > 0 && isFinite(usdKrw) && usdKrw > 0) {
+            const result = {
+              jpy100Rate: Number(jpy100.toFixed(2)),
+              usdRate: Number(usdKrw.toFixed(2)),
+              effectiveDate: resolvedDate,
+              source: '서버 기준가'
+            };
+            historicalRateCache.set(targetDate, result);
+            return result;
           }
         }
       } catch (e) {
-        console.log("Historical rate lookup fallback to current inputs.");
+        // Frankfurter fallback 진행
       }
+
+      // 2) Frankfurter 공개 환율 API 직접 조회 (주말/휴일 시 직전 영업일 자동 반영)
+      const startDate = shiftIsoDate(targetDate, -10);
+      const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=KRW&to=USD,JPY`;
+      const ffRes = await fetch(ffUrl);
+      if (!ffRes.ok) {
+        throw new Error('환율 조회 실패');
+      }
+      const ffJson = await ffRes.json();
+      const ratesMap = ffJson && ffJson.rates ? ffJson.rates : {};
+      const validDates = Object.keys(ratesMap).filter(d => d <= targetDate).sort();
+      if (validDates.length === 0) {
+        throw new Error('해당 일자 환율 데이터 없음');
+      }
+
+      const bestDate = validDates[validDates.length - 1];
+      const dayRates = ratesMap[bestDate] || {};
+      const usdPerKrw = parseRateNum(dayRates.USD);
+      const jpyPerKrw = parseRateNum(dayRates.JPY);
+
+      if (!usdPerKrw || !jpyPerKrw) {
+        throw new Error('통화 환율 값 누락');
+      }
+
+      const usdKrw = 1 / usdPerKrw;
+      const jpy100 = (1 / jpyPerKrw) * 100;
+
+      const result = {
+        jpy100Rate: Number(jpy100.toFixed(2)),
+        usdRate: Number(usdKrw.toFixed(2)),
+        effectiveDate: bestDate,
+        source: bestDate === targetDate ? '해당일 환율' : `직전 영업일(${bestDate}) 환율`
+      };
+      historicalRateCache.set(targetDate, result);
+      return result;
+    }
+
+    async function applyDateRateForTrade(type, showFeedback = false) {
+      const isPurchase = type === 'purchase';
+      const dateInput = document.getElementById(isPurchase ? 'tPurchaseDate' : 'tSalesDate');
+      const rateInput = document.getElementById(isPurchase ? 'tJpyRate' : 'tUsdRate');
+      const statusEl = document.getElementById(isPurchase ? 'tPurchaseDateStatus' : 'tSalesDateStatus');
+      const targetDate = dateInput ? dateInput.value : '';
+      if (!targetDate) return;
+
+      if (statusEl) {
+        statusEl.style.color = '#38bdf8';
+        statusEl.innerText = `${targetDate} 환율 조회 중...`;
+      }
+
+      try {
+        const rateData = await fetchRatesForDate(targetDate);
+        if (isPurchase) {
+          rateInput.value = rateData.jpy100Rate.toFixed(2);
+        } else {
+          rateInput.value = rateData.usdRate.toFixed(2);
+        }
+
+        if (statusEl) {
+          statusEl.style.color = '#4ade80';
+          statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'})`;
+        }
+
+        if (showFeedback) {
+          showStatusBanner(`${isPurchase ? '매입' : '매출'} 일자(${targetDate}) 기준 환율(${rateData.effectiveDate})이 적용되었습니다.`);
+        }
+
+        const resultCardsVisible = document.getElementById('tradeResultCards')?.style.display === 'grid';
+        if (resultCardsVisible) {
+          calculateTrade();
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#fbbf24';
+          statusEl.innerText = `${targetDate} 자동 조회 불가 · 기존/수동 입력 환율 유지`;
+        }
+      }
+    }
+
+    async function onTradeDateChange(type) {
+      await applyDateRateForTrade(type, false);
     }
 
     function getCurrentRateModeInfo() {
@@ -1185,7 +1321,6 @@
         lastSubmittedSignature = signature;
         lastSubmittedAt = Date.now();
 
-        // Render 백엔드로 서버 영구 동기화
         try {
           const payload = {
             id: targetId,
@@ -1302,7 +1437,6 @@
       const deletedIds = new Set(getDeletedIds());
       let localQuotes = getQuotesFromLocalStorage();
 
-      // Render 서버(https://jccorp.onrender.com)의 중앙 DB DB/API 조회를 기본 동기화
       if (!skipServerMerge) {
         try {
           const allRes = await fetch('/api/quotes');
