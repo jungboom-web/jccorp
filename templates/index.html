@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.9)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.10)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -364,7 +364,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261207-V2.9</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.10</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -467,7 +467,7 @@
 
     <!-- 탭 2: MLCC 견적 작성 및 실시간 이익률 -->
     <div id="mlccTab" class="tab-content">
-      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</div>
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · USD→1JPY · 원화→원화)</div>
       <form id="quoteForm" onsubmit="return submitQuote(event);">
         <div class="form-grid">
           <label>제출 날짜 선택
@@ -582,7 +582,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261207-V2.9";
+    const APP_VERSION = "20261207-V2.10";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
