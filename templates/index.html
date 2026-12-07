@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.13)</title>
+ <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.14)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -364,7 +364,7 @@
  <h1>
  <div class="title-area">
  <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261207-V2.13</span>
+ <span class="version-badge" id="appVersionDisplay">20261207-V2.14</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
@@ -499,7 +499,7 @@
  </label>
  <label>
  <span class="label-row">
- <span id="purchaseRateLabel">매입 환율 (1JPY→USD: 1/실시간USD값 · 수동수정가능)</span>
+ <span id="purchaseRateLabel">매입 환율 (1JPY→USD: 1/160.35 = 0.006236 · 수동수정가능)</span>
  <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
  </span>
  <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" oninput="onManualRateInput()" required />
@@ -541,7 +541,7 @@
  <div class="btn-group">
  <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">매출이익률 다시 계산</button>
  <button type="submit" class="primary-btn" id="submitBtn">견적서 신규 저장</button>
- <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; cursor:pointer; font-weight:700; padding:12px 20px; border-radius:8px; font-size:0.95rem;">수정 취소</button>
+ <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; border-radius:5px; font-size:0.95rem;">수정 취소</button>
  </div>
  </form>
 
@@ -582,10 +582,11 @@
  </div>
 
  <script>
- const APP_VERSION = "20261207-V2.13";
+ const APP_VERSION = "20261207-V2.14";
  const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 JPY = 0.006236 USD)";
- const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v23';
+ const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v24';
  const LEGACY_KEYS = [
+ 'mlcc_quotes_cache_v23',
  'mlcc_quotes_cache_v22',
  'mlcc_quotes_cache_v21',
  'mlcc_quotes_cache_v20',
@@ -599,8 +600,8 @@
  'mlcc_quotes_cache_v12',
  'mlcc_quotes_cache_v11'
  ];
- const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v23';
- const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v23';
+ const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v24';
+ const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v24';
 
  let marketUsdKrw = 1321.50;
  let marketUsdJpy = 160.35;
@@ -767,6 +768,8 @@
  function getCurrentRateModeInfo() {
  const pCurr = document.getElementById('qPurchaseCurr').value;
  const sCurr = document.getElementById('qSalesCurr').value;
+ const realtime1JpyUsd = getRealtime1JpyToUsd();
+ const calcString = `1/${marketUsdJpy.toFixed(2)} = ${realtime1JpyUsd.toFixed(6)}`;
 
  if (pCurr === 'KRW' && sCurr === 'KRW') {
  return {
@@ -780,8 +783,8 @@
  if (pCurr === 'JPY') {
  return {
  mode: '1JPY_TO_USD',
- label: '매입 환율 (1JPY→USD: 1/실시간USD값 · 수동수정가능)',
- defaultRate: getRealtime1JpyToUsd(),
+ label: `매입 환율 (1JPY→USD: ${calcString} · 수동수정가능)`,
+ defaultRate: realtime1JpyUsd,
  decimals: 6,
  badgePrefix: '1JPY→USD'
  };
