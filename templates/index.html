@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.16)</title>
+  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.17)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -364,7 +364,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261208-V2.16</span>
+        <span class="version-badge" id="appVersionDisplay">20261208-V2.17</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -499,10 +499,10 @@
           </label>
           <label>
             <span class="label-row">
-              <span id="purchaseRateLabel">매입 환율 (1USD→JPY · 수동수정가능)</span>
-              <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
+              <span id="purchaseRateLabel">매입 환율 (실시간 자동적용)</span>
+              <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 갱신</button>
             </span>
-            <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" oninput="onManualRateInput()" required />
+            <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" readonly style="background:#1e293b; color:#38bdf8; cursor:not-allowed;" required />
           </label>
           <label>매출 통화 (선택)
             <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
@@ -582,7 +582,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261208-V2.16";
+    const APP_VERSION = "20261208-V2.17";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v24';
     const LEGACY_KEYS = [
       'mlcc_quotes_cache_v23',
@@ -774,12 +774,10 @@
       const sCurr = document.getElementById('qSalesCurr').value;
       const realtime1JpyUsd = getRealtime1JpyToUsd();
 
-      // 라벨 수식 표시 제거 및 실시간 환율 기준 처리
-
       if (pCurr === 'KRW' && sCurr === 'KRW') {
         return {
           mode: 'KRW_TO_KRW',
-          label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+          label: '매입 환율 (원화→원화 실시간)',
           defaultRate: 1.0000,
           decimals: 4,
           badgePrefix: '원화→원화'
@@ -788,25 +786,16 @@
       if (pCurr === 'JPY') {
         return {
           mode: '1JPY_TO_USD',
-          label: '매입 환율 (1USD→JPY · 수동수정가능)',
+          label: '매입 환율 (1JPY→USD 실시간)',
           defaultRate: realtime1JpyUsd,
           decimals: 6,
-          badgePrefix: '1USD→JPY'
-        };
-      }
-      if (pCurr === 'USD' && sCurr === 'USD') {
-        return {
-          mode: 'USD_TO_USD',
-          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
-          defaultRate: 1.0000,
-          decimals: 6,
-          badgePrefix: 'USD→USD'
+          badgePrefix: '1JPY→USD'
         };
       }
       if (pCurr === 'USD') {
         return {
           mode: 'USD_TO_USD',
-          label: '매입 환율 (USD→USD 실시간 · 수정가능)',
+          label: '매입 환율 (USD→USD 실시간)',
           defaultRate: 1.0000,
           decimals: 6,
           badgePrefix: 'USD→USD'
@@ -814,7 +803,7 @@
       }
       return {
         mode: 'KRW_TO_KRW',
-        label: '매입 환율 (원화→원화 실시간 · 수정가능)',
+        label: '매입 환율 (원화→원화 실시간)',
         defaultRate: 1.0000,
         decimals: 4,
         badgePrefix: '원화→원화'
@@ -823,45 +812,27 @@
 
     function getActivePurchaseRate() {
       const info = getCurrentRateModeInfo();
-      const rateInput = document.getElementById('qPurchaseRate');
-      const val = rateInput ? parseFloat(rateInput.value) : NaN;
-      if (!isNaN(val) && val > 0) {
-        return val;
-      }
       return Number(info.defaultRate.toFixed(info.decimals));
     }
 
-    function syncPurchaseRateInput(force = false) {
+    function syncPurchaseRateInput() {
       const info = getCurrentRateModeInfo();
       const rateInput = document.getElementById('qPurchaseRate');
       const labelEl = document.getElementById('purchaseRateLabel');
+      const rtVal = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
 
-      labelEl.innerText = info.label;
-
-      if (force || !isManualRateOverride) {
-        rateInput.value = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
-        isManualRateOverride = false;
-      }
-    }
-
-    function onManualRateInput() {
-      isManualRateOverride = true;
-      const info = getCurrentRateModeInfo();
-      const labelEl = document.getElementById('purchaseRateLabel');
-      labelEl.innerText = info.label;
-      triggerQuotePreview();
+      if (labelEl) labelEl.innerText = info.label;
+      if (rateInput) rateInput.value = rtVal;
+      isManualRateOverride = false;
     }
 
     function resetPurchaseRateToRealtime() {
-      isManualRateOverride = false;
-      syncPurchaseRateInput(true);
-      triggerQuotePreview(true);
+      loadDashboardRates();
     }
 
     function onCurrencyOrRateContextChange() {
-      isManualRateOverride = false;
-      syncPurchaseRateInput(true);
-      triggerQuotePreview();
+      syncPurchaseRateInput();
+      triggerQuotePreview(true);
     }
 
     function showStatusBanner(msg, isError = false) {
@@ -971,13 +942,12 @@
 
       let pKrw = 0;
       if (pCurr === 'JPY') {
-        const convertedUsd = pAmt * activeRate;
+        const convertedUsd = pAmt * rate1JpyToUsd;
         pKrw = convertedUsd * usdRate;
       } else if (pCurr === 'USD') {
-        const convertedUsd = pAmt * activeRate;
-        pKrw = convertedUsd * usdRate;
+        pKrw = pAmt * usdRate;
       } else {
-        pKrw = pAmt * activeRate;
+        pKrw = pAmt;
       }
 
       let sKrw = 0;
@@ -1015,7 +985,7 @@
       document.getElementById('prevAppliedRates').innerText =
         `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 JPY→USD: ${rt1JpyUsd.toFixed(6)})`;
       document.getElementById('prevRateModeSub').innerText =
-        `${info.badgePrefix}: ${activeRate.toFixed(info.decimals)} ${isManualRateOverride ? '(수동 수정 반영)' : '(실시간 변환 연동)'}`;
+        `${info.badgePrefix}: ${activeRate.toFixed(info.decimals)} (실시간 자동적용)`;
 
       if (pAmt <= 0 || sAmt <= 0) {
         document.getElementById('prevMarginRate').innerText = '0.00%';
@@ -1507,7 +1477,7 @@
 
         let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
         const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 6 : (q.purchase_currency === 'USD' ? 6 : 4));
-        const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '1USD→JPY' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
+        const modePrefix = q.purchase_currency === 'JPY' ? '1JPY→USD' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화');
         const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
           ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
           : '';
