@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.7)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.8)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261207-V2.7</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.8</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -401,8 +401,8 @@
           <label>매입 적용 환율 (100 JPY당 KRW)
             <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
           </label>
-          <label>매입 일자 (월말 기준가 적용)
-            <input type="date" id="tPurchaseDate" value="2026-12-07" required />
+          <label>매입 일자 (해당 일자 환율 적용)
+            <input type="date" id="tPurchaseDate" value="2026-12-07" onchange="onTradeDateChange('purchase')" required />
           </label>
           <label>달러 총 매출 금액 (USD)
             <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
@@ -410,8 +410,8 @@
           <label>매출 적용 환율 (1 USD당 KRW)
             <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1321.50" placeholder="예: 1321.50" required />
           </label>
-          <label>매출 일자 (월말 기준가 적용)
-            <input type="date" id="tSalesDate" value="2026-12-07" required />
+          <label>매출 일자 (해당 일자 환율 적용)
+            <input type="date" id="tSalesDate" value="2026-12-07" onchange="onTradeDateChange('sales')" required />
           </label>
           <label>기타 발생 비용 (KRW)
             <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
@@ -565,7 +565,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261207-V2.7";
+    const APP_VERSION = "20261207-V2.8";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -609,6 +609,26 @@
 
     function getRealtime1JpyToUsd() {
       return (1 / marketUsdJpy);
+    }
+
+    async function onTradeDateChange(type) {
+      const dateInput = type === 'purchase' ? document.getElementById('tPurchaseDate') : document.getElementById('tSalesDate');
+      const targetDate = dateInput.value;
+      if (!targetDate) return;
+
+      try {
+        const res = await fetch(`/api/rates?date=${targetDate}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (type === 'purchase' && data.jpy_rate) {
+            document.getElementById('tJpyRate').value = parseFloat(data.jpy_rate).toFixed(2);
+          } else if (type === 'sales' && data.usd_rate) {
+            document.getElementById('tUsdRate').value = parseFloat(data.usd_rate).toFixed(2);
+          }
+        }
+      } catch (e) {
+        console.log("Historical rate lookup fallback to current inputs.");
+      }
     }
 
     function getCurrentRateModeInfo() {
