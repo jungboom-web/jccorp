@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.6)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.7)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,7 +357,7 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261207-V2.6</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.7</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
@@ -565,7 +565,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261207-V2.6";
+    const APP_VERSION = "20261207-V2.7";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -1056,7 +1056,7 @@
         localStorage.removeItem(LAST_DELETED_KEY);
         updateUndoButton();
         showStatusBanner(`'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 복구되었습니다.`);
-        loadSavedQuotes(true);
+        loadSavedQuotes(false);
       } catch (e) {
         console.error("Undo delete error:", e);
       }
@@ -1165,6 +1165,7 @@
         lastSubmittedSignature = signature;
         lastSubmittedAt = Date.now();
 
+        // Render 백엔드로 서버 영구 동기화
         try {
           const payload = {
             id: targetId,
@@ -1188,15 +1189,17 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
-        } catch (err) {}
+        } catch (err) {
+          console.log("Server sync failed, retained in localStorage.");
+        }
 
         showStatusBanner(
           editingId
-            ? '업체 견적 내역이 수정·저장되었습니다. (기존 저장 내역 유지)'
-            : `새로운 업체 견적서가 내림차순 최상단에 1건 저장되었습니다. (${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)})`
+            ? '업체 견적 내역이 수정·저장되었습니다.'
+            : `새로운 업체 견적서가 서버 및 로컬에 저장되었습니다. (${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)})`
         );
         resetQuoteForm();
-        await loadSavedQuotes(true);
+        await loadSavedQuotes(false);
       } finally {
         isSubmittingQuote = false;
         if (submitBtn) submitBtn.disabled = false;
@@ -1250,8 +1253,8 @@
       }
 
       updateUndoButton();
-      showStatusBanner(`'${label}' 견적이 삭제되었습니다. 나머지 견적 내역은 그대로 유지됩니다.`);
-      loadSavedQuotes(true);
+      showStatusBanner(`'${label}' 견적이 삭제되었습니다.`);
+      loadSavedQuotes(false);
     }
 
     function updateFilterDropdown(quotes, currentSelection) {
@@ -1279,12 +1282,13 @@
       const deletedIds = new Set(getDeletedIds());
       let localQuotes = getQuotesFromLocalStorage();
 
+      // Render 서버(https://jccorp.onrender.com)의 중앙 DB DB/API 조회를 기본 동기화
       if (!skipServerMerge) {
         try {
           const allRes = await fetch('/api/quotes');
           if (allRes.ok) {
             const allData = await allRes.json();
-            if (allData.quotes && Array.isArray(allData.quotes) && allData.quotes.length > 0) {
+            if (allData.quotes && Array.isArray(allData.quotes)) {
               const mergedMap = new Map();
               localQuotes.forEach(q => {
                 if (q && q.id && !deletedIds.has(q.id)) {
@@ -1300,7 +1304,9 @@
               saveQuotesToLocalStorage(localQuotes);
             }
           }
-        } catch (e) {}
+        } catch (e) {
+          console.log("Server quotes sync offline, displaying local cache.");
+        }
       }
 
       updateFilterDropdown(localQuotes, selectedType);
@@ -1398,7 +1404,7 @@
       syncPurchaseRateInput(true);
       updateUndoButton();
       loadDashboardRates();
-      loadSavedQuotes();
+      loadSavedQuotes(false);
     };
   </script>
 </body>
