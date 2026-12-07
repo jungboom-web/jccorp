@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.15)</title>
+  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261207-V2.15)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -363,7 +363,7 @@
   <div class="container">
     <h1>
       <div class="title-area">
-        <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
+        <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
         <span class="version-badge" id="appVersionDisplay">20261207-V2.15</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
@@ -499,7 +499,7 @@
           </label>
           <label>
             <span class="label-row">
-              <span id="purchaseRateLabel">매입 환율 (1USD→JPY  · 수동수정가능) 계산값=(1÷USD/JPY) · 1÷160.35 = 0.006236</span>
+              <span id="purchaseRateLabel">매입 환율 (1USD→JPY · 수동수정가능)</span>
               <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
             </span>
             <input type="number" step="0.000001" id="qPurchaseRate" class="num-input" value="0.006236" oninput="onManualRateInput()" required />
@@ -583,7 +583,6 @@
 
   <script>
     const APP_VERSION = "20261207-V2.15";
-    const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 JPY = 0.006236 USD)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v24';
     const LEGACY_KEYS = [
       'mlcc_quotes_cache_v23',
@@ -629,6 +628,11 @@
 
     function getRealtime1JpyToUsd() {
       return (1 / marketUsdJpy);
+    }
+
+    function getStandardRateText() {
+      const rt1JpyUsd = getRealtime1JpyToUsd();
+      return `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 JPY = ${rt1JpyUsd.toFixed(6)} USD)`;
     }
 
     function shiftIsoDate(dateStr, days) {
@@ -769,8 +773,16 @@
       const pCurr = document.getElementById('qPurchaseCurr').value;
       const sCurr = document.getElementById('qSalesCurr').value;
       const realtime1JpyUsd = getRealtime1JpyToUsd();
+
+      // 수동 입력값 또는 기본 실시간 환율
+      const inputEl = document.getElementById('qPurchaseRate');
+      const currentInputVal = inputEl ? parseFloat(inputEl.value) : NaN;
+      const activeUsdToJpy = (isFinite(currentInputVal) && currentInputVal > 0) ? currentInputVal : realtime1JpyUsd;
+      const invJpyPerUsd = 1 / activeUsdToJpy;
+
+      // 수정된 역산 수식 문구: 1÷0.006236 = 160.35 형태
       const calcFormula = `계산값=(1÷USD/JPY)`;
-      const calcDetail = `1÷${marketUsdJpy.toFixed(2)} = ${realtime1JpyUsd.toFixed(6)}`;
+      const calcDetail = `1÷${activeUsdToJpy.toFixed(6)} = ${invJpyPerUsd.toFixed(2)}`;
 
       if (pCurr === 'KRW' && sCurr === 'KRW') {
         return {
@@ -784,7 +796,7 @@
       if (pCurr === 'JPY') {
         return {
           mode: '1JPY_TO_USD',
-          label: `매입 환율 (1USD→JPY  · 수동수정가능) ${calcFormula} · ${calcDetail}`,
+          label: `매입 환율 (1USD→JPY · 수동수정가능) ${calcFormula} · ${calcDetail}`,
           defaultRate: realtime1JpyUsd,
           decimals: 6,
           badgePrefix: '1USD→JPY'
@@ -842,6 +854,9 @@
 
     function onManualRateInput() {
       isManualRateOverride = true;
+      const info = getCurrentRateModeInfo();
+      const labelEl = document.getElementById('purchaseRateLabel');
+      labelEl.innerText = info.label;
       triggerQuotePreview();
     }
 
@@ -1058,6 +1073,15 @@
             const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
             document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
           }
+
+          // USD/JPY 실시간 환율이 API에서 넘어오는 경우 연동
+          if (data.usd_jpy_rate || data.usdjpy) {
+            const parsedJpy = parseFloat(data.usd_jpy_rate ?? data.usdjpy);
+            if (!isNaN(parsedJpy) && parsedJpy > 0) {
+              marketUsdJpy = parsedJpy;
+            }
+          }
+
           if (data.oil_summary) {
             const wti = data.oil_summary.wti || {};
             const brent = data.oil_summary.brent || {};
@@ -1088,7 +1112,7 @@
       } catch (e) {
         console.error(e);
       } finally {
-        syncPurchaseRateInput(false);
+        syncPurchaseRateInput(true);
         fetchQuotePreview();
       }
     }
@@ -1144,9 +1168,10 @@
 
     function saveQuotesToLocalStorage(quotes) {
       try {
+        const stdRate = getStandardRateText();
         const normalized = quotes.map(q => ({
           ...q,
-          applied_rates: STANDARD_RATE_TEXT
+          applied_rates: stdRate
         }));
         const sorted = sortQuotesDescending(normalized);
         const serialized = JSON.stringify(sorted);
@@ -1162,6 +1187,7 @@
     function getQuotesFromLocalStorage() {
       const deletedIds = new Set(getDeletedIds());
       let list = [];
+      const stdRate = getStandardRateText();
 
       const candidateKeys = [QUOTES_STORAGE_KEY, ...LEGACY_KEYS];
       for (const key of candidateKeys) {
@@ -1181,7 +1207,7 @@
         if (q && q.id && !deletedIds.has(q.id) && !uniqueMap.has(q.id)) {
           uniqueMap.set(q.id, {
             ...q,
-            applied_rates: STANDARD_RATE_TEXT,
+            applied_rates: stdRate,
             created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
           });
         }
@@ -1206,7 +1232,7 @@
 
         const current = getQuotesFromLocalStorage();
         if (!current.some(q => q.id === deletedItem.id)) {
-          current.push({ ...deletedItem, applied_rates: STANDARD_RATE_TEXT });
+          current.push({ ...deletedItem, applied_rates: getStandardRateText() });
           saveQuotesToLocalStorage(current);
         }
 
@@ -1236,6 +1262,7 @@
 
       const info = getCurrentRateModeInfo();
       const purchaseRate = getActivePurchaseRate();
+      const stdRate = getStandardRateText();
 
       const nowMs = Date.now();
       const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
@@ -1282,7 +1309,7 @@
               sales_amount: sAmt,
               sales_formatted: sFormatted,
               overhead_pct: overhead,
-              applied_rates: STANDARD_RATE_TEXT,
+              applied_rates: stdRate,
               net_profit_usd: netProfitUsd.toFixed(6),
               net_profit_krw: netProfitKrw.toFixed(2),
               margin_rate: marginRate.toFixed(2),
@@ -1307,7 +1334,7 @@
             sales_amount: sAmt,
             sales_formatted: sFormatted,
             overhead_pct: overhead,
-            applied_rates: STANDARD_RATE_TEXT,
+            applied_rates: stdRate,
             net_profit_usd: netProfitUsd.toFixed(6),
             net_profit_krw: netProfitKrw.toFixed(2),
             margin_rate: marginRate.toFixed(2),
@@ -1335,7 +1362,7 @@
             sales_currency: sCurr,
             sales_amount: sAmt,
             overhead_pct: overhead,
-            applied_rates: STANDARD_RATE_TEXT,
+            applied_rates: stdRate,
             created_seq: savedQuoteObj ? savedQuoteObj.created_seq : (maxSeq + 1)
           };
           const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
@@ -1387,7 +1414,7 @@
 
       if (targetQuote) {
         try {
-          localStorage.setItem(LAST_DELETED_KEY, JSON.stringify({ ...targetQuote, applied_rates: STANDARD_RATE_TEXT }));
+          localStorage.setItem(LAST_DELETED_KEY, JSON.stringify({ ...targetQuote, applied_rates: getStandardRateText() }));
         } catch (e) {}
       }
 
@@ -1434,6 +1461,7 @@
     async function loadSavedQuotes(skipServerMerge = false) {
       const selectElem = document.getElementById('filterMlccType');
       let selectedType = selectElem ? selectElem.value : '';
+      const stdRate = getStandardRateText();
 
       const deletedIds = new Set(getDeletedIds());
       let localQuotes = getQuotesFromLocalStorage();
@@ -1447,12 +1475,12 @@
               const mergedMap = new Map();
               localQuotes.forEach(q => {
                 if (q && q.id && !deletedIds.has(q.id)) {
-                  mergedMap.set(q.id, { ...q, applied_rates: STANDARD_RATE_TEXT });
+                  mergedMap.set(q.id, { ...q, applied_rates: stdRate });
                 }
               });
               allData.quotes.forEach(q => {
                 if (q && q.id && !deletedIds.has(q.id) && !mergedMap.has(q.id)) {
-                  mergedMap.set(q.id, { ...q, applied_rates: STANDARD_RATE_TEXT });
+                  mergedMap.set(q.id, { ...q, applied_rates: stdRate });
                 }
               });
               localQuotes = sortQuotesDescending(Array.from(mergedMap.values()));
@@ -1492,7 +1520,7 @@
           ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
           : '';
 
-        const cleanQuote = { ...q, applied_rates: STANDARD_RATE_TEXT };
+        const cleanQuote = { ...q, applied_rates: stdRate };
         const quoteJson = JSON.stringify(cleanQuote).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
         const safeId = encodeURIComponent(String(q.id || ''));
         const safeMlcc = encodeURIComponent(String(q.mlcc_type || ''));
@@ -1501,7 +1529,7 @@
             <td>${q.submission_date}</td>
             <td><strong>${q.mlcc_type}</strong></td>
             <td><span style="color:#fbbf24; font-weight:700;">${q.vendor}</span></td>
-            <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${STANDARD_RATE_TEXT}</td>
+            <td style="text-align:center; font-size:0.8rem; color:#38bdf8;">${stdRate}</td>
             <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span>${rateBadgeText}</td>
             <td>${q.overhead_pct}%</td>
             <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
@@ -1556,7 +1584,6 @@
 
     window.onload = () => {
       updateHeaderDateVersion();
-      syncPurchaseRateInput(true);
       updateUndoButton();
       loadDashboardRates();
       loadSavedQuotes(false);
