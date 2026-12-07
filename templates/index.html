@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261204-V2.5)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261207-V2.6)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -357,14 +357,14 @@
     <h1>
       <div class="title-area">
         <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261204-V2.5</span>
+        <span class="version-badge" id="appVersionDisplay">20261207-V2.6</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
 
     <div class="top-dashboard">
       <div class="dash-box highlight-box">
-        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-03)</span></h3>
+        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-04)</span></h3>
         <div class="dash-main-val" id="dashUsdKrw">1,321.50 KRW</div>
         <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -5.88원 (-0.44%)</span></div>
       </div>
@@ -390,27 +390,34 @@
       <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
     </div>
 
+    <!-- 탭 1: 무역 손익 정산기 (메인/첫 번째 탭) -->
     <div id="tradeTab" class="tab-content active">
-      <div class="section-title">무역 정산 계산 (엔화 매입 / 달러 매출 환산 기준)</div>
+      <div class="section-title">무역 정산 계산기 (엔화 매입 → 달러 매출 환산)</div>
       <form id="tradeForm" onsubmit="return calculateTrade(event);">
         <div class="form-grid">
-          <label>엔화 총 매입가 (JPY)
-            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 금액 입력 (소수점 3자리)" required />
+          <label>엔화 총 매입 금액 (JPY)
+            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 총 매입 금액 입력 (소수점 3자리)" required />
+          </label>
+          <label>매입 적용 환율 (100 JPY당 KRW)
+            <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
           </label>
           <label>매입 일자 (월말 기준가 적용)
-            <input type="date" id="tPurchaseDate" value="2026-12-04" required />
+            <input type="date" id="tPurchaseDate" value="2026-12-07" required />
           </label>
-          <label>달러 총 매출가 (USD)
-            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 금액 입력 (소수점 6자리)" required />
+          <label>달러 총 매출 금액 (USD)
+            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
+          </label>
+          <label>매출 적용 환율 (1 USD당 KRW)
+            <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1321.50" placeholder="예: 1321.50" required />
           </label>
           <label>매출 일자 (월말 기준가 적용)
-            <input type="date" id="tSalesDate" value="2026-12-04" required />
+            <input type="date" id="tSalesDate" value="2026-12-07" required />
           </label>
           <label>기타 발생 비용 (KRW)
             <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
           </label>
         </div>
-        <button type="submit" class="primary-btn">무역 손익 정산 실행 (엔화 매입 → 달러 매출)</button>
+        <button type="submit" class="primary-btn">무역 손익 정산 실행 (엔화 매입 → 달러 매출 환산)</button>
       </form>
 
       <div class="result-cards" id="tradeResultCards" style="display:none;">
@@ -435,18 +442,19 @@
           <div class="val" id="resNetProfit">-</div>
         </div>
         <div class="card profit-positive" id="resMarginCard">
-          <div class="title">정산 매출이익률</div>
+          <div class="title">정산 매출이익률 (%)</div>
           <div class="val" id="resMarginRate">-</div>
         </div>
       </div>
     </div>
 
+    <!-- 탭 2: MLCC 견적 작성 및 실시간 이익률 -->
     <div id="mlccTab" class="tab-content">
-      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 100JPY→USD · 원화→원화)</div>
+      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1JPY→USD · 원화→원화)</div>
       <form id="quoteForm" onsubmit="return submitQuote(event);">
         <div class="form-grid">
           <label>제출 날짜 선택
-            <input type="date" id="qSubmissionDate" value="2026-12-04" required />
+            <input type="date" id="qSubmissionDate" value="2026-12-07" required />
           </label>
           <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
             <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
@@ -465,7 +473,7 @@
           <label>매입 통화 (선택)
             <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
               <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
-              <option value="JPY">엔화 (100JPY 기준 - 소수점 3자리)</option>
+              <option value="JPY">엔화 (1JPY 환산 - 소수점 6자리)</option>
               <option value="KRW">원화 (KRW - 소수점 2자리)</option>
             </select>
           </label>
@@ -498,7 +506,7 @@
           <div class="preview-item">
             <div class="p-label">예상 매출이익률 (사전확인)</div>
             <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
-            <div class="p-sub" id="prevCalcBasis">USD→USD · 100JPY→USD · 원화→원화 기준</div>
+            <div class="p-sub" id="prevCalcBasis">USD→USD · 1JPY→USD · 원화→원화 기준</div>
           </div>
           <div class="preview-item">
             <div class="p-label">예상 정산 순이익</div>
@@ -507,8 +515,8 @@
           </div>
           <div class="preview-item">
             <div class="p-label">적용 실시간 환율</div>
-            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (100 JPY→USD: 0.623636)</div>
-            <div class="p-sub" id="prevRateModeSub">USD→USD · 100JPY→USD · 원화→원화 실시간 변환 연동</div>
+            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (1 JPY→USD: 0.006236)</div>
+            <div class="p-sub" id="prevRateModeSub">USD→USD · 1JPY→USD · 원화→원화 실시간 변환 연동</div>
           </div>
         </div>
 
@@ -520,7 +528,7 @@
         </div>
       </form>
 
-      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순)</div>
+      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순 정렬)</div>
       <div id="quoteStatusBanner" class="status-banner"></div>
       <div class="filter-bar">
         <label style="flex-direction:row; align-items:center; gap:8px;">
@@ -557,7 +565,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261204-V2.5";
+    const APP_VERSION = "20261207-V2.6";
     const STANDARD_RATE_TEXT = "1 USD = 1,321.50 KRW (1 USD = 160.35 JPY)";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v22';
     const LEGACY_KEYS = [
@@ -599,8 +607,8 @@
       { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
     ];
 
-    function getRealtime100JpyToUsd() {
-      return (100 / marketUsdJpy);
+    function getRealtime1JpyToUsd() {
+      return (1 / marketUsdJpy);
     }
 
     function getCurrentRateModeInfo() {
@@ -618,11 +626,11 @@
       }
       if (pCurr === 'JPY') {
         return {
-          mode: '100JPY_TO_USD',
-          label: '매입 환율 (100JPY→USD 실시간 · 수정가능)',
-          defaultRate: getRealtime100JpyToUsd(),
+          mode: '1JPY_TO_USD',
+          label: '매입 환율 (1JPY→USD: 1/실시간USD값 · 수동수정가능)',
+          defaultRate: getRealtime1JpyToUsd(),
           decimals: 6,
-          badgePrefix: '100JPY→USD'
+          badgePrefix: '1JPY→USD'
         };
       }
       if (pCurr === 'USD' && sCurr === 'USD') {
@@ -794,12 +802,12 @@
 
     function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
       const usdRate = marketUsdKrw;
-      const rate100JpyToUsd = getRealtime100JpyToUsd();
-      const jpyToKrwRate = (rate100JpyToUsd / 100) * usdRate;
+      const rate1JpyToUsd = getRealtime1JpyToUsd();
+      const jpyToKrwRate = rate1JpyToUsd * usdRate;
 
       let pKrw = 0;
       if (pCurr === 'JPY') {
-        const convertedUsd = (pAmt / 100) * activeRate;
+        const convertedUsd = pAmt * activeRate;
         pKrw = convertedUsd * usdRate;
       } else if (pCurr === 'USD') {
         const convertedUsd = pAmt * activeRate;
@@ -838,10 +846,10 @@
       const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
       const info = getCurrentRateModeInfo();
       const activeRate = getActivePurchaseRate();
-      const rt100JpyUsd = getRealtime100JpyToUsd();
+      const rt1JpyUsd = getRealtime1JpyToUsd();
 
       document.getElementById('prevAppliedRates').innerText =
-        `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (100 JPY→USD: ${rt100JpyUsd.toFixed(6)})`;
+        `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 JPY→USD: ${rt1JpyUsd.toFixed(6)})`;
       document.getElementById('prevRateModeSub').innerText =
         `${info.badgePrefix}: ${activeRate.toFixed(info.decimals)} ${isManualRateOverride ? '(수동 수정 반영)' : '(실시간 변환 연동)'}`;
 
@@ -931,58 +939,18 @@
     async function calculateTrade(e) {
       if (e && e.preventDefault) e.preventDefault();
       const jpyVal = parseFloat(document.getElementById('tJpyPrice').value);
+      const jpyRateVal = parseFloat(document.getElementById('tJpyRate').value);
       const usdVal = parseFloat(document.getElementById('tUsdPrice').value);
+      const usdRateVal = parseFloat(document.getElementById('tUsdRate').value);
       const otherExpVal = parseFloat(document.getElementById('tOtherExpenses').value || 0);
 
-      const payload = {
-        jpy_total_price: jpyVal,
-        purchase_date: document.getElementById('tPurchaseDate').value,
-        usd_total_price: usdVal,
-        sales_date: document.getElementById('tSalesDate').value,
-        other_expenses_krw: otherExpVal
-      };
-
-      try {
-        const res = await fetch('/api/calculate-trade', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          document.getElementById('resJpyRate').innerText = `${data.applied_jpy100_rate} 원`;
-          document.getElementById('resUsdRate').innerText = `${data.applied_usd_rate} 원`;
-          document.getElementById('resKrwPurchase').innerText = `${data.krw_purchase} 원`;
-          document.getElementById('resKrwSales').innerText = `${data.krw_sales} 원`;
-          document.getElementById('resNetProfit').innerText = `${data.net_profit} 원`;
-          document.getElementById('resMarginRate').innerText = `${data.margin_rate}%`;
-
-          const profitCard = document.getElementById('resProfitCard');
-          const marginCard = document.getElementById('resMarginCard');
-
-          if (data.net_profit_raw >= 0) {
-            profitCard.className = 'card profit-positive';
-            marginCard.className = 'card profit-positive';
-          } else {
-            profitCard.className = 'card profit-negative';
-            marginCard.className = 'card profit-negative';
-          }
-
-          document.getElementById('tradeResultCards').style.display = 'grid';
-          return false;
-        }
-      } catch (err) {}
-
-      const usdRate = marketUsdKrw;
-      const jpy100Rate = (marketUsdKrw / marketUsdJpy) * 100;
-      const krwPurchase = (jpyVal / 100) * jpy100Rate;
-      const krwSales = usdVal * usdRate;
+      const krwPurchase = (jpyVal / 100) * jpyRateVal;
+      const krwSales = usdVal * usdRateVal;
       const netProfitRaw = krwSales - krwPurchase - otherExpVal;
       const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
 
-      document.getElementById('resJpyRate').innerText = `${jpy100Rate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resUsdRate').innerText = `${usdRate.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resJpyRate').innerText = `${jpyRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+      document.getElementById('resUsdRate').innerText = `${usdRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
       document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
       document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
       document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
@@ -1358,7 +1326,7 @@
 
         let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
         const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (q.purchase_currency === 'JPY' ? 6 : (q.purchase_currency === 'USD' ? 6 : 4));
-        const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '100JPY→USD' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
+        const modePrefix = q.rate_mode || (q.purchase_currency === 'JPY' ? '1JPY→USD' : (q.purchase_currency === 'USD' ? 'USD→USD' : '원화→원화'));
         const rateBadgeText = (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate))
           ? `<span class="basis-tag">${modePrefix}: ${q.purchase_rate.toFixed(dec)}</span>`
           : '';
