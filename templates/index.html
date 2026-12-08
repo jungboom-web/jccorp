@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.30)</title>
+ <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.31)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -364,7 +364,7 @@
  <h1>
  <div class="title-area">
  <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261208-V2.30</span>
+ <span class="version-badge" id="appVersionDisplay">20261208-V2.31</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
@@ -374,8 +374,8 @@
  <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-07)</span></h3>
  <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
  <div>
- <div class="dash-main-val" id="dashUsdKrw">1,321.50 KRW</div>
- <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -5.88원 (-0.44%)</span></div>
+ <div class="dash-main-val" id="dashUsdKrw">1,312.32 KRW</div>
+ <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -7.53원 (-0.57%)</span></div>
  </div>
  <div style="text-align:right; border-left:1px solid var(--border-color); padding-left:14px;">
  <div style="font-size:0.78rem; color:var(--text-sub); font-weight:700; margin-bottom:4px;">실시간 USD/JPY (1달러당)</div>
@@ -389,13 +389,13 @@
  <div class="oil-grid">
  <div class="oil-item">
  <div class="oil-name">WTI 선물 마감</div>
- <div class="oil-val" id="wtiVal">$84.33</div>
- <div class="oil-change" id="wtiChange"><span class="up">전일비 +1.93 (+2.34%)</span></div>
+ <div class="oil-val" id="wtiVal">$81.45</div>
+ <div class="oil-change" id="wtiChange"><span class="down">전일비 -2.91 (-3.45%)</span></div>
  </div>
  <div class="oil-item">
  <div class="oil-name">브렌트유 선물 마감</div>
- <div class="oil-val" id="brentVal">$90.18</div>
- <div class="oil-change" id="brentChange"><span class="down">전일비 -5.48 (-5.73%)</span></div>
+ <div class="oil-val" id="brentVal">$89.84</div>
+ <div class="oil-change" id="brentChange"><span class="down">전일비 -3.10 (-3.34%)</span></div>
  </div>
  </div>
  </div>
@@ -433,7 +433,7 @@
  <span>매출 적용 환율 (1 USD당 KRW)</span>
  <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('sales', true)">일자환율 조회</button>
  </span>
- <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1321.50" placeholder="예: 1321.50" required />
+ <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1312.32" placeholder="예: 1312.32" required />
  <span class="date-status-hint" id="tSalesDateStatus"></span>
  </label>
  <label>매출 일자 (해당 일자 환율 적용)
@@ -541,7 +541,7 @@
  </div>
  <div class="preview-item">
  <div class="p-label">적용 환율</div>
- <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,321.50 KRW (1 USD = 160.350 JPY)</div>
+ <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,312.32 KRW (1 USD = 160.350 JPY)</div>
  <div class="p-sub" id="prevRateModeSub">USD→USD · 1USD→JPY · 원화→원화 환산 연동</div>
  </div>
  </div>
@@ -591,7 +591,7 @@
  </div>
 
  <script>
- const APP_VERSION = "20261208-V2.30";
+ const APP_VERSION = "20261208-V2.31";
  const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
  const LEGACY_KEYS = [
  'mlcc_quotes_cache_v24',
@@ -612,9 +612,16 @@
  const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v25';
  const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v25';
 
- let marketUsdKrw = 1321.50;
+ let marketUsdKrw = 1312.32;
+ let prevMarketUsdKrw = 1319.85;
  let marketUsdJpy = 160.350;
  let prevMarketUsdJpy = 159.930;
+ let marketWti = 81.45;
+ let prevMarketWti = 84.36;
+ let marketBrent = 89.84;
+ let prevMarketBrent = 92.94;
+ let liveMarketTimer = null;
+
  let isManualRateOverride = false;
  const historicalRateCache = new Map();
 
@@ -670,6 +677,126 @@
  const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.+-]/g, '');
  const num = parseFloat(cleaned);
  return isFinite(num) ? num : NaN;
+ }
+
+ function formatSignedChange(diff, pct, unitLabel, decimals, pctDecimals = 2) {
+ const numDiff = Number(diff);
+ const numPct = Number(pct);
+ if (!isFinite(numDiff)) return '';
+ const sign = numDiff > 0 ? '+' : (numDiff < 0 ? '-' : '');
+ const absDiff = Math.abs(numDiff).toFixed(decimals);
+ const pctPart = isFinite(numPct) ? ` (${sign}${Math.abs(numPct).toFixed(pctDecimals)}%)` : '';
+ const cls = numDiff > 0 ? 'up' : (numDiff < 0 ? 'down' : '');
+ return `<span class="${cls}">전일비 ${sign}${absDiff}${unitLabel}${pctPart}</span>`;
+ }
+
+ function recomputeAndRenderAllMarketMetrics() {
+ // 1) 서울 외환시장 환율 (D-1) 전일비 등락폭 · 등락률 (소수점 2자리, 천단위 콤마)
+ const usdRateEl = document.getElementById('dashUsdKrw');
+ const usdChangeEl = document.getElementById('dashRateChange');
+ if (usdRateEl && isFinite(marketUsdKrw) && marketUsdKrw > 0) {
+ usdRateEl.innerText = `${marketUsdKrw.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KRW`;
+ }
+ if (usdChangeEl && isFinite(marketUsdKrw) && isFinite(prevMarketUsdKrw) && prevMarketUsdKrw > 0) {
+ const diffUsd = marketUsdKrw - prevMarketUsdKrw;
+ const pctUsd = (diffUsd / prevMarketUsdKrw) * 100;
+ usdChangeEl.innerHTML = formatSignedChange(diffUsd, pctUsd, '원', 2, 2);
+ }
+
+ // 2) 실시간 USD/JPY (1달러당) 전일비 등락폭 · 등락률 (소수점 3자리)
+ const jpyRateEl = document.getElementById('dashUsdJpy');
+ const jpyChangeEl = document.getElementById('dashUsdJpyChange');
+ if (jpyRateEl && isFinite(marketUsdJpy) && marketUsdJpy > 0) {
+ jpyRateEl.innerText = `${marketUsdJpy.toLocaleString('ko-KR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} JPY`;
+ }
+ if (jpyChangeEl && isFinite(marketUsdJpy) && isFinite(prevMarketUsdJpy) && prevMarketUsdJpy > 0) {
+ const diffJpy = marketUsdJpy - prevMarketUsdJpy;
+ const pctJpy = (diffJpy / prevMarketUsdJpy) * 100;
+ jpyChangeEl.innerHTML = formatSignedChange(diffJpy, pctJpy, '엔', 3, 2);
+ }
+
+ // 3) 국제 원유 마감 시세 (WTI / 브렌트유) 전일비 등락폭 · 등락률 (소수점 2자리)
+ const wtiValEl = document.getElementById('wtiVal');
+ const wtiChangeEl = document.getElementById('wtiChange');
+ if (wtiValEl && isFinite(marketWti) && marketWti > 0) {
+ wtiValEl.innerText = `$${marketWti.toFixed(2)}`;
+ }
+ if (wtiChangeEl && isFinite(marketWti) && isFinite(prevMarketWti) && prevMarketWti > 0) {
+ const diffWti = marketWti - prevMarketWti;
+ const pctWti = (diffWti / prevMarketWti) * 100;
+ wtiChangeEl.innerHTML = formatSignedChange(diffWti, pctWti, '', 2, 2);
+ }
+
+ const brentValEl = document.getElementById('brentVal');
+ const brentChangeEl = document.getElementById('brentChange');
+ if (brentValEl && isFinite(marketBrent) && marketBrent > 0) {
+ brentValEl.innerText = `$${marketBrent.toFixed(2)}`;
+ }
+ if (brentChangeEl && isFinite(marketBrent) && isFinite(prevMarketBrent) && prevMarketBrent > 0) {
+ const diffBrent = marketBrent - prevMarketBrent;
+ const pctBrent = (diffBrent / prevMarketBrent) * 100;
+ brentChangeEl.innerHTML = formatSignedChange(diffBrent, pctBrent, '', 2, 2);
+ }
+
+ syncPurchaseRateInput(false);
+ fetchQuotePreview();
+ }
+
+ async function fetchExternalLiveQuotes() {
+ try {
+ const [usdKrwRes, usdJpyRes, wtiRes, brentRes] = await Promise.all([
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d')
+ ]);
+
+ if (usdKrwRes.ok) {
+ const j = await usdKrwRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketUsdKrw = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketUsdKrw = Number(prev.toFixed(2));
+ }
+ }
+
+ if (usdJpyRes.ok) {
+ const j = await usdJpyRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketUsdJpy = Number(p.toFixed(3));
+ if (isFinite(prev) && prev > 0) prevMarketUsdJpy = Number(prev.toFixed(3));
+ }
+ }
+
+ if (wtiRes.ok) {
+ const j = await wtiRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketWti = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketWti = Number(prev.toFixed(2));
+ }
+ }
+
+ if (brentRes.ok) {
+ const j = await brentRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketBrent = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketBrent = Number(prev.toFixed(2));
+ }
+ }
+ } catch (e) {
+ // Fallback to server or defaults silently
+ }
  }
 
  async function fetchRatesForDate(targetDate) {
@@ -972,13 +1099,6 @@
  }
  }
 
- function formatOilChangeText(rawChange, fallbackText) {
- const txt = String(rawChange || fallbackText || '').trim();
- if (!txt) return '';
- if (txt.startsWith('전일비')) return txt;
- return `전일비 ${txt}`;
- }
-
  function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
  const usdRate = marketUsdKrw;
  const usdToJpyRate = pCurr === 'JPY' && activeRate > 0 ? activeRate : getRealtimeUsdToJpy();
@@ -1061,16 +1181,6 @@
  }
  }
 
- function formatChangeDisplay(val, pct) {
- const numVal = parseRateNum(val);
- const numPct = parseRateNum(pct);
- if (isNaN(numVal)) return '';
- const sign = numVal > 0 ? '+' : '';
- const pctStr = !isNaN(numPct) ? ` (${sign}${numPct.toFixed(2)}%)` : '';
- const cls = numVal > 0 ? 'up' : (numVal < 0 ? 'down' : '');
- return `<span class="${cls}">전일비 ${sign}${numVal.toFixed(2)}원${pctStr}</span>`;
- }
-
  async function loadDashboardRates() {
  try {
  const res = await fetch('/api/rates');
@@ -1079,40 +1189,30 @@
  if (data.usd_summary) {
  const u = data.usd_summary;
  document.getElementById('dashRateDate').innerText = `(${u.d1_date || '2026-12-07'})`;
- document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
- const parsedUsd = parseFloat(String(u.d1_rate || '').replace(/,/g, ''));
- if (!isNaN(parsedUsd) && parsedUsd > 0) {
- marketUsdKrw = parsedUsd;
+ const parsedUsd = parseRateNum(u.d1_rate);
+ if (isFinite(parsedUsd) && parsedUsd > 0) {
+ marketUsdKrw = Number(parsedUsd.toFixed(2));
+ const diffVal = parseRateNum(u.change_val);
+ if (isFinite(diffVal)) {
+ prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
  }
- const formattedChange = formatChangeDisplay(u.change_val, u.change_rate);
- document.getElementById('dashRateChange').innerHTML = formattedChange || `<span class="down">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
+ }
  }
 
  const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
  if (rawJpyObj && typeof rawJpyObj === 'object') {
  const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
- if (!isNaN(jpyVal) && jpyVal > 0) {
- marketUsdJpy = jpyVal;
- }
- document.getElementById('dashUsdJpy').innerText = `${marketUsdJpy.toFixed(3)} JPY`;
+ if (isFinite(jpyVal) && jpyVal > 0) {
+ marketUsdJpy = Number(jpyVal.toFixed(3));
  const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
- const jPct = parseRateNum(rawJpyObj.change_rate ?? rawJpyObj.pct);
- if (!isNaN(jDiff)) {
- const sign = jDiff > 0 ? '+' : '';
- const pctText = !isNaN(jPct) ? ` (${sign}${jPct.toFixed(2)}%)` : '';
- const jCls = jDiff > 0 ? 'up' : (jDiff < 0 ? 'down' : '');
- document.getElementById('dashUsdJpyChange').innerHTML = `<span class="${jCls}">전일비 ${sign}${jDiff.toFixed(3)}엔${pctText}</span>`;
+ if (isFinite(jDiff)) {
+ prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
+ }
  }
  } else if (data.usd_jpy_rate || data.usdjpy) {
  const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
- if (!isNaN(parsedJpy) && parsedJpy > 0) {
- const diffJpy = parsedJpy - prevMarketUsdJpy;
- const pctJpy = prevMarketUsdJpy > 0 ? (diffJpy / prevMarketUsdJpy) * 100 : 0;
- marketUsdJpy = parsedJpy;
- const sign = diffJpy > 0 ? '+' : '';
- const jCls = diffJpy > 0 ? 'up' : (diffJpy < 0 ? 'down' : '');
- document.getElementById('dashUsdJpy').innerText = `${marketUsdJpy.toFixed(3)} JPY`;
- document.getElementById('dashUsdJpyChange').innerHTML = `<span class="${jCls}">전일비 ${sign}${diffJpy.toFixed(3)}엔 (${sign}${pctJpy.toFixed(2)}%)</span>`;
+ if (isFinite(parsedJpy) && parsedJpy > 0) {
+ marketUsdJpy = Number(parsedJpy.toFixed(3));
  }
  }
 
@@ -1120,35 +1220,27 @@
  const wti = data.oil_summary.wti || {};
  const brent = data.oil_summary.brent || {};
 
- const wtiIsUp = Boolean(wti.is_up) || String(wti.change_val || '').trim().startsWith('+');
- const wtiIsDown = Boolean(wti.is_down) || String(wti.change_val || '').trim().startsWith('-');
- const wtiCls = wtiIsUp ? 'up' : (wtiIsDown ? 'down' : '');
+ const wtiClose = parseRateNum(wti.close);
+ if (isFinite(wtiClose) && wtiClose > 0) {
+ marketWti = Number(wtiClose.toFixed(2));
+ const wDiff = parseRateNum(wti.change_val);
+ if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
+ }
 
- const brentIsUp = Boolean(brent.is_up) || String(brent.change_val || '').trim().startsWith('+');
- const brentIsDown = Boolean(brent.is_down) || String(brent.change_val || '').trim().startsWith('-');
- const brentCls = brentIsUp ? 'up' : (brentIsDown ? 'down' : '');
-
- document.getElementById('wtiVal').innerText = `$${wti.close || '84.33'}`;
- const wtiText = formatOilChangeText(
- wti.change_display || (wti.change_val && wti.change_rate ? `${wti.change_val} (${wti.change_rate})` : wti.change_val),
- '+1.93 (+2.34%)'
- );
- document.getElementById('wtiChange').innerHTML = `<span class="${wtiCls}">${wtiText}</span>`;
-
- document.getElementById('brentVal').innerText = `$${brent.close || '90.18'}`;
- const brentText = formatOilChangeText(
- brent.change_display || (brent.change_val && brent.change_rate ? `${brent.change_val} (${brent.change_rate})` : brent.change_val),
- '-5.48 (-5.73%)'
- );
- document.getElementById('brentChange').innerHTML = `<span class="${brentCls}">${brentText}</span>`;
+ const brentClose = parseRateNum(brent.close);
+ if (isFinite(brentClose) && brentClose > 0) {
+ marketBrent = Number(brentClose.toFixed(2));
+ const bDiff = parseRateNum(brent.change_val);
+ if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
+ }
  }
  }
  } catch (e) {
  console.error(e);
- } finally {
- syncPurchaseRateInput(false);
- fetchQuotePreview();
  }
+
+ await fetchExternalLiveQuotes();
+ recomputeAndRenderAllMarketMetrics();
  }
 
  async function calculateTrade(e) {
@@ -1616,6 +1708,11 @@
  updateUndoButton();
  loadDashboardRates();
  loadSavedQuotes(false);
+ if (!liveMarketTimer) {
+ liveMarketTimer = setInterval(() => {
+ loadDashboardRates();
+ }, 30000);
+ }
  };
  </script>
 </body>
