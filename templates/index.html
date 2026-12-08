@@ -1566,7 +1566,7 @@
  <td>${q.overhead_pct}%</td>
  <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
  <td style="${profitStyle}">${profitDisplay}</td>
- <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
+ <td style="${profitStyle}">${margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
  <td style="text-align:center; white-space:nowrap;">
  <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
  <button type="button" onclick="deleteQuote(decodeURIComponent('${safeId}'), decodeURIComponent('${safeMlcc}'))" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
