@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.31)</title>
+ <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.32)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -363,8 +363,16 @@
  <div class="container">
  <h1>
  <div class="title-area">
+ <span class="app-logo" style="display:inline-flex; align-items:center; justify-content:center; background:#000; padding:4px 8px; border-radius:8px; border:1px solid #334155; margin-right:4px;">
+ <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <path d="M42 66 C32 76 22 70 18 64" stroke="white" stroke-width="11" stroke-linecap="round"/>
+ <path d="M42 38 L42 66" stroke="white" stroke-width="11" stroke-linecap="round"/>
+ <circle cx="42" cy="22" r="8.5" fill="#38bdf8"/>
+ <path d="M54 30 C76 20 90 38 90 50 C90 62 76 80 54 70" stroke="white" stroke-width="11" stroke-linecap="round"/>
+ </svg>
+ </span>
  <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261208-V2.31</span>
+ <span class="version-badge" id="appVersionDisplay">20261208-V2.32</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
@@ -591,7 +599,7 @@
  </div>
 
  <script>
- const APP_VERSION = "20261208-V2.31";
+ const APP_VERSION = "20261208-V2.32";
  const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
  const LEGACY_KEYS = [
  'mlcc_quotes_cache_v24',
@@ -619,7 +627,7 @@
  let marketWti = 81.45;
  let prevMarketWti = 84.36;
  let marketBrent = 89.84;
- let prevMarketBrent = 92.94;
+ let prevMarketBrent = 89.84;
  let liveMarketTimer = null;
 
  let isManualRateOverride = false;
@@ -691,7 +699,6 @@
  }
 
  function recomputeAndRenderAllMarketMetrics() {
- // 1) 서울 외환시장 환율 (D-1) 전일비 등락폭 · 등락률 (소수점 2자리, 천단위 콤마)
  const usdRateEl = document.getElementById('dashUsdKrw');
  const usdChangeEl = document.getElementById('dashRateChange');
  if (usdRateEl && isFinite(marketUsdKrw) && marketUsdKrw > 0) {
@@ -703,7 +710,6 @@
  usdChangeEl.innerHTML = formatSignedChange(diffUsd, pctUsd, '원', 2, 2);
  }
 
- // 2) 실시간 USD/JPY (1달러당) 전일비 등락폭 · 등락률 (소수점 3자리)
  const jpyRateEl = document.getElementById('dashUsdJpy');
  const jpyChangeEl = document.getElementById('dashUsdJpyChange');
  if (jpyRateEl && isFinite(marketUsdJpy) && marketUsdJpy > 0) {
@@ -715,7 +721,6 @@
  jpyChangeEl.innerHTML = formatSignedChange(diffJpy, pctJpy, '엔', 3, 2);
  }
 
- // 3) 국제 원유 마감 시세 (WTI / 브렌트유) 전일비 등락폭 · 등락률 (소수점 2자리)
  const wtiValEl = document.getElementById('wtiVal');
  const wtiChangeEl = document.getElementById('wtiChange');
  if (wtiValEl && isFinite(marketWti) && marketWti > 0) {
@@ -795,7 +800,6 @@
  }
  }
  } catch (e) {
- // Fallback to server or defaults silently
  }
  }
 
