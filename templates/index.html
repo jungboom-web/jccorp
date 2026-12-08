@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.20)</title>
+ <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.30)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -53,17 +53,6 @@
  align-items: center;
  gap: 12px;
  flex-wrap: wrap;
- }
-
- .title-logo {
- width: 40px;
- height: 40px;
- border-radius: 10px;
- object-fit: cover;
- border: 1px solid var(--border-color);
- box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
- flex-shrink: 0;
- background-color: #0f172a;
  }
 
  .version-badge {
@@ -374,16 +363,15 @@
  <div class="container">
  <h1>
  <div class="title-area">
- <img src="data:image/png;base64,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" alt="대시보드 로고" class="title-logo" />
  <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261208-V2.20</span>
+ <span class="version-badge" id="appVersionDisplay">20261208-V2.30</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
 
  <div class="top-dashboard">
  <div class="dash-box highlight-box">
- <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-04)</span></h3>
+ <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-07)</span></h3>
  <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
  <div>
  <div class="dash-main-val" id="dashUsdKrw">1,321.50 KRW</div>
@@ -603,7 +591,7 @@
  </div>
 
  <script>
- const APP_VERSION = "20261208-V2.20";
+ const APP_VERSION = "20261208-V2.30";
  const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
  const LEGACY_KEYS = [
  'mlcc_quotes_cache_v24',
@@ -1073,6 +1061,16 @@
  }
  }
 
+ function formatChangeDisplay(val, pct) {
+ const numVal = parseRateNum(val);
+ const numPct = parseRateNum(pct);
+ if (isNaN(numVal)) return '';
+ const sign = numVal > 0 ? '+' : '';
+ const pctStr = !isNaN(numPct) ? ` (${sign}${numPct.toFixed(2)}%)` : '';
+ const cls = numVal > 0 ? 'up' : (numVal < 0 ? 'down' : '');
+ return `<span class="${cls}">전일비 ${sign}${numVal.toFixed(2)}원${pctStr}</span>`;
+ }
+
  async function loadDashboardRates() {
  try {
  const res = await fetch('/api/rates');
@@ -1080,16 +1078,14 @@
  const data = await res.json();
  if (data.usd_summary) {
  const u = data.usd_summary;
- document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
+ document.getElementById('dashRateDate').innerText = `(${u.d1_date || '2026-12-07'})`;
  document.getElementById('dashUsdKrw').innerText = `${u.d1_rate} KRW`;
  const parsedUsd = parseFloat(String(u.d1_rate || '').replace(/,/g, ''));
  if (!isNaN(parsedUsd) && parsedUsd > 0) {
  marketUsdKrw = parsedUsd;
  }
- const uIsUp = Boolean(u.is_up) || String(u.change_val || '').trim().startsWith('+');
- const uIsDown = Boolean(u.is_down) || String(u.change_val || '').trim().startsWith('-');
- const changeClass = uIsUp ? 'up' : (uIsDown ? 'down' : '');
- document.getElementById('dashRateChange').innerHTML = `<span class="${changeClass}">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
+ const formattedChange = formatChangeDisplay(u.change_val, u.change_rate);
+ document.getElementById('dashRateChange').innerHTML = formattedChange || `<span class="down">전일비 ${u.change_val}원 (${u.change_rate})</span>`;
  }
 
  const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
@@ -1566,7 +1562,7 @@
  <td>${q.overhead_pct}%</td>
  <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
  <td style="${profitStyle}">${profitDisplay}</td>
- <td style="${profitStyle}">${margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
+ <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
  <td style="text-align:center; white-space:nowrap;">
  <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
  <button type="button" onclick="deleteQuote(decodeURIComponent('${safeId}'), decodeURIComponent('${safeMlcc}'))" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
