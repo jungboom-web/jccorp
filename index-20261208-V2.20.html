@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.20)</title>
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-input: #334155;
+      --border-color: #475569;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #4ade80;
+      --accent-red: #f87171;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      border: 1px solid var(--border-color);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 14px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+      background-color: #0f172a;
+    }
+
+    .version-badge {
+      font-size: 0.9rem;
+      background: #fbbf24;
+      color: #0f172a;
+      border: 1px solid #f59e0b;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+      letter-spacing: 0.5px;
+    }
+
+    .badge {
+      background: #1e3a8a;
+      color: #93c5fd;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #2563eb;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .top-dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .dash-box {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .dash-box.highlight-box {
+      background: #0284c715;
+      border-color: #0284c7;
+    }
+
+    .dash-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dash-main-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-sub-info {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .up { color: var(--accent-red) !important; font-weight: 700; }
+    .down { color: var(--accent-blue) !important; font-weight: 700; }
+
+    .oil-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .oil-item {
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+    .oil-val { font-size: 1.15rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+    .oil-change { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: none;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text-sub);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent-blue);
+      border-bottom-color: var(--accent-blue);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 24px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+      border-left: 4px solid var(--accent-blue);
+      padding-left: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      background: #0f172a;
+      padding: 22px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.88rem;
+      gap: 8px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mini-reset-btn {
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      border-radius: 4px;
+      border: 1px solid #38bdf8;
+      background: #1e293b;
+      color: #38bdf8;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .mini-reset-btn:hover {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    input, select, button {
+      padding: 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+
+    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .date-status-hint {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      min-height: 16px;
+      font-weight: 600;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button.primary-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.primary-btn:hover { background: #1d4ed8; }
+
+    button.preview-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button.preview-btn:hover { background: #0369a1; }
+
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      background: #0f172a;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .result-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 16px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
+    .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .card.profit-positive { background: #064e3b20; border-color: #059669; }
+    .card.profit-positive .val { color: var(--accent-green); }
+    .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
+    .card.profit-negative .val { color: var(--accent-red); }
+
+    .quote-preview-bar {
+      background: #0f172a;
+      border: 2px dashed #0284c7;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      align-items: center;
+    }
+    .preview-item { text-align: center; }
+    .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+    .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
+    .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
+    th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
+    .tag-currency {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #334155;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .basis-tag {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      display: block;
+      margin-top: 2px;
+    }
+    .status-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <div class="title-area">
+        <img src="data:image/png;base64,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" alt="대시보드 로고" class="title-logo" />
+        <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
+        <span class="version-badge" id="appVersionDisplay">20261208-V2.20</span>
+      </div>
+      <span class="badge">서울 외환시장<br>기준가 적용</span>
+    </h1>
+    ...
+  </div>
+</body>
+</html>
