@@ -987,6 +987,7 @@
  if (labelEl) labelEl.innerText = info.label;
  if (rateInput) {
  rateInput.step = info.step;
+ rateInput.min = info.step;
  if (forceOverwrite || !isManualRateOverride) {
  rateInput.value = rtVal;
  isManualRateOverride = false;
@@ -1112,8 +1113,10 @@
  const safeRate = isFinite(activeRate) && activeRate > 0 ? activeRate : 1;
 
  const usdRate = isFinite(marketUsdKrw) && marketUsdKrw > 0 ? marketUsdKrw : 1312.32;
- const usdToJpyRate = pCurr === 'JPY' ? safeRate : getRealtimeUsdToJpy();
- const jpyToKrwRate = usdToJpyRate > 0 ? (usdRate / usdToJpyRate) : 0;
+ // JPY 매입 환율(safeRate)은 매입 원가 환산에만 사용합니다.
+ // JPY 매출은 매입 환율과 독립적으로 시장 USD/JPY 환율로 원화 환산합니다.
+ const marketUsdToJpyRate = getRealtimeUsdToJpy();
+ const jpyToKrwRate = marketUsdToJpyRate > 0 ? (usdRate / marketUsdToJpyRate) : 0;
 
  let pKrw = 0;
  if (pCurr === 'JPY') {
@@ -1752,11 +1755,12 @@
  document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
  document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
  document.getElementById('qSalesAmt').value = q.sales_amount || 0;
- document.getElementById('qOverheadPct').value = q.overhead_pct || 3.0;
+ document.getElementById('qOverheadPct').value = q.overhead_pct ?? 3.0;
 
  const info = getCurrentRateModeInfo();
  document.getElementById('purchaseRateLabel').innerText = info.label;
  document.getElementById('qPurchaseRate').step = info.step;
+ document.getElementById('qPurchaseRate').min = info.step;
  if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
  document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(info.decimals);
  isManualRateOverride = true;
