@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261208-V2.32)</title>
+ <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261209-V2.35)</title>
  <style>
  :root {
  --bg-main: #0f172a;
@@ -372,7 +372,7 @@
  </svg>
  </span>
  <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261208-V2.32</span>
+ <span class="version-badge" id="appVersionDisplay">20261209-V2.35</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
  </h1>
@@ -519,7 +519,7 @@
  <span id="purchaseRateLabel">매입 환율 (USD→USD · 수동수정가능)</span>
  <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
  </span>
- <input type="number" step="0.001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualPurchaseRateInput()" required />
+ <input type="number" step="0.000001" min="0.000001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualPurchaseRateInput()" required />
  </label>
  <label>매출 통화 (선택)
  <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
@@ -558,7 +558,7 @@
  <div class="btn-group">
  <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">매출이익률 다시 계산</button>
  <button type="submit" class="primary-btn" id="submitBtn">견적서 신규 저장</button>
- <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; background:#64748b; color:#fff; border:none; border-radius:5px; font-size:0.95rem;">수정 취소</button>
+ <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; padding:12px 20px; background:#64748b; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:700; font-size:0.95rem;">수정 취소</button>
  </div>
  </form>
 
@@ -599,7 +599,7 @@
  </div>
 
  <script>
- const APP_VERSION = "20261208-V2.32";
+ const APP_VERSION = "20261209-V2.35";
  const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
  const LEGACY_KEYS = [
  'mlcc_quotes_cache_v24',
@@ -632,6 +632,25 @@
 
  let isManualRateOverride = false;
  const historicalRateCache = new Map();
+ const renderedQuotesById = new Map();
+ const MIGRATION_DONE_KEY = 'mlcc_quotes_migrated_v25';
+
+ function escapeHtml(str) {
+ return String(str ?? '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;')
+ .replace(/'/g, '&#39;');
+ }
+
+ function getTodayLocalIso() {
+ const now = new Date();
+ const y = now.getFullYear();
+ const m = String(now.getMonth() + 1).padStart(2, '0');
+ const d = String(now.getDate()).padStart(2, '0');
+ return `${y}-${m}-${d}`;
+ }
 
  let isSubmittingQuote = false;
  let lastSubmittedSignature = '';
@@ -899,7 +918,7 @@
 
  if (statusEl) {
  statusEl.style.color = '#4ade80';
- statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'});`;
+ statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'})`;
  }
 
  if (showFeedback) {
@@ -924,19 +943,8 @@
 
  function getCurrentRateModeInfo() {
  const pCurr = document.getElementById('qPurchaseCurr').value;
- const sCurr = document.getElementById('qSalesCurr').value;
  const realtimeUsdToJpy = getRealtimeUsdToJpy();
 
- if (pCurr === 'KRW' && sCurr === 'KRW') {
- return {
- mode: 'KRW_TO_KRW',
- label: '매입 환율 (원화→원화 · 수동수정가능)',
- defaultRate: 1.00,
- decimals: 2,
- step: '0.01',
- badgePrefix: '원화→원화'
- };
- }
  if (pCurr === 'JPY') {
  return {
  mode: '1USD_TO_JPY',
@@ -1050,21 +1058,22 @@
 
  function renderMlccSuggestions(query) {
  const box = document.getElementById('mlccSuggestBox');
- const q = (query || '').trim().toLowerCase();
+ const rawQuery = (query || '').trim();
+ const q = rawQuery.toLowerCase();
  const filtered = MLCC_CATALOG.filter(item =>
  !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
  );
 
  if (filtered.length === 0) {
- box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${query}</strong>" 그대로 사용 가능</div>`;
+ box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${escapeHtml(rawQuery)}</strong>" 그대로 사용 가능</div>`;
  box.style.display = 'block';
  return;
  }
 
  box.innerHTML = filtered.map(item => `
- <div onclick="selectMlccPart('${item.code}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
- <span style="font-weight:700; color:#38bdf8;">${item.code}</span>
- <span style="font-size:0.78rem; color:#94a3b8;">${item.desc}</span>
+ <div data-mlcc-code="${escapeHtml(item.code)}" onclick="selectMlccPart(this.dataset.mlccCode)" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+ <span style="font-weight:700; color:#38bdf8;">${escapeHtml(item.code)}</span>
+ <span style="font-size:0.78rem; color:#94a3b8;">${escapeHtml(item.desc)}</span>
  </div>
  `).join('');
  box.style.display = 'block';
@@ -1104,30 +1113,35 @@
  }
 
  function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
- const usdRate = marketUsdKrw;
- const usdToJpyRate = pCurr === 'JPY' && activeRate > 0 ? activeRate : getRealtimeUsdToJpy();
+ const safePAmt = isFinite(pAmt) && pAmt >= 0 ? pAmt : 0;
+ const safeSAmt = isFinite(sAmt) && sAmt >= 0 ? sAmt : 0;
+ const safeOverhead = isFinite(overhead) ? overhead : 0;
+ const safeRate = isFinite(activeRate) && activeRate > 0 ? activeRate : 1;
+
+ const usdRate = isFinite(marketUsdKrw) && marketUsdKrw > 0 ? marketUsdKrw : 1312.32;
+ const usdToJpyRate = pCurr === 'JPY' ? safeRate : getRealtimeUsdToJpy();
  const jpyToKrwRate = usdToJpyRate > 0 ? (usdRate / usdToJpyRate) : 0;
 
  let pKrw = 0;
  if (pCurr === 'JPY') {
- const convertedUsd = activeRate > 0 ? (pAmt / activeRate) : 0;
+ const convertedUsd = safePAmt / safeRate;
  pKrw = convertedUsd * usdRate;
  } else if (pCurr === 'USD') {
- pKrw = pAmt * activeRate * usdRate;
+ pKrw = safePAmt * safeRate * usdRate;
  } else {
- pKrw = pAmt * activeRate;
+ pKrw = safePAmt * safeRate;
  }
 
  let sKrw = 0;
  if (sCurr === 'USD') {
- sKrw = sAmt * usdRate;
+ sKrw = safeSAmt * usdRate;
  } else if (sCurr === 'JPY') {
- sKrw = sAmt * jpyToKrwRate;
+ sKrw = safeSAmt * jpyToKrwRate;
  } else {
- sKrw = sAmt;
+ sKrw = safeSAmt;
  }
 
- const netProfitKrw = sKrw - (pKrw * (1 + overhead / 100));
+ const netProfitKrw = sKrw - (pKrw * (1 + safeOverhead / 100));
  const netProfitUsd = usdRate > 0 ? (netProfitKrw / usdRate) : 0;
  const marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
 
@@ -1253,7 +1267,15 @@
  const jpyRateVal = parseFloat(document.getElementById('tJpyRate').value);
  const usdVal = parseFloat(document.getElementById('tUsdPrice').value);
  const usdRateVal = parseFloat(document.getElementById('tUsdRate').value);
- const otherExpVal = parseFloat(document.getElementById('tOtherExpenses').value || 0);
+ const otherExpRaw = document.getElementById('tOtherExpenses').value;
+ const otherExpVal = otherExpRaw === '' ? 0 : parseFloat(otherExpRaw);
+
+ if (!isFinite(jpyVal) || jpyVal <= 0 || !isFinite(jpyRateVal) || jpyRateVal <= 0 ||
+ !isFinite(usdVal) || usdVal <= 0 || !isFinite(usdRateVal) || usdRateVal <= 0 ||
+ !isFinite(otherExpVal) || otherExpVal < 0) {
+ alert('매입/매출 금액과 적용 환율은 0보다 큰 유효한 숫자로 입력해 주세요. (기타 비용은 0 이상)');
+ return false;
+ }
 
  const krwPurchase = (jpyVal / 100) * jpyRateVal;
  const krwSales = usdVal * usdRateVal;
@@ -1303,11 +1325,7 @@
  applied_rates: formatAppliedRateForQuote(q)
  }));
  const sorted = sortQuotesDescending(normalized);
- const serialized = JSON.stringify(sorted);
- localStorage.setItem(QUOTES_STORAGE_KEY, serialized);
- LEGACY_KEYS.forEach(k => {
- try { localStorage.setItem(k, serialized); } catch (_) {}
- });
+ localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(sorted));
  } catch (e) {
  console.error("Local storage save error:", e);
  }
@@ -1316,9 +1334,20 @@
  function getQuotesFromLocalStorage() {
  const deletedIds = new Set(getDeletedIds());
  let list = [];
+ const alreadyMigrated = localStorage.getItem(MIGRATION_DONE_KEY) === '1';
 
- const candidateKeys = [QUOTES_STORAGE_KEY, ...LEGACY_KEYS];
- for (const key of candidateKeys) {
+ try {
+ const rawCurrent = localStorage.getItem(QUOTES_STORAGE_KEY);
+ if (rawCurrent) {
+ const parsedCurrent = JSON.parse(rawCurrent);
+ if (Array.isArray(parsedCurrent)) {
+ list = list.concat(parsedCurrent);
+ }
+ }
+ } catch (e) {}
+
+ if (!alreadyMigrated) {
+ for (const key of LEGACY_KEYS) {
  try {
  const raw = localStorage.getItem(key);
  if (raw) {
@@ -1327,6 +1356,11 @@
  list = list.concat(parsed);
  }
  }
+ localStorage.removeItem(key);
+ } catch (e) {}
+ }
+ try {
+ localStorage.setItem(MIGRATION_DONE_KEY, '1');
  } catch (e) {}
  }
 
@@ -1343,9 +1377,7 @@
  });
 
  const sortedList = sortQuotesDescending(Array.from(uniqueMap.values()));
- if (sortedList.length > 0) {
  saveQuotesToLocalStorage(sortedList);
- }
  return sortedList;
  }
 
@@ -1388,6 +1420,24 @@
  const sAmt = parseFloat(document.getElementById('qSalesAmt').value);
  const overhead = parseFloat(document.getElementById('qOverheadPct').value);
  const subDate = document.getElementById('qSubmissionDate').value;
+
+ const rawRateVal = parseFloat(document.getElementById('qPurchaseRate').value);
+ if (!mlccType || !vendor || !subDate) {
+ showStatusBanner('제출일자, MLCC 종류, 업체명을 모두 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(pAmt) || pAmt <= 0 || !isFinite(sAmt) || sAmt <= 0) {
+ showStatusBanner('매입 금액과 매출 금액은 0보다 큰 숫자로 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(rawRateVal) || rawRateVal <= 0) {
+ showStatusBanner('매입 환율은 0보다 큰 숫자로 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(overhead) || overhead < 0 || overhead > 1000) {
+ showStatusBanner('부대비 비율(%)은 0 이상의 유효한 숫자로 입력해 주세요.', true);
+ return false;
+ }
 
  const info = getCurrentRateModeInfo();
  const purchaseRate = getActivePurchaseRate();
@@ -1478,6 +1528,7 @@
  lastSubmittedSignature = signature;
  lastSubmittedAt = Date.now();
 
+ let serverSynced = false;
  try {
  const payload = {
  id: targetId,
@@ -1496,19 +1547,21 @@
  };
  const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
  const method = editingId ? 'PUT' : 'POST';
- await fetch(url, {
+ const syncRes = await fetch(url, {
  method: method,
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify(payload)
  });
+ serverSynced = syncRes.ok;
  } catch (err) {
  console.log("Server sync failed, retained in localStorage.");
  }
 
+ const syncNote = serverSynced ? '서버 및 로컬 동기화 완료' : '오프라인/로컬 캐시에만 임시 저장됨 (서버 미반영)';
  showStatusBanner(
  editingId
- ? `업체 견적 내역이 수정·저장되었습니다. (${appliedRateLabel})`
- : `새로운 업체 견적서가 저장되었습니다. (${appliedRateLabel})`
+ ? `업체 견적 내역이 수정되었습니다 · ${syncNote} (${appliedRateLabel})`
+ : `새로운 업체 견적서가 저장되었습니다 · ${syncNote} (${appliedRateLabel})`
  );
  resetQuoteForm();
  await loadSavedQuotes(false);
@@ -1556,8 +1609,10 @@
  const remainingQuotes = currentQuotes.filter(q => q.id !== quoteId);
  saveQuotesToLocalStorage(remainingQuotes);
 
+ let serverDeleted = false;
  try {
- await fetch(`/api/quotes/${encodeURIComponent(quoteId)}`, { method: 'DELETE' });
+ const delRes = await fetch(`/api/quotes/${encodeURIComponent(quoteId)}`, { method: 'DELETE' });
+ serverDeleted = delRes.ok;
  } catch (e) {}
 
  if (document.getElementById('editingQuoteId').value === quoteId) {
@@ -1565,7 +1620,8 @@
  }
 
  updateUndoButton();
- showStatusBanner(`'${label}' 견적이 삭제되었습니다.`);
+ const delSyncNote = serverDeleted ? '서버 및 로컬 삭제 완료' : '로컬 캐시에서만 삭제됨 (서버 미연결)';
+ showStatusBanner(`'${label}' 견적이 삭제되었습니다 · ${delSyncNote}`);
  loadSavedQuotes(false);
  }
 
@@ -1578,7 +1634,7 @@
  let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
  uniqueTypes.forEach(t => {
  const isSelected = (t === currentSelection) ? 'selected' : '';
- html += `<option value="${t.replace(/"/g, '&quot;')}" ${isSelected}>${t}</option>`;
+ html += `<option value="${escapeHtml(t)}" ${isSelected}>${escapeHtml(t)}</option>`;
  });
  select.innerHTML = html;
 
@@ -1637,35 +1693,55 @@
  return;
  }
 
- filteredQuotes.forEach(q => {
+ renderedQuotesById.clear();
+ const rowsHtml = filteredQuotes.map(q => {
  const isPositive = parseFloat(q.margin_rate) >= 0;
  const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
 
- let profitDisplay = (q.sales_currency === 'KRW') ? `${q.net_profit_krw} 원` : `$${q.net_profit_usd}`;
+ const profitDisplay = (q.sales_currency === 'KRW') ? `${escapeHtml(q.net_profit_krw)} 원` : `$${escapeHtml(q.net_profit_usd)}`;
  const appliedRateDisplay = formatAppliedRateForQuote(q);
 
  const cleanQuote = { ...q, applied_rates: appliedRateDisplay };
- const quoteJson = JSON.stringify(cleanQuote).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
- const safeId = encodeURIComponent(String(q.id || ''));
- const safeMlcc = encodeURIComponent(String(q.mlcc_type || ''));
- const row = `
+ const quoteIdStr = String(q.id || '');
+ renderedQuotesById.set(quoteIdStr, cleanQuote);
+ const escapedId = escapeHtml(quoteIdStr);
+
+ return `
  <tr>
- <td>${q.submission_date}</td>
- <td><strong>${q.mlcc_type}</strong></td>
- <td><span style="color:#fbbf24; font-weight:700;">${q.vendor}</span></td>
- <td style="text-align:center; font-size:0.85rem; font-weight:700; color:#38bdf8;">${appliedRateDisplay}</td>
- <td>${q.purchase_formatted} <span class="tag-currency">${q.purchase_currency}</span></td>
- <td>${q.overhead_pct}%</td>
- <td>${q.sales_formatted} <span class="tag-currency">${q.sales_currency}</span></td>
+ <td>${escapeHtml(q.submission_date)}</td>
+ <td><strong>${escapeHtml(q.mlcc_type)}</strong></td>
+ <td><span style="color:#fbbf24; font-weight:700;">${escapeHtml(q.vendor)}</span></td>
+ <td style="text-align:center; font-size:0.85rem; font-weight:700; color:#38bdf8;">${escapeHtml(appliedRateDisplay)}</td>
+ <td>${escapeHtml(q.purchase_formatted)} <span class="tag-currency">${escapeHtml(q.purchase_currency)}</span></td>
+ <td>${escapeHtml(q.overhead_pct)}%</td>
+ <td>${escapeHtml(q.sales_formatted)} <span class="tag-currency">${escapeHtml(q.sales_currency)}</span></td>
  <td style="${profitStyle}">${profitDisplay}</td>
- <td style="${profitStyle}">${q.margin_rate}%<span class="basis-tag">(${q.calc_basis || 'USD 매출 기준'})</span></td>
+ <td style="${profitStyle}">${escapeHtml(q.margin_rate)}%<span class="basis-tag">(${escapeHtml(q.calc_basis || 'USD 매출 기준')})</span></td>
  <td style="text-align:center; white-space:nowrap;">
- <button type="button" onclick="loadQuoteIntoForm(${quoteJson})" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
- <button type="button" onclick="deleteQuote(decodeURIComponent('${safeId}'), decodeURIComponent('${safeMlcc}'))" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
+ <button type="button" data-quote-id="${escapedId}" onclick="loadQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
+ <button type="button" data-quote-id="${escapedId}" onclick="deleteQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
  </td>
  </tr>
  `;
- tbody.innerHTML += row;
+ }).join('');
+ tbody.innerHTML = rowsHtml;
+ }
+
+ function loadQuoteById(quoteId) {
+ const q = renderedQuotesById.get(quoteId) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
+ if (q) loadQuoteIntoForm(q);
+ }
+
+ function deleteQuoteById(quoteId) {
+ const q = renderedQuotesById.get(quoteId) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
+ deleteQuote(quoteId, q ? q.mlcc_type : '');
+ }
+
+ function initDefaultDates() {
+ const todayStr = getTodayLocalIso();
+ ['tPurchaseDate', 'tSalesDate', 'qSubmissionDate'].forEach(id => {
+ const el = document.getElementById(id);
+ if (el) el.value = todayStr;
  });
  }
 
@@ -1708,6 +1784,7 @@
  }
 
  window.onload = () => {
+ initDefaultDates();
  updateHeaderDateVersion();
  updateUndoButton();
  loadDashboardRates();
