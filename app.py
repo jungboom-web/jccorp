@@ -1,5 +1,6 @@
 import os
 import json
+import base64
 from datetime import date, datetime, timedelta
 from typing import Optional, List
 import zoneinfo
@@ -25,6 +26,28 @@ except Exception:
 QUOTES_FILE = os.path.join(DATA_DIR, "mlcc_quotes.json")
 BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
+
+# ==============================================================================
+# GitHub API 환경변수 자동 PUSH / PULL 연동 설정
+# (Render / Railway / 클라우드 서버 재배포 시 데이터 영구 보존 및 양방향 동기화)
+# ==============================================================================
+GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
+GITHUB_BRANCH = (os.environ.get("GITHUB_BRANCH") or "main").strip()
+GITHUB_QUOTES_PATH = (os.environ.get("GITHUB_QUOTES_PATH") or "mlcc_quotes.json").strip().lstrip("/")
+
+GITHUB_SYNC_STATE = {
+    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+    "repo": GITHUB_REPO or None,
+    "branch": GITHUB_BRANCH,
+    "path": GITHUB_QUOTES_PATH,
+    "last_pull_at": None,
+    "last_pull_ok": None,
+    "last_push_at": None,
+    "last_push_ok": None,
+    "last_error": None,
+    "last_sha": None,
+}
 
 DEFAULT_SEED_QUOTES = [
     {
@@ -53,6 +76,137 @@ DEFAULT_SEED_QUOTES = [
     }
 ]
 
+DELETED_QUOTE_IDS = set()
+
+
+def _github_headers() -> dict:
+    return {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "JCCorp-MLCC-Dashboard-Sync",
+    }
+
+
+def _github_contents_url() -> str:
+    return f"https://api.github.com/repos/{GITHUB_REPO}/contents/{GITHUB_QUOTES_PATH}"
+
+
+async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
+    """GitHub 저장소에서 최신 mlcc_quotes.json을 PULL 합니다."""
+    if not (GITHUB_TOKEN and GITHUB_REPO):
+        return None, None
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                _github_contents_url(),
+                headers=_github_headers(),
+                params={"ref": GITHUB_BRANCH},
+            )
+            if resp.status_code == 404:
+                GITHUB_SYNC_STATE.update({
+                    "last_pull_at": now_str,
+                    "last_pull_ok": True,
+                    "last_error": None,
+                    "last_sha": None,
+                })
+                return [], None
+            if resp.status_code != 200:
+                err_msg = f"GitHub PULL 실패 ({resp.status_code}): {resp.text[:180]}"
+                GITHUB_SYNC_STATE.update({
+                    "last_pull_at": now_str,
+                    "last_pull_ok": False,
+                    "last_error": err_msg,
+                })
+                return None, None
+
+            body = resp.json()
+            sha = body.get("sha")
+            raw_b64 = body.get("content", "")
+            decoded = base64.b64decode(raw_b64).decode("utf-8")
+            data = json.loads(decoded)
+            if not isinstance(data, list):
+                data = []
+
+            GITHUB_SYNC_STATE.update({
+                "last_pull_at": now_str,
+                "last_pull_ok": True,
+                "last_error": None,
+                "last_sha": sha,
+            })
+            return data, sha
+    except Exception as e:
+        GITHUB_SYNC_STATE.update({
+            "last_pull_at": now_str,
+            "last_pull_ok": False,
+            "last_error": f"GitHub PULL 예외: {str(e)}",
+        })
+        return None, None
+
+
+async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] = None) -> bool:
+    """로컬 견적 데이터(mlcc_quotes.json)를 GitHub 저장소로 자동 PUSH 합니다."""
+    if not (GITHUB_TOKEN and GITHUB_REPO):
+        return False
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    msg = commit_message or f"chore(quotes): auto sync mlcc_quotes.json ({now_str} KST)"
+    payload_str = json.dumps(quotes, ensure_ascii=False, indent=2)
+    encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            # 충돌(409) 방지를 위해 최신 sha 조회
+            sha = GITHUB_SYNC_STATE.get("last_sha")
+            get_resp = await client.get(
+                _github_contents_url(),
+                headers=_github_headers(),
+                params={"ref": GITHUB_BRANCH},
+            )
+            if get_resp.status_code == 200:
+                sha = get_resp.json().get("sha")
+            elif get_resp.status_code == 404:
+                sha = None
+
+            put_body = {
+                "message": msg,
+                "content": encoded_b64,
+                "branch": GITHUB_BRANCH,
+            }
+            if sha:
+                put_body["sha"] = sha
+
+            put_resp = await client.put(
+                _github_contents_url(),
+                headers=_github_headers(),
+                json=put_body,
+            )
+            if put_resp.status_code in (200, 201):
+                new_sha = (put_resp.json().get("content") or {}).get("sha")
+                GITHUB_SYNC_STATE.update({
+                    "last_push_at": now_str,
+                    "last_push_ok": True,
+                    "last_error": None,
+                    "last_sha": new_sha or sha,
+                })
+                return True
+
+            err_msg = f"GitHub PUSH 실패 ({put_resp.status_code}): {put_resp.text[:180]}"
+            GITHUB_SYNC_STATE.update({
+                "last_push_at": now_str,
+                "last_push_ok": False,
+                "last_error": err_msg,
+            })
+            return False
+    except Exception as e:
+        GITHUB_SYNC_STATE.update({
+            "last_push_at": now_str,
+            "last_push_ok": False,
+            "last_error": f"GitHub PUSH 예외: {str(e)}",
+        })
+        return False
+
+
 def _read_json_quotes(path: str) -> List[dict]:
     if os.path.exists(path):
         try:
@@ -64,9 +218,12 @@ def _read_json_quotes(path: str) -> List[dict]:
             pass
     return []
 
+
 def _merge_quote_lists(*lists: List[dict]) -> List[dict]:
     merged_by_id = {}
     for q_list in lists:
+        if not q_list:
+            continue
         for item in q_list:
             if not isinstance(item, dict):
                 continue
@@ -82,6 +239,7 @@ def _merge_quote_lists(*lists: List[dict]) -> List[dict]:
                     merged_by_id[key] = item
     return list(merged_by_id.values())
 
+
 def load_quotes() -> List[dict]:
     primary = _read_json_quotes(QUOTES_FILE)
     backup = _read_json_quotes(BACKUP_QUOTES_FILE)
@@ -96,6 +254,7 @@ def load_quotes() -> List[dict]:
     save_quotes(list(DEFAULT_SEED_QUOTES))
     return list(DEFAULT_SEED_QUOTES)
 
+
 def save_quotes(quotes: List[dict]):
     payload = json.dumps(quotes, ensure_ascii=False, indent=2)
     for target in {QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE}:
@@ -108,6 +267,7 @@ def save_quotes(quotes: List[dict]):
         except Exception as e:
             print(f"Quote save warning ({target}): {e}")
 
+
 class TradeRequest(BaseModel):
     jpy_total_price: float
     purchase_date: str
@@ -116,16 +276,23 @@ class TradeRequest(BaseModel):
     other_expenses_krw: Optional[float] = 0.0
     rate_type: Optional[str] = RATE_LABEL
 
+
 class QuoteRequest(BaseModel):
+    id: Optional[str] = None
     submission_date: str
     mlcc_type: str
     vendor: str
     purchase_currency: str  # JPY, KRW, USD
     purchase_amount: float
+    purchase_rate: Optional[float] = None
+    rate_mode: Optional[str] = None
     sales_currency: str     # JPY, KRW, USD
     sales_amount: float
     overhead_pct: float
+    applied_rates: Optional[str] = None
+    created_seq: Optional[int] = None
     notes: Optional[str] = ""
+
 
 class QuotePreviewRequest(BaseModel):
     purchase_currency: str
@@ -134,12 +301,19 @@ class QuotePreviewRequest(BaseModel):
     sales_amount: float
     overhead_pct: float
 
+
+class QuoteSyncBulkRequest(BaseModel):
+    quotes: List[dict]
+    deleted_ids: Optional[List[str]] = []
+
+
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
     if val is None:
         return None
     if decimals == 0:
         return f"{round(val):,}"
     return f"{round(val, decimals):,.{decimals}f}"
+
 
 def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
     business_days: list[date] = []
@@ -149,6 +323,7 @@ def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
             business_days.append(curr)
         curr -= timedelta(days=1)
     return business_days
+
 
 def load_index_html(default_date: str) -> str:
     paths = [
@@ -161,6 +336,7 @@ def load_index_html(default_date: str) -> str:
                 content = f.read()
             return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
+
 
 async def fetch_real_oil_prices(ref_date_str: str) -> dict:
     headers = {
@@ -175,7 +351,7 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
         async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
             wti_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d&range=5d")
             brent_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d&range=5d")
-            
+
             if wti_resp.status_code == 200:
                 meta = wti_resp.json()["chart"]["result"][0]["meta"]
                 price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
@@ -210,6 +386,7 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
         print(f"Oil price fetch error: {e}")
     return oil_result
 
+
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     try:
@@ -220,9 +397,84 @@ async def home(request: Request):
     except Exception as e:
         return HTMLResponse(content=f"<h3>서버 내부 오류: {str(e)}</h3>", status_code=500)
 
+
 @app.get("/health")
 async def health_check():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "github_sync": GITHUB_SYNC_STATE,
+    }
+
+
+@app.get("/api/sync/status")
+async def get_sync_status():
+    return {
+        "status": "ok",
+        "github_sync": GITHUB_SYNC_STATE,
+    }
+
+
+@app.post("/api/sync/pull")
+async def manual_or_auto_pull():
+    """GitHub 저장소에서 최신 견적 데이터를 PULL 받아 로컬과 병합합니다."""
+    if not GITHUB_SYNC_STATE["enabled"]:
+        return {
+            "status": "disabled",
+            "message": "GITHUB_TOKEN 또는 GITHUB_REPO 환경변수가 설정되지 않았습니다.",
+            "github_sync": GITHUB_SYNC_STATE,
+            "quotes": load_quotes(),
+        }
+    remote_quotes, _ = await github_pull_quotes()
+    local_quotes = load_quotes()
+    if remote_quotes is not None:
+        merged = _merge_quote_lists(local_quotes, remote_quotes)
+        if DELETED_QUOTE_IDS:
+            merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        save_quotes(merged)
+        sorted_quotes = sorted(merged, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
+        return {
+            "status": "success",
+            "message": f"GitHub PULL 완료 ({len(sorted_quotes)}건 동기화)",
+            "github_sync": GITHUB_SYNC_STATE,
+            "quotes": sorted_quotes,
+        }
+    return {
+        "status": "error",
+        "message": GITHUB_SYNC_STATE.get("last_error") or "GitHub PULL 실패",
+        "github_sync": GITHUB_SYNC_STATE,
+        "quotes": local_quotes,
+    }
+
+
+@app.post("/api/sync/push")
+async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
+    """브라우저/로컬의 최신 견적 목록을 병합한 뒤 GitHub 저장소로 즉시 PUSH 합니다."""
+    if req and req.deleted_ids:
+        for did in req.deleted_ids:
+            if did:
+                DELETED_QUOTE_IDS.add(str(did))
+
+    local_quotes = load_quotes()
+    if req and req.quotes:
+        local_quotes = _merge_quote_lists(local_quotes, req.quotes)
+    if DELETED_QUOTE_IDS:
+        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+
+    save_quotes(local_quotes)
+    pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
+    sorted_quotes = sorted(local_quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
+    return {
+        "status": "success" if pushed else ("disabled" if not GITHUB_SYNC_STATE["enabled"] else "error"),
+        "pushed": pushed,
+        "message": (
+            f"GitHub 자동 PUSH 완료 ({len(sorted_quotes)}건)"
+            if pushed
+            else ("GITHUB_TOKEN/GITHUB_REPO 미설정으로 로컬만 저장됨" if not GITHUB_SYNC_STATE["enabled"] else (GITHUB_SYNC_STATE.get("last_error") or "GitHub PUSH 실패"))
+        ),
+        "github_sync": GITHUB_SYNC_STATE,
+        "quotes": sorted_quotes,
+    }
+
 
 async def get_current_rate_dict() -> dict:
     today = datetime.now(KST).date()
@@ -239,6 +491,7 @@ async def get_current_rate_dict() -> dict:
                 jpy_krw = (usd_krw / usd_jpy) if usd_jpy else 9.0
                 return {"USD_KRW": usd_krw, "USD_JPY": usd_jpy, "JPY_KRW": jpy_krw, "JPY100_KRW": jpy_krw * 100}
     return {"USD_KRW": 1350.0, "USD_JPY": 155.0, "JPY_KRW": 9.0, "JPY100_KRW": 900.0}
+
 
 async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str) -> float:
     try:
@@ -263,62 +516,88 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
 
-        if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail="월말 외환시장 기준가 정보를 가져오지 못했습니다.")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail="월말 외환시장 기준가 정보를 가져오지 못했습니다.")
 
-        payload = resp.json()
-        rates = payload.get("rates", {})
-        if not rates:
-            raise HTTPException(status_code=404, detail="해당 기간의 환율 데이터가 없습니다.")
+    payload = resp.json()
+    rates = payload.get("rates", {})
+    if not rates:
+        raise HTTPException(status_code=404, detail="해당 기간의 환율 데이터가 없습니다.")
 
-        last_date = sorted(rates.keys())[-1]
-        rate_val = rates[last_date].get(to_curr)
+    last_date = sorted(rates.keys())[-1]
+    rate_val = rates[last_date].get(to_curr)
 
-        if not rate_val:
-            raise HTTPException(status_code=502, detail=f"{to_curr} 환율 정보를 가져올 수 없습니다.")
+    if not rate_val:
+        raise HTTPException(status_code=502, detail=f"{to_curr} 환율 정보를 가져올 수 없습니다.")
 
-        return rate_val
+    return rate_val
+
 
 @app.get("/api/quotes")
-async def get_quotes(mlcc_type: Optional[str] = Query(default=None)):
+async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool = Query(default=False)):
+    if pull and GITHUB_SYNC_STATE["enabled"]:
+        remote_quotes, _ = await github_pull_quotes()
+        if remote_quotes is not None:
+            merged = _merge_quote_lists(load_quotes(), remote_quotes)
+            if DELETED_QUOTE_IDS:
+                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+            save_quotes(merged)
+
     quotes = load_quotes()
     if mlcc_type:
         quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
     sorted_quotes = sorted(quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
-    return {"quotes": sorted_quotes}
+    return {"quotes": sorted_quotes, "github_sync": GITHUB_SYNC_STATE}
 
-async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales_curr: str, sales_amt: float, overhead_pct: float):
+
+async def calculate_quote_metrics(
+    purchase_curr: str,
+    purchase_amt: float,
+    sales_curr: str,
+    sales_amt: float,
+    overhead_pct: float,
+    custom_purchase_rate: Optional[float] = None,
+):
     rates = await get_current_rate_dict()
     usd_krw = rates["USD_KRW"]
     jpy100_krw = rates["JPY100_KRW"]
+    market_usd_jpy = (usd_krw / (jpy100_krw / 100.0)) if jpy100_krw else 155.0
 
-    def to_krw(amt: float, curr: str) -> float:
-        curr = curr.upper()
-        if curr == "KRW": return amt
-        elif curr == "USD": return amt * usd_krw
-        elif curr == "JPY": return amt * (jpy100_krw / 100.0)
-        return amt
+    p_curr = purchase_curr.upper()
+    s_curr = sales_curr.upper()
 
-    def to_usd(amt: float, curr: str) -> float:
-        curr = curr.upper()
-        if curr == "USD": return amt
-        elif curr == "KRW": return amt / usd_krw if usd_krw else 0.0
-        elif curr == "JPY":
-            krw_val = amt * (jpy100_krw / 100.0)
-            return krw_val / usd_krw if usd_krw else 0.0
-        return amt
+    if custom_purchase_rate and custom_purchase_rate > 0:
+        active_rate = custom_purchase_rate
+    else:
+        active_rate = market_usd_jpy if p_curr == "JPY" else 1.0
 
-    purchase_krw = to_krw(purchase_amt, purchase_curr)
-    sales_krw = to_krw(sales_amt, sales_curr)
+    if p_curr == "JPY":
+        purchase_usd = purchase_amt / active_rate if active_rate else 0.0
+        purchase_krw = purchase_usd * usd_krw
+    elif p_curr == "USD":
+        purchase_usd = purchase_amt * active_rate
+        purchase_krw = purchase_usd * usd_krw
+    else:
+        purchase_krw = purchase_amt * active_rate
+        purchase_usd = purchase_krw / usd_krw if usd_krw else 0.0
+
+    if s_curr == "USD":
+        sales_usd = sales_amt
+        sales_krw = sales_amt * usd_krw
+    elif s_curr == "JPY":
+        sales_krw = sales_amt * (jpy100_krw / 100.0)
+        sales_usd = sales_krw / usd_krw if usd_krw else 0.0
+    else:
+        sales_krw = sales_amt
+        sales_usd = sales_amt / usd_krw if usd_krw else 0.0
+
     overhead_krw = purchase_krw * (overhead_pct / 100.0)
     total_cost_krw = purchase_krw + overhead_krw
 
-    purchase_usd = to_usd(purchase_amt, purchase_curr)
-    sales_usd = to_usd(sales_amt, sales_curr)
     overhead_usd = purchase_usd * (overhead_pct / 100.0)
     total_cost_usd = purchase_usd + overhead_usd
 
-    if sales_curr.upper() == "KRW":
+    if s_curr == "KRW":
         net_profit_main = sales_krw - total_cost_krw
         margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
         calc_basis = "원화(KRW) 기준"
@@ -329,13 +608,14 @@ async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales
 
     def format_by_currency(amt: float, curr: str) -> str:
         curr = curr.upper()
-        if curr == "JPY": return fmt_num(amt, 3)
-        elif curr == "USD": return fmt_num(amt, 6)
-        else: return fmt_num(amt, 2)
+        if curr == "JPY":
+            return fmt_num(amt, 3)
+        elif curr == "USD":
+            return fmt_num(amt, 6)
+        else:
+            return fmt_num(amt, 2)
 
-    # Calculate applied exchange rates (USD/KRW, USD/JPY, JPY100/KRW)
-    usd_jpy = (usd_krw / (jpy100_krw / 100.0)) if jpy100_krw else 155.0
-    rate_desc = f"1 USD = {fmt_num(usd_jpy, 2)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
+    rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 2)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
 
     return {
         "purchase_krw": fmt_num(purchase_krw, 2),
@@ -348,12 +628,13 @@ async def calculate_quote_metrics(purchase_curr: str, purchase_amt: float, sales
         "margin_rate": fmt_num(margin_rate, 2),
         "margin_rate_raw": round(margin_rate, 2),
         "calc_basis": calc_basis,
-        "purchase_formatted": format_by_currency(purchase_amt, purchase_curr),
-        "sales_formatted": format_by_currency(sales_amt, sales_curr),
+        "purchase_formatted": format_by_currency(purchase_amt, p_curr),
+        "sales_formatted": format_by_currency(sales_amt, s_curr),
         "applied_rates": rate_desc,
         "usd_krw_rate": fmt_num(usd_krw, 2),
         "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
     }
+
 
 @app.post("/api/quotes/preview")
 async def preview_quote(req: QuotePreviewRequest):
@@ -364,19 +645,25 @@ async def preview_quote(req: QuotePreviewRequest):
     )
     return {"status": "success", "metrics": metrics}
 
+
 @app.post("/api/quotes")
 async def create_quote(req: QuoteRequest):
     purchase_curr = req.purchase_currency.upper()
     sales_curr = req.sales_currency.upper()
-    
+
     metrics = await calculate_quote_metrics(
         purchase_curr, req.purchase_amount,
         sales_curr, req.sales_amount,
-        req.overhead_pct
+        req.overhead_pct,
+        req.purchase_rate,
     )
 
+    quote_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
+    if quote_id in DELETED_QUOTE_IDS:
+        DELETED_QUOTE_IDS.discard(quote_id)
+
     new_quote = {
-        "id": datetime.now(KST).strftime("%Y%m%d%H%M%S%f"),
+        "id": quote_id,
         "submission_date": req.submission_date,
         "created_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
         "mlcc_type": req.mlcc_type,
@@ -384,6 +671,8 @@ async def create_quote(req: QuoteRequest):
         "purchase_currency": purchase_curr,
         "purchase_amount": req.purchase_amount,
         "purchase_formatted": metrics["purchase_formatted"],
+        "purchase_rate": req.purchase_rate,
+        "rate_mode": req.rate_mode,
         "purchase_krw": metrics["purchase_krw"],
         "purchase_usd": metrics["purchase_usd"],
         "sales_currency": sales_curr,
@@ -395,16 +684,28 @@ async def create_quote(req: QuoteRequest):
         "net_profit_krw": metrics["net_profit_krw"],
         "net_profit_usd": metrics["net_profit_usd"],
         "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": metrics["applied_rates"],
+        "calc_basis": req.sales_currency.upper() + " 매출 기준",
+        "applied_rates": req.applied_rates or metrics["applied_rates"],
+        "created_seq": req.created_seq,
         "notes": req.notes or ""
     }
 
     quotes = load_quotes()
+    quotes = [q for q in quotes if str(q.get("id")) != str(quote_id)]
     quotes.append(new_quote)
     save_quotes(quotes)
 
-    return {"status": "success", "quote": new_quote}
+    github_pushed = await github_push_quotes(
+        quotes,
+        f"feat(quotes): add {req.mlcc_type} ({req.vendor})"
+    )
+
+    return {
+        "status": "success",
+        "quote": new_quote,
+        "github_pushed": github_pushed,
+        "github_sync": GITHUB_SYNC_STATE,
+    }
 
 
 class QuoteUpdateRequest(BaseModel):
@@ -413,25 +714,30 @@ class QuoteUpdateRequest(BaseModel):
     vendor: str
     purchase_currency: str
     purchase_amount: float
+    purchase_rate: Optional[float] = None
+    rate_mode: Optional[str] = None
     sales_currency: str
     sales_amount: float
     overhead_pct: float
+    applied_rates: Optional[str] = None
     notes: Optional[str] = ""
+
 
 @app.put("/api/quotes/{quote_id}")
 async def update_quote(quote_id: str, req: QuoteUpdateRequest):
     quotes = load_quotes()
-    idx = next((i for i, q in enumerate(quotes) if q.get("id") == quote_id), None)
+    idx = next((i for i, q in enumerate(quotes) if str(q.get("id")) == str(quote_id)), None)
     if idx is None:
         raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
-    
+
     purchase_curr = req.purchase_currency.upper()
     sales_curr = req.sales_currency.upper()
-    
+
     metrics = await calculate_quote_metrics(
         purchase_curr, req.purchase_amount,
         sales_curr, req.sales_amount,
-        req.overhead_pct
+        req.overhead_pct,
+        req.purchase_rate,
     )
 
     quotes[idx].update({
@@ -441,6 +747,8 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
         "purchase_currency": purchase_curr,
         "purchase_amount": req.purchase_amount,
         "purchase_formatted": metrics["purchase_formatted"],
+        "purchase_rate": req.purchase_rate,
+        "rate_mode": req.rate_mode,
         "purchase_krw": metrics["purchase_krw"],
         "purchase_usd": metrics["purchase_usd"],
         "sales_currency": sales_curr,
@@ -452,26 +760,49 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
         "net_profit_krw": metrics["net_profit_krw"],
         "net_profit_usd": metrics["net_profit_usd"],
         "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": metrics["applied_rates"],
+        "calc_basis": sales_curr + " 매출 기준",
+        "applied_rates": req.applied_rates or metrics["applied_rates"],
         "notes": req.notes or "",
         "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     })
 
     save_quotes(quotes)
-    return {"status": "success", "quote": quotes[idx]}
+    github_pushed = await github_push_quotes(
+        quotes,
+        f"chore(quotes): update {req.mlcc_type} ({req.vendor})"
+    )
 
-DELETED_QUOTE_IDS = set()
+    return {
+        "status": "success",
+        "quote": quotes[idx],
+        "github_pushed": github_pushed,
+        "github_sync": GITHUB_SYNC_STATE,
+    }
+
 
 @app.delete("/api/quotes/{quote_id}")
 async def delete_quote(quote_id: str):
     quotes = load_quotes()
+    target = next((q for q in quotes if str(q.get("id")) == str(quote_id)), None)
     new_quotes = [q for q in quotes if str(q.get("id")) != str(quote_id)]
     if len(new_quotes) == len(quotes):
         raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
     DELETED_QUOTE_IDS.add(str(quote_id))
     save_quotes(new_quotes)
-    return {"status": "success", "message": "견적 내역이 삭제되었습니다."}
+
+    label = target.get("mlcc_type", quote_id) if target else quote_id
+    github_pushed = await github_push_quotes(
+        new_quotes,
+        f"chore(quotes): delete {label}"
+    )
+
+    return {
+        "status": "success",
+        "message": "견적 내역이 삭제되었습니다.",
+        "github_pushed": github_pushed,
+        "github_sync": GITHUB_SYNC_STATE,
+    }
+
 
 @app.get("/api/rates")
 async def get_rates(
@@ -582,6 +913,7 @@ async def get_rates(
         "rows": rows,
     }
 
+
 @app.post("/api/calculate-trade")
 async def calculate_trade(req: TradeRequest):
     jpy_per_krw = await get_month_end_rate(req.purchase_date, "KRW", "JPY")
@@ -616,9 +948,21 @@ async def calculate_trade(req: TradeRequest):
         "margin_rate": fmt_num(margin_rate, 2),
     }
 
+
 @app.on_event("startup")
 async def on_startup():
-    load_quotes()
+    local_quotes = load_quotes()
+    if GITHUB_SYNC_STATE["enabled"]:
+        remote_quotes, _ = await github_pull_quotes()
+        if remote_quotes is not None:
+            merged = _merge_quote_lists(local_quotes, remote_quotes)
+            if DELETED_QUOTE_IDS:
+                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+            save_quotes(merged)
+            # 로컬에만 있던 신규 데이터(예: 시드 또는 로컬 추가분)가 있다면 GitHub에도 자동 PUSH
+            if len(merged) > len(remote_quotes):
+                await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
+
 
 if __name__ == "__main__":
     import uvicorn
