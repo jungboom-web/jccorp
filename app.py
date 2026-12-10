@@ -110,8 +110,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return {str(x) for x in data if x}
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -261,8 +261,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return data
+                if isinstance(data, list):
+                    return data
         except Exception:
             pass
     return []
@@ -339,8 +339,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-            if vendor:
-                entry["latest_vendor"] = vendor
+                if vendor:
+                    entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -718,7 +718,14 @@ async def home(request: Request):
         today = datetime.now(KST).date()
         default_date = today.isoformat()
         html_content = load_index_html(default_date)
-        return HTMLResponse(content=html_content)
+        return HTMLResponse(
+            content=html_content,
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
     except Exception as e:
         return HTMLResponse(content=f"<h3>서버 내부 오류: {str(e)}</h3>", status_code=500)
 
@@ -783,8 +790,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-    if DELETED_QUOTE_IDS:
-        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        if DELETED_QUOTE_IDS:
+            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -884,10 +891,15 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
     if pull and GITHUB_SYNC_STATE["enabled"]:
         remote_quotes, _ = await github_pull_quotes()
         if remote_quotes is not None:
-            merged = _merge_quote_lists(load_quotes(), remote_quotes)
+            local_before = load_quotes()
+            merged = _merge_quote_lists(local_before, remote_quotes)
             if DELETED_QUOTE_IDS:
                 merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
             save_quotes(merged)
+            remote_ids = {str(q.get("id")) for q in remote_quotes if q.get("id")}
+            merged_ids = {str(q.get("id")) for q in merged if q.get("id")}
+            if merged_ids != remote_ids:
+                await github_push_quotes(merged, "chore(quotes): reconcile local and remote quotes")
 
     all_quotes = load_quotes()
     submitted_mlcc_items = extract_submitted_mlcc_types(all_quotes)
