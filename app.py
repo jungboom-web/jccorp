@@ -83,8 +83,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return {str(x) for x in data if x}
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -234,8 +234,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return data
+                if isinstance(data, list):
+                    return data
         except Exception:
             pass
     return []
@@ -362,7 +362,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-            return content.replace("{{ default_date }}", default_date)
+                return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -903,10 +903,10 @@ async def get_rates(
 
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
-        if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-        payload = resp.json()
-        raw_rates: dict = payload.get("rates", {})
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+    payload = resp.json()
+    raw_rates: dict = payload.get("rates", {})
 
     prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
     target_d1_str = d1_date.isoformat()
