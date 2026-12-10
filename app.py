@@ -8,6 +8,7 @@ import zoneinfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -20,6 +21,14 @@ except ImportError:
     HAS_OPENPYXL = False
 
 app = FastAPI(title="무역 손익 정산 & MLCC 견적 관리 시스템 (다크 모드)")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRANKFURTER_BASE = "https://api.frankfurter.app"
@@ -87,13 +96,22 @@ DEFAULT_SEED_QUOTES = [
 ]
 
 
+def _quote_sort_key(item: dict) -> tuple:
+    return (
+        str(item.get("submission_date") or ""),
+        int(item.get("created_seq") or 0),
+        str(item.get("created_at") or ""),
+        str(item.get("id") or ""),
+    )
+
+
 def _load_deleted_ids() -> set[str]:
     if os.path.exists(DELETED_IDS_FILE):
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return {str(x) for x in data if x}
+            if isinstance(data, list):
+                return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -243,8 +261,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return data
+            if isinstance(data, list):
+                return data
         except Exception:
             pass
     return []
@@ -293,13 +311,8 @@ def load_quotes(persist_if_missing: bool = False) -> List[dict]:
 
 
 def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = None) -> List[dict]:
-    """제출된 견적 내역에 포함된 고유 MLCC 품명 목록과 메타정보를 반환합니다."""
     stats_by_type: dict[str, dict] = {}
-    sorted_quotes = sorted(
-        quotes,
-        key=lambda x: (str(x.get("submission_date", "")), str(x.get("created_at", ""))),
-        reverse=True,
-    )
+    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
     needle = (q_filter or "").strip().lower()
 
     for item in sorted_quotes:
@@ -326,8 +339,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-                if vendor:
-                    entry["latest_vendor"] = vendor
+            if vendor:
+                entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -347,8 +360,10 @@ def save_quotes(quotes: List[dict]):
             parent = os.path.dirname(target)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            with open(target, "w", encoding="utf-8") as f:
+            tmp_path = f"{target}.tmp.{os.getpid()}"
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
+            os.replace(tmp_path, target)
         except Exception as e:
             print(f"Quote save warning ({target}): {e}")
 
@@ -366,7 +381,6 @@ def _to_float_safe(val, default: float = 0.0) -> float:
 
 
 def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품목") -> bytes:
-    """제출된 MLCC 견적 내역을 실무용 엑셀(.xlsx) 양식으로 생성합니다."""
     if not HAS_OPENPYXL:
         raise HTTPException(status_code=500, detail="서버에 openpyxl 패키지가 설치되어 있지 않습니다.")
 
@@ -375,7 +389,6 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     ws.title = "MLCC 견적 내역"
     ws.views.sheetView[0].showGridLines = True
 
-    # 색상 및 스타일 팔레트 (네이비/슬레이트 실무 양식)
     navy_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
     header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
     sub_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
@@ -387,8 +400,8 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     header_font = Font(name="맑은 고딕", size=10, bold=True, color="FFFFFF")
     body_font = Font(name="맑은 고딕", size=10, bold=False, color="0F172A")
     bold_font = Font(name="맑은 고딕", size=10, bold=True, color="0F172A")
-    plus_font = Font(name="맑은 고딕", size=10, bold=True, color="DC2626")   # 상승/플러스 빨간색
-    minus_font = Font(name="맑은 고딕", size=10, bold=True, color="2563EB")  # 하락/마이너스 파란색
+    plus_font = Font(name="맑은 고딕", size=10, bold=True, color="DC2626")
+    minus_font = Font(name="맑은 고딕", size=10, bold=True, color="2563EB")
 
     thin_side = Side(border_style="thin", color="CBD5E1")
     med_navy = Side(border_style="medium", color="1E293B")
@@ -398,7 +411,6 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     header_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=med_navy)
     total_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=double_bottom)
 
-    # 1. 상단 타이틀 블록
     ws.merge_cells("A1:N1")
     ws["A1"] = "JC CORP · MLCC 품목별·업체별 제출 견적서 내역"
     ws["A1"].font = title_font
@@ -408,28 +420,16 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
     now_kst = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
     ws.merge_cells("A2:N2")
-    ws["A2"] = f"조회 필터: {filter_label}   |   총 건수: {len(quotes):,}건   |   출력 일시: {now_kst}"
+    ws["A2"] = f"조회 필터: {filter_label} | 총 건수: {len(quotes):,}건 | 출력 일시: {now_kst}"
     ws["A2"].font = meta_font
     ws["A2"].fill = sub_fill
     ws["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[2].height = 22
 
-    # 2. 테이블 헤더 (Row 4)
     headers = [
-        "No.",
-        "제출일자",
-        "MLCC 종류 (Part No.)",
-        "업체명",
-        "적용 환율",
-        "매입통화",
-        "매입금액",
-        "매입 원화환산(KRW)",
-        "부대비(%)",
-        "매출통화",
-        "매출금액",
-        "매출 원화환산(KRW)",
-        "정산 이익금액(기준)",
-        "매출이익률(%)",
+        "No.", "제출일자", "MLCC 종류 (Part No.)", "업체명", "적용 환율",
+        "매입통화", "매입금액", "매입 원화환산(KRW)", "부대비(%)",
+        "매출통화", "매출금액", "매출 원화환산(KRW)", "정산 이익금액(기준)", "매출이익률(%)",
     ]
     header_row = 4
     ws.row_dimensions[header_row].height = 26
@@ -440,12 +440,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = header_border
 
-    # 3. 데이터 행 작성
-    sorted_quotes = sorted(
-        quotes,
-        key=lambda x: (str(x.get("submission_date", "")), int(x.get("created_seq") or 0), str(x.get("created_at", ""))),
-        reverse=True,
-    )
+    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
 
     start_data_row = 5
     for idx, q in enumerate(sorted_quotes, start=1):
@@ -461,7 +456,6 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         overhead_pct = _to_float_safe(q.get("overhead_pct"))
         margin_rate = _to_float_safe(q.get("margin_rate"))
 
-        # 적용 환율 문자열 정리
         p_rate = q.get("purchase_rate")
         if p_rate is not None and _to_float_safe(p_rate) > 0:
             dec = 3 if p_curr == "JPY" else (6 if p_curr == "USD" else 2)
@@ -470,7 +464,6 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         else:
             rate_str = str(q.get("applied_rates") or "")
 
-        # 정산 이익금액 (매출 통화 기준)
         if s_curr == "KRW":
             profit_val = _to_float_safe(q.get("net_profit_krw"))
             profit_fmt = "#,##0.00\" 원\""
@@ -482,20 +475,9 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         s_fmt = "#,##0.000" if s_curr == "JPY" else ("#,##0.000000" if s_curr == "USD" else "#,##0.00")
 
         row_values = [
-            idx,
-            str(q.get("submission_date") or ""),
-            str(q.get("mlcc_type") or ""),
-            str(q.get("vendor") or ""),
-            rate_str,
-            p_curr,
-            p_amt,
-            p_krw,
-            overhead_pct,
-            s_curr,
-            s_amt,
-            s_krw,
-            profit_val,
-            margin_rate,
+            idx, str(q.get("submission_date") or ""), str(q.get("mlcc_type") or ""),
+            str(q.get("vendor") or ""), rate_str, p_curr, p_amt, p_krw, overhead_pct,
+            s_curr, s_amt, s_krw, profit_val, margin_rate,
         ]
 
         is_even = (idx % 2 == 0)
@@ -515,7 +497,6 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
             else:
                 cell.alignment = Alignment(horizontal="right", vertical="center")
 
-        # 통화별 소수점 서식 적용 (JPY 3자리, USD 6자리, KRW 2자리)
         ws.cell(row=r, column=7).number_format = p_fmt
         ws.cell(row=r, column=8).number_format = "#,##0.00"
         ws.cell(row=r, column=9).number_format = "0.00\"%\""
@@ -524,12 +505,10 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         ws.cell(row=r, column=13).number_format = profit_fmt
         ws.cell(row=r, column=14).number_format = "0.00\"%\""
 
-        # 손익 양수(빨간색)/음수(파란색) 강조
         sign_font = plus_font if margin_rate >= 0 else minus_font
         ws.cell(row=r, column=13).font = sign_font
         ws.cell(row=r, column=14).font = sign_font
 
-    # 4. 합계 / 평균 요약 행
     end_data_row = start_data_row + len(sorted_quotes) - 1
     total_row = end_data_row + 1 if sorted_quotes else start_data_row
     ws.row_dimensions[total_row].height = 24
@@ -556,22 +535,9 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = "0.00\"%\""
         ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
 
-    # 5. 열 너비 자동 조정 및 틀 고정 / 자동 필터
     col_widths = {
-        1: 7,
-        2: 14,
-        3: 25,
-        4: 18,
-        5: 26,
-        6: 10,
-        7: 16,
-        8: 18,
-        9: 12,
-        10: 10,
-        11: 16,
-        12: 18,
-        13: 19,
-        14: 14,
+        1: 7, 2: 14, 3: 25, 4: 18, 5: 26, 6: 10, 7: 16,
+        8: 18, 9: 12, 10: 10, 11: 16, 12: 18, 13: 19, 14: 14,
     }
     for col_idx, width in col_widths.items():
         ws.column_dimensions[get_column_letter(col_idx)].width = width
@@ -657,7 +623,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-                return content.replace("{{ default_date }}", default_date)
+            return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -782,7 +748,7 @@ async def manual_or_auto_pull():
             "status": "disabled",
             "message": "GITHUB_TOKEN 또는 GITHUB_REPO 환경변수가 설정되지 않았습니다.",
             "github_sync": GITHUB_SYNC_STATE,
-            "quotes": load_quotes(),
+            "quotes": sorted(load_quotes(), key=_quote_sort_key, reverse=True),
         }
     remote_quotes, _ = await github_pull_quotes()
     local_quotes = load_quotes()
@@ -791,7 +757,7 @@ async def manual_or_auto_pull():
         if DELETED_QUOTE_IDS:
             merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
         save_quotes(merged)
-        sorted_quotes = sorted(merged, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
+        sorted_quotes = sorted(merged, key=_quote_sort_key, reverse=True)
         return {
             "status": "success",
             "message": f"GitHub PULL 완료 ({len(sorted_quotes)}건 동기화)",
@@ -802,7 +768,7 @@ async def manual_or_auto_pull():
         "status": "error",
         "message": GITHUB_SYNC_STATE.get("last_error") or "GitHub PULL 실패",
         "github_sync": GITHUB_SYNC_STATE,
-        "quotes": local_quotes,
+        "quotes": sorted(local_quotes, key=_quote_sort_key, reverse=True),
     }
 
 
@@ -817,12 +783,12 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-        if DELETED_QUOTE_IDS:
-            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+    if DELETED_QUOTE_IDS:
+        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
-    sorted_quotes = sorted(local_quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
+    sorted_quotes = sorted(local_quotes, key=_quote_sort_key, reverse=True)
     return {
         "status": "success" if pushed else ("disabled" if not GITHUB_SYNC_STATE["enabled"] else "error"),
         "pushed": pushed,
@@ -928,7 +894,7 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
     quotes = all_quotes
     if mlcc_type:
         quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
-    sorted_quotes = sorted(quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
+    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
     return {
         "quotes": sorted_quotes,
         "submitted_mlcc_types": [entry["mlcc_type"] for entry in submitted_mlcc_items],
@@ -959,8 +925,8 @@ async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None
         quotes = req.quotes
     else:
         quotes = load_quotes()
-        if req and req.mlcc_type:
-            quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
+    if req and req.mlcc_type:
+        quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
     filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
     xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
     today_tag = datetime.now(KST).strftime("%Y%m%d")
