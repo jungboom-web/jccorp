@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>무역 손익 정산 · MLCC 견적 · 주식 주봉 분석 대시보드 (20261210-V2.43)</title>
+<title>무역 손익 정산 · MLCC 견적 · 주식 주봉 분석 대시보드 (20261210-V2.44)</title>
 <style>
 :root {
 --bg-main: #0f172a;
@@ -50,16 +50,16 @@ gap: 10px;
 }
 
 .header-logo {
-  height: 32px;
-  width: auto;
-  object-fit: contain;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  margin-right: 2px;
-  vertical-align: middle;
-  filter: contrast(1.08);
+ height: 32px;
+ width: auto;
+ object-fit: contain;
+ background: transparent;
+ border: none;
+ border-radius: 0;
+ padding: 0;
+ margin-right: 2px;
+ vertical-align: middle;
+ filter: contrast(1.08);
 }
 
 .title-area {
@@ -554,17 +554,60 @@ padding: 3px 9px;
 border-radius: 5px;
 font-size: 0.78rem;
 font-weight: 800;
+display: inline-block;
 }
 .sig-bull { background: #7f1d1d40; color: #f87171; border: 1px solid #ef4444; }
 .sig-bear { background: #1e3a8a40; color: #38bdf8; border: 1px solid #0284c7; }
 .sig-neutral { background: #334155; color: #cbd5e1; border: 1px solid #64748b; }
 .sig-warn { background: #78350f40; color: #fbbf24; border: 1px solid #f59e0b; }
+.sig-ggc { background: linear-gradient(135deg, #78350f80, #7f1d1d80); color: #fde047; border: 1px solid #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.35); }
 
 .signal-desc {
 font-size: 0.86rem;
 line-height: 1.5;
 color: #e2e8f0;
 margin: 0;
+}
+
+.scanner-filter-bar {
+background: #0f172a;
+border: 1px solid var(--border-color);
+border-radius: 10px;
+padding: 14px 16px;
+margin-bottom: 14px;
+display: flex;
+flex-wrap: wrap;
+gap: 14px;
+align-items: center;
+justify-content: space-between;
+}
+.scanner-filter-group {
+display: flex;
+flex-wrap: wrap;
+gap: 12px;
+align-items: center;
+}
+.filter-chip-toggle {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+background: #1e293b;
+border: 1px solid var(--border-color);
+padding: 6px 12px;
+border-radius: 8px;
+cursor: pointer;
+font-size: 0.83rem;
+font-weight: 700;
+color: #e2e8f0;
+transition: all 0.15s;
+}
+.filter-chip-toggle:hover {
+border-color: var(--accent-blue);
+}
+.filter-chip-toggle.ggc-toggle {
+border-color: #d97706;
+background: #78350f30;
+color: #fde68a;
 }
 
 @media (max-width: 768px) {
@@ -584,7 +627,7 @@ body { padding: 12px; }
 <div class="title-area">
 <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAAHO0lEQVR42sVYbYicVxU+5973nf3KbKZJcbOwAU3aFQzbsLb1kzb9UUL8LEgTqfWHFYsWtWxRNAgyWekfDQq1iqZUKTGCTlBpIVsIyISqP5RuGdOJ0DWhm2zc7GxnZ3Y+3nk/7sfxx953cnc6szu7zWYPvAzz3nvnPHM+nnPuAbjNQkRIRE78vVQqjQVB8Bvf98+YdQbbJZlMhlvA7gmC4HdKqToRkZTyvAHItwVcbLV8Pr8jDMOTUsqIVkSt4JOvbhvAGFylUvm4ECJPN0UqpSQRURRF2wMwBler1R6XUoYGmCAiHYM0AKfaAXQ2oRIPpS/wh8y3/xx4h84eO6Y6gUNE6Xne0/39/c8BAAGAaqNXmbX3Jul0mnUwEwIQtoDjAAD1ev0Jy1KaVosmoshY8Nx7smA6nWaTk5P6yJEjg+/75PcecxI77ndAe1wUz/8K8ZzZhis6iCOiqlarh/r6+l40FmJm3bYaBwBXCPFKGIY/ICIEAG3rxY2Ae/zbL3ys//33nuZ37LtbkQOMEBj5ENWuvVq99MqXMy+eKJ89e5YdPXqUZmdnB0dGRi46jrPXKGWt4JRSC77vTySTyT920u10Be7ECfriYnJv/977zmFqdJdXbwjEEAEIiJAG7xz7FI5GLyHi518nYogogiD4kQEnW/QoAOBSyulisfjo8PDwrHErIaJu1d8Faz/EAJF6h8cn3Ds/uCv0GhFHchHAQUCHIbm1alm6gyOf+9azf/7IfYjixo2lA67rPmUsZ8eUBgAeRdG/8vn8wwacg4iqHbhuAWoAAHJ33hsqIgaSEyjrOAIRAbkpAr7nYQCAnTsHJhhjjgGEFjiUUl67evXqZ8fHx5dNrMq1tHdd94jBikub+sjoXPlEBIhEKIiIcYd/AQBAa81b67DneU+Ojo6+E1tuPb1dALzAAAC4qrzZwxA1oQZAA5MAgACRA5c1/G/+jfMA8ImE6+wCAM0YQyvuWBiGU6lU6nzMj90YphuAGoBQFN5+XlTeDtyePldpFHqlhipNPBoY2OFESzNvZDPf+XcQRY9Y5l3FFmEY/txQSdekvC7AyclJnU4D/v65r70lipeOucH/KskdfW6iN8l7+wb54ABPyFI+7xfffAwQAQEOGkB2LDCl1OL169f/gYit4NcU7J6oiU1Oov7m8edH8Y6DT2rWN4aoa64uXtiz9PKZ4z9+oQIAIIS46DjOmMV9Ma285rruIVqhIQ3bITMzMz1SylmrjYobA4qi6IzdPHQrXW2O/3W5XP6w4ySOAWPAgDENGpE0IoKuVConc7lcdd++fX0mg5GxmxGEiLUtb5kajcZx6iD1ev0gAICUcq6DBU9vxoIb6v8ZY74pXYH5bD5EFGdmpUOc77EI+9a6uFlElWLWmVVnE4kENxZasrK3CRAR92YyGd4NOW/agpx37sZ9348BXm4HkDF21+HDhz+w0ZvbLbviua5LxsrTbVwsGWOO67qf3qhetkEXr5VI2iTJa1rr1i6GmTB4Kp1OO6apxVuexZ7nPWNnZrssJiImhJg27by0b3Bm3w/NvsRtdXGcxYiopZS/jdv/Fl2qt7f3RKlU+gwiRkTkrBePbAs4k83Pz59RShXM72srFhnnHJPJ5J/K5fJXEFEioiYins1mHSJim3J97OIgCDq6uFar3WO7zvO8b5ilqM1NjoiIgiD4w8LCwli7P0lEvGtStwBOrAcwk8lw8+MYRdFfO+zXcaWRUkZhGL5cqVSeWFxcvPvUqVPuhrsZ6wL+TH9//8/aXISgXq8fTCaTF62YomKxOJxKpf7pOM5IuzPW1RMMA0gAuKa1niOigpSyuBUuZvbn0tLSASHEfAd3k5Xtsl2NZ+38fyuSJQ7+3bt3XyqVSg9GUfQ6ALgmaVSLF7l5yFqXSqkaa9dWmSEjboSohRDtQCoi4kNDQ5enp6cfDMPwFyazYzCyzdUgXndWhURsuXK5PB6/y2azDgCg4StcJ0kOdPKA/a5arT4QhuGU1rrVzcI8koiUUkpLKb3WSvG0lFI3Go1fZ7PZXktBT4cY1CYT5fLy8l1rhYjxSjMhlpeX7w/D8JdSyqudekwppbTBTbTM63KlUumRGOjU1FSPEOLv9h4LYH1hYWFozQnYao5r7snlcgPVavWBRqPx3SAITgsh/iaEeEsIMR9F0ZWYIr7fMiJrZpQQ4nIYhn+JoijfSrRKKUVEWghxcaNVICbjTvOgXC43kMvlBsD3/ZMd5nfKatvfVQVsVzcajeObaedt15s4f1dtdhDxo83JjtZgXXTYzdeazJSAtQyCmFKqVigUXjLWU5ugI2o91+oJ9Dzvpy1W0bS2qJh0q9Xq17d0+B2jrdVqXxJC3GjjYm09yo5Pz/OevR2T+Wb6X7lyZcj3/Z8IIRbXMp8QYq5er3/1toCzh97xjWtubm4klUo9mkgkDiPihwAghYgNrfWMEOJcoVA4vX///oJ9Zqvk/5W7hITrwfT7AAAAAElFTkSuQmCC" alt="JC 로고" class="header-logo" />
 <span>무역 손익 정산 · MLCC 견적 · 주식 주봉 분석 대시보드</span>
-<span class="version-badge" id="appVersionDisplay">20261210-V2.43</span>
+<span class="version-badge" id="appVersionDisplay">20261210-V2.44</span>
 </div>
 <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -858,13 +901,13 @@ oninput="renderStockSuggestions()" onfocus="renderStockSuggestions()" />
 <div class="sq-sub" id="sqChannelPosition">채널 내 위치: 58.5% (중단 상향 돌파 시도)</div>
 </div>
 <div class="sq-box">
-<div class="sq-label">이동평균선 배열 (5 · 10 · 20 · 60 · 120)</div>
-<div class="sq-value" id="sqMaStatus" style="font-size:1.15rem; color:var(--accent-red);">완전 정배열 유지</div>
-<div class="sq-sub" id="sqMaValues">5주 &gt; 10주 &gt; 20주 &gt; 60주 &gt; 120주</div>
+<div class="sq-label">이동평균선 배열 · 밀집도 · 그랜드골든크로스</div>
+<div class="sq-value" id="sqMaStatus" style="font-size:1.1rem; color:var(--accent-red);">완전 정배열 유지</div>
+<div class="sq-sub" id="sqMaValues">밀집도: -% · 5&gt;10&gt;20&gt;60&gt;120</div>
 </div>
 <div class="sq-box">
 <div class="sq-label">돌파·이탈 선행 예측 (거래량 · OBV · Stoch Slow)</div>
-<div class="sq-value" id="sqPredictHeadline" style="font-size:1.15rem; color:var(--accent-green);">상단 돌파 선행 신호</div>
+<div class="sq-value" id="sqPredictHeadline" style="font-size:1.1rem; color:var(--accent-green);">상단 돌파 선행 신호</div>
 <div class="sq-sub" id="sqPredictSub">OBV 전고점 선행 + Stoch %K 골든크로스</div>
 </div>
 </div>
@@ -935,8 +978,58 @@ oninput="renderStockSuggestions()" onfocus="renderStockSuggestions()" />
 <!-- 동적 생성 -->
 </div>
 
-<!-- 관심종목 전체 스캐너 테이블 (정배열 & 돌파/이탈 일괄 판독) -->
-<div class="section-title">관심종목 일괄 스캐너 (KOSPI · KOSDAQ · K-OTC 정배열 &amp; 선행 시그널)</div>
+<!-- 관심종목 전체 스캐너 테이블 (정배열 & 돌파/이탈 일괄 판독 + 밀집도(%) + 그랜드 골든크로스 필터) -->
+<div class="section-title">
+<span>관심종목 일괄 스캐너 (KOSPI · KOSDAQ · K-OTC 이평선 밀집도 &amp; 그랜드 골든크로스)</span>
+<span id="scannerMatchCounter" style="font-size:0.82rem; color:#fbbf24; font-weight:700;">전체 표시 중</span>
+</div>
+
+<!-- 스캐너 필터 컨트롤 바 -->
+<div class="scanner-filter-bar">
+<div class="scanner-filter-group">
+<label style="flex-direction:row; align-items:center; gap:6px; color:#f8fafc; font-size:0.83rem;">
+<span>시장:</span>
+<select id="scannerMarketFilter" onchange="renderWatchlistScannerTable(false)" style="padding:6px 10px; font-size:0.82rem;">
+<option value="ALL">전체 시장</option>
+<option value="KOSPI">KOSPI</option>
+<option value="KOSDAQ">KOSDAQ</option>
+<option value="K-OTC">K-OTC</option>
+</select>
+</label>
+
+<label style="flex-direction:row; align-items:center; gap:6px; color:#f8fafc; font-size:0.83rem;">
+<span>5·10·20·60·120선 밀집도(%):</span>
+<select id="scannerDensityFilter" onchange="renderWatchlistScannerTable(false)" style="padding:6px 10px; font-size:0.82rem;">
+<option value="ALL">전체 (제한 없음)</option>
+<option value="5">5% 이하 (초고밀집 응축)</option>
+<option value="8">8% 이하 (고밀집 응축)</option>
+<option value="12">12% 이하 (중밀집 수렴)</option>
+<option value="15">15% 이하 (수렴 구간)</option>
+<option value="20">20% 이하</option>
+</select>
+</label>
+
+<label class="filter-chip-toggle ggc-toggle">
+<input type="checkbox" id="chkGrandGoldenCrossOnly" onchange="renderWatchlistScannerTable(false)" />
+<span>★ 그랜드 골든크로스 발생 종목만 보기</span>
+</label>
+
+<label class="filter-chip-toggle">
+<input type="checkbox" id="chkFullAlignedOnly" onchange="renderWatchlistScannerTable(false)" />
+<span>완전 정배열(5&gt;10&gt;20&gt;60&gt;120)만</span>
+</label>
+</div>
+
+<div style="display:flex; gap:8px; align-items:center;">
+<select id="scannerSortBy" onchange="renderWatchlistScannerTable(false)" style="padding:6px 10px; font-size:0.82rem;">
+<option value="DEFAULT">기본 등록순</option>
+<option value="DENSITY_ASC">이평선 밀집도 낮은순 (초밀집 우선)</option>
+<option value="GGC_FIRST">그랜드 골든크로스 발생 우선</option>
+</select>
+<button type="button" onclick="resetScannerFilters()" style="padding:6px 11px; font-size:0.8rem; background:#334155; color:#cbd5e1; border:1px solid #64748b; border-radius:6px; cursor:pointer; font-weight:700;">필터 초기화</button>
+</div>
+</div>
+
 <div class="table-wrap">
 <table>
 <thead>
@@ -947,6 +1040,8 @@ oninput="renderStockSuggestions()" onfocus="renderStockSuggestions()" />
 <th>현재가</th>
 <th>등락률</th>
 <th>주봉 채널 구조</th>
+<th style="text-align:center;">5·10·20·60·120<br>이평선 밀집도(%)</th>
+<th style="text-align:center;">그랜드 골든크로스<br>(발생 여부/시점)</th>
 <th>5/10/20/60/120 배열</th>
 <th>거래량·OBV 상태</th>
 <th>Stoch Slow</th>
@@ -962,7 +1057,7 @@ oninput="renderStockSuggestions()" onfocus="renderStockSuggestions()" />
 </div>
 
 <script>
-const APP_VERSION = "20261210-V2.43";
+const APP_VERSION = "20261210-V2.44";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
 'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -2130,36 +2225,36 @@ if (elem) elem.innerText = APP_VERSION;
 }
 
 /* ============================================================================
-   STOCK WEEKLY CANDLE, CHANNEL STRUCTURE & INDICATOR MODULE (KOSPI/KOSDAQ/K-OTC)
-   ============================================================================ */
+ STOCK WEEKLY CANDLE, CHANNEL STRUCTURE & INDICATOR MODULE (KOSPI/KOSDAQ/K-OTC)
+ ============================================================================ */
 const KRX_MASTER_STOCKS = [
-  // KOSPI
-  { code: "005930", name: "삼성전자", market: "KOSPI", yahoo: "005930.KS", basePrice: 68400, pattern: "aligned_breakout" },
-  { code: "000660", name: "SK하이닉스", market: "KOSPI", yahoo: "000660.KS", basePrice: 214500, pattern: "aligned_breakout" },
-  { code: "009150", name: "삼성전기", market: "KOSPI", yahoo: "009150.KS", basePrice: 158200, pattern: "aligned_breakout" },
-  { code: "005380", name: "현대차", market: "KOSPI", yahoo: "005380.KS", basePrice: 242000, pattern: "box_rebound" },
-  { code: "373220", name: "LG에너지솔루션", market: "KOSPI", yahoo: "373220.KS", basePrice: 398500, pattern: "breakdown_watch" },
-  { code: "068270", name: "셀트리온", market: "KOSPI", yahoo: "068270.KS", basePrice: 193400, pattern: "aligned_breakout" },
-  { code: "035420", name: "NAVER", market: "KOSPI", yahoo: "035420.KS", basePrice: 186500, pattern: "box_rebound" },
-  { code: "000270", name: "기아", market: "KOSPI", yahoo: "000270.KS", basePrice: 104800, pattern: "aligned_breakout" },
-  { code: "105560", name: "KB금융", market: "KOSPI", yahoo: "105560.KS", basePrice: 92400, pattern: "aligned_breakout" },
-  { code: "012450", name: "한화에어로스페이스", market: "KOSPI", yahoo: "012450.KS", basePrice: 378000, pattern: "aligned_breakout" },
-  // KOSDAQ
-  { code: "247540", name: "에코프로비엠", market: "KOSDAQ", yahoo: "247540.KQ", basePrice: 164200, pattern: "breakdown_watch" },
-  { code: "196170", name: "알테오젠", market: "KOSDAQ", yahoo: "196170.KQ", basePrice: 368500, pattern: "aligned_breakout" },
-  { code: "028300", name: "HLB", market: "KOSDAQ", yahoo: "028300.KQ", basePrice: 82600, pattern: "box_rebound" },
-  { code: "086520", name: "에코프로", market: "KOSDAQ", yahoo: "086520.KQ", basePrice: 79400, pattern: "breakdown_watch" },
-  { code: "277810", name: "레인보우로보틱스", market: "KOSDAQ", yahoo: "277810.KQ", basePrice: 172800, pattern: "aligned_breakout" },
-  { code: "058470", name: "리노공업", market: "KOSDAQ", yahoo: "058470.KQ", basePrice: 208500, pattern: "aligned_breakout" },
-  { code: "039030", name: "이오테크닉스", market: "KOSDAQ", yahoo: "039030.KQ", basePrice: 181200, pattern: "box_rebound" },
-  { code: "214150", name: "클래시스", market: "KOSDAQ", yahoo: "214150.KQ", basePrice: 56400, pattern: "aligned_breakout" },
-  // K-OTC (장외주식)
-  { code: "282880", name: "아리바이오", market: "K-OTC", yahoo: null, basePrice: 16450, pattern: "aligned_breakout" },
-  { code: "064850", name: "비보존", market: "K-OTC", yahoo: null, basePrice: 8920, pattern: "box_rebound" },
-  { code: "033600", name: "메가젠임플란트", market: "K-OTC", yahoo: null, basePrice: 67800, pattern: "aligned_breakout" },
-  { code: "118970", name: "아이오바이오", market: "K-OTC", yahoo: null, basePrice: 5480, pattern: "box_rebound" },
-  { code: "002920", name: "유진투자증권(우선)K", market: "K-OTC", yahoo: null, basePrice: 4120, pattern: "breakdown_watch" },
-  { code: "065160", name: "삼성메디슨", market: "K-OTC", yahoo: null, basePrice: 9350, pattern: "aligned_breakout" }
+ // KOSPI
+ { code: "005930", name: "삼성전자", market: "KOSPI", yahoo: "005930.KS", basePrice: 68400, pattern: "aligned_breakout" },
+ { code: "000660", name: "SK하이닉스", market: "KOSPI", yahoo: "000660.KS", basePrice: 214500, pattern: "aligned_breakout" },
+ { code: "009150", name: "삼성전기", market: "KOSPI", yahoo: "009150.KS", basePrice: 158200, pattern: "grand_golden_cross" },
+ { code: "005380", name: "현대차", market: "KOSPI", yahoo: "005380.KS", basePrice: 242000, pattern: "box_rebound" },
+ { code: "373220", name: "LG에너지솔루션", market: "KOSPI", yahoo: "373220.KS", basePrice: 398500, pattern: "breakdown_watch" },
+ { code: "068270", name: "셀트리온", market: "KOSPI", yahoo: "068270.KS", basePrice: 193400, pattern: "grand_golden_cross" },
+ { code: "035420", name: "NAVER", market: "KOSPI", yahoo: "035420.KS", basePrice: 186500, pattern: "box_rebound" },
+ { code: "000270", name: "기아", market: "KOSPI", yahoo: "000270.KS", basePrice: 104800, pattern: "aligned_breakout" },
+ { code: "105560", name: "KB금융", market: "KOSPI", yahoo: "105560.KS", basePrice: 92400, pattern: "aligned_breakout" },
+ { code: "012450", name: "한화에어로스페이스", market: "KOSPI", yahoo: "012450.KS", basePrice: 378000, pattern: "aligned_breakout" },
+ // KOSDAQ
+ { code: "247540", name: "에코프로비엠", market: "KOSDAQ", yahoo: "247540.KQ", basePrice: 164200, pattern: "breakdown_watch" },
+ { code: "196170", name: "알테오젠", market: "KOSDAQ", yahoo: "196170.KQ", basePrice: 368500, pattern: "aligned_breakout" },
+ { code: "028300", name: "HLB", market: "KOSDAQ", yahoo: "028300.KQ", basePrice: 82600, pattern: "grand_golden_cross" },
+ { code: "086520", name: "에코프로", market: "KOSDAQ", yahoo: "086520.KQ", basePrice: 79400, pattern: "breakdown_watch" },
+ { code: "277810", name: "레인보우로보틱스", market: "KOSDAQ", yahoo: "277810.KQ", basePrice: 172800, pattern: "aligned_breakout" },
+ { code: "058470", name: "리노공업", market: "KOSDAQ", yahoo: "058470.KQ", basePrice: 208500, pattern: "grand_golden_cross" },
+ { code: "039030", name: "이오테크닉스", market: "KOSDAQ", yahoo: "039030.KQ", basePrice: 181200, pattern: "box_rebound" },
+ { code: "214150", name: "클래시스", market: "KOSDAQ", yahoo: "214150.KQ", basePrice: 56400, pattern: "aligned_breakout" },
+ // K-OTC (장외주식)
+ { code: "282880", name: "아리바이오", market: "K-OTC", yahoo: null, basePrice: 16450, pattern: "grand_golden_cross" },
+ { code: "064850", name: "비보존", market: "K-OTC", yahoo: null, basePrice: 8920, pattern: "box_rebound" },
+ { code: "033600", name: "메가젠임플란트", market: "K-OTC", yahoo: null, basePrice: 67800, pattern: "aligned_breakout" },
+ { code: "118970", name: "아이오바이오", market: "K-OTC", yahoo: null, basePrice: 5480, pattern: "box_rebound" },
+ { code: "002920", name: "유진투자증권(우선)K", market: "K-OTC", yahoo: null, basePrice: 4120, pattern: "breakdown_watch" },
+ { code: "065160", name: "삼성메디슨", market: "K-OTC", yahoo: null, basePrice: 9350, pattern: "aligned_breakout" }
 ];
 
 let stockModuleInitialized = false;
@@ -2169,1040 +2264,1202 @@ const stockDataCache = new Map();
 let lastRenderedChartState = null;
 
 function showStockBanner(msg, isError = false) {
-  const banner = document.getElementById('stockStatusBanner');
-  if (!banner) return;
-  banner.style.display = 'block';
-  banner.style.borderColor = isError ? '#f87171' : '#38bdf8';
-  banner.style.color = isError ? '#fecaca' : '#bae6fd';
-  banner.innerText = msg;
+ const banner = document.getElementById('stockStatusBanner');
+ if (!banner) return;
+ banner.style.display = 'block';
+ banner.style.borderColor = isError ? '#f87171' : '#38bdf8';
+ banner.style.color = isError ? '#fecaca' : '#bae6fd';
+ banner.innerText = msg;
 }
 
 function loadWatchlistFromStorage() {
-  try {
-    const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        stockWatchlist = parsed;
-        return;
-      }
-    }
-  } catch (e) {}
-  stockWatchlist = [
-    { code: "005930", name: "삼성전자", market: "KOSPI", yahoo: "005930.KS", basePrice: 68400, pattern: "aligned_breakout" },
-    { code: "009150", name: "삼성전기", market: "KOSPI", yahoo: "009150.KS", basePrice: 158200, pattern: "aligned_breakout" },
-    { code: "196170", name: "알테오젠", market: "KOSDAQ", yahoo: "196170.KQ", basePrice: 368500, pattern: "aligned_breakout" },
-    { code: "247540", name: "에코프로비엠", market: "KOSDAQ", yahoo: "247540.KQ", basePrice: 164200, pattern: "breakdown_watch" },
-    { code: "282880", name: "아리바이오", market: "K-OTC", yahoo: null, basePrice: 16450, pattern: "aligned_breakout" },
-    { code: "033600", name: "메가젠임플란트", market: "K-OTC", yahoo: null, basePrice: 67800, pattern: "aligned_breakout" }
-  ];
-  saveWatchlistToStorage();
+ try {
+ const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
+ if (raw) {
+ const parsed = JSON.parse(raw);
+ if (Array.isArray(parsed) && parsed.length > 0) {
+ stockWatchlist = parsed;
+ return;
+ }
+ }
+ } catch (e) {}
+ stockWatchlist = [
+ { code: "005930", name: "삼성전자", market: "KOSPI", yahoo: "005930.KS", basePrice: 68400, pattern: "aligned_breakout" },
+ { code: "009150", name: "삼성전기", market: "KOSPI", yahoo: "009150.KS", basePrice: 158200, pattern: "grand_golden_cross" },
+ { code: "196170", name: "알테오젠", market: "KOSDAQ", yahoo: "196170.KQ", basePrice: 368500, pattern: "aligned_breakout" },
+ { code: "247540", name: "에코프로비엠", market: "KOSDAQ", yahoo: "247540.KQ", basePrice: 164200, pattern: "breakdown_watch" },
+ { code: "282880", name: "아리바이오", market: "K-OTC", yahoo: null, basePrice: 16450, pattern: "grand_golden_cross" },
+ { code: "033600", name: "메가젠임플란트", market: "K-OTC", yahoo: null, basePrice: 67800, pattern: "aligned_breakout" }
+ ];
+ saveWatchlistToStorage();
 }
 
 function saveWatchlistToStorage() {
-  try {
-    localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(stockWatchlist));
-  } catch (e) {}
+ try {
+ localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(stockWatchlist));
+ } catch (e) {}
 }
 
 function getMarketPillHtml(market) {
-  if (market === 'KOSPI') return '<span class="market-pill market-kospi">KOSPI</span>';
-  if (market === 'KOSDAQ') return '<span class="market-pill market-kosdaq">KOSDAQ</span>';
-  return '<span class="market-pill market-kotc">K-OTC</span>';
+ if (market === 'KOSPI') return '<span class="market-pill market-kospi">KOSPI</span>';
+ if (market === 'KOSDAQ') return '<span class="market-pill market-kosdaq">KOSDAQ</span>';
+ return '<span class="market-pill market-kotc">K-OTC</span>';
 }
 
 function renderStockSuggestions() {
-  const box = document.getElementById('stockSuggestBox');
-  if (!box) return;
-  const mkt = document.getElementById('stockMarketSelect').value;
-  const rawQ = (document.getElementById('stockSearchInput').value || '').trim();
-  const q = rawQ.toLowerCase();
+ const box = document.getElementById('stockSuggestBox');
+ if (!box) return;
+ const mkt = document.getElementById('stockMarketSelect').value;
+ const rawQ = (document.getElementById('stockSearchInput').value || '').trim();
+ const q = rawQ.toLowerCase();
 
-  const pool = [...KRX_MASTER_STOCKS];
-  stockWatchlist.forEach(w => {
-    if (!pool.some(p => p.code === w.code)) pool.push(w);
-  });
+ const pool = [...KRX_MASTER_STOCKS];
+ stockWatchlist.forEach(w => {
+ if (!pool.some(p => p.code === w.code)) pool.push(w);
+ });
 
-  const filtered = pool.filter(s => {
-    const matchMkt = (mkt === 'ALL') || (s.market === mkt);
-    const matchText = !q || s.name.toLowerCase().includes(q) || s.code.includes(q);
-    return matchMkt && matchText;
-  }).slice(0, 12);
+ const filtered = pool.filter(s => {
+ const matchMkt = (mkt === 'ALL') || (s.market === mkt);
+ const matchText = !q || s.name.toLowerCase().includes(q) || s.code.includes(q);
+ return matchMkt && matchText;
+ }).slice(0, 12);
 
-  if (filtered.length === 0) {
-    box.innerHTML = `<div style="padding:10px 12px; font-size:0.84rem; color:#94a3b8;">입력하신 "${escapeHtml(rawQ)}" (${mkt === 'ALL' ? 'KOSPI/KOSDAQ/K-OTC' : mkt}) 종목 신규 조회 가능</div>`;
-    box.style.display = 'block';
-    return;
-  }
+ if (filtered.length === 0) {
+ box.innerHTML = `<div style="padding:10px 12px; font-size:0.84rem; color:#94a3b8;">입력하신 "${escapeHtml(rawQ)}" (${mkt === 'ALL' ? 'KOSPI/KOSDAQ/K-OTC' : mkt}) 종목 신규 조회 가능</div>`;
+ box.style.display = 'block';
+ return;
+ }
 
-  box.innerHTML = filtered.map(s => `
-    <div onclick="pickSuggestedStock('${escapeHtml(s.code)}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
-      <div style="display:flex; align-items:center; gap:8px;">
-        ${getMarketPillHtml(s.market)}
-        <strong style="color:#f8fafc;">${escapeHtml(s.name)}</strong>
-        <span style="color:#94a3b8; font-size:0.82rem;">(${escapeHtml(s.code)})</span>
-      </div>
-      <span style="font-size:0.82rem; color:#38bdf8; font-weight:700;">주봉 분석 →</span>
-    </div>
-  `).join('');
-  box.style.display = 'block';
+ box.innerHTML = filtered.map(s => `
+ <div onclick="pickSuggestedStock('${escapeHtml(s.code)}')" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+ <div style="display:flex; align-items:center; gap:8px;">
+ ${getMarketPillHtml(s.market)}
+ <strong style="color:#f8fafc;">${escapeHtml(s.name)}</strong>
+ <span style="color:#94a3b8; font-size:0.82rem;">(${escapeHtml(s.code)})</span>
+ </div>
+ <span style="font-size:0.82rem; color:#38bdf8; font-weight:700;">주봉 분석 →</span>
+ </div>
+ `).join('');
+ box.style.display = 'block';
 }
 
 function pickSuggestedStock(code) {
-  const found = KRX_MASTER_STOCKS.find(s => s.code === code) || stockWatchlist.find(s => s.code === code);
-  if (found) {
-    document.getElementById('stockSearchInput').value = `${found.name} (${found.code})`;
-  }
-  document.getElementById('stockSuggestBox').style.display = 'none';
-  selectActiveStock(code);
+ const found = KRX_MASTER_STOCKS.find(s => s.code === code) || stockWatchlist.find(s => s.code === code);
+ if (found) {
+ document.getElementById('stockSearchInput').value = `${found.name} (${found.code})`;
+ }
+ document.getElementById('stockSuggestBox').style.display = 'none';
+ selectActiveStock(code);
 }
 
 function resolveStockFromInput() {
-  const mktSelect = document.getElementById('stockMarketSelect').value;
-  const raw = (document.getElementById('stockSearchInput').value || '').trim();
-  if (!raw) return null;
+ const mktSelect = document.getElementById('stockMarketSelect').value;
+ const raw = (document.getElementById('stockSearchInput').value || '').trim();
+ if (!raw) return null;
 
-  const codeMatch = raw.match(/\b(\d{6})\b/);
-  const cleanName = raw.replace(/\(\d{6}\)/g, '').trim();
+ const codeMatch = raw.match(/\b(\d{6})\b/);
+ const cleanName = raw.replace(/\(\d{6}\)/g, '').trim();
 
-  const pool = [...KRX_MASTER_STOCKS, ...stockWatchlist];
-  let found = null;
-  if (codeMatch) {
-    found = pool.find(s => s.code === codeMatch[1]);
-  }
-  if (!found) {
-    found = pool.find(s => s.name.toLowerCase() === cleanName.toLowerCase() || s.name.toLowerCase().includes(cleanName.toLowerCase()));
-  }
-  if (found) return found;
+ const pool = [...KRX_MASTER_STOCKS, ...stockWatchlist];
+ let found = null;
+ if (codeMatch) {
+ found = pool.find(s => s.code === codeMatch[1]);
+ }
+ if (!found) {
+ found = pool.find(s => s.name.toLowerCase() === cleanName.toLowerCase() || s.name.toLowerCase().includes(cleanName.toLowerCase()));
+ }
+ if (found) return found;
 
-  // 사용자 직접 입력 신규 종목 생성 (KOSPI / KOSDAQ / K-OTC 지원)
-  const inferredMarket = mktSelect !== 'ALL' ? mktSelect : (codeMatch && codeMatch[1].startsWith('2') ? 'KOSDAQ' : 'KOSPI');
-  const finalCode = codeMatch ? codeMatch[1] : String(Math.abs(hashString(cleanName)) % 899999 + 100000);
-  const yahooTicker = inferredMarket === 'KOSPI' ? `${finalCode}.KS` : (inferredMarket === 'KOSDAQ' ? `${finalCode}.KQ` : null);
-  return {
-    code: finalCode,
-    name: cleanName || finalCode,
-    market: inferredMarket,
-    yahoo: yahooTicker,
-    basePrice: 25000 + (Math.abs(hashString(finalCode)) % 150000),
-    pattern: "aligned_breakout"
-  };
+ const inferredMarket = mktSelect !== 'ALL' ? mktSelect : (codeMatch && codeMatch[1].startsWith('2') ? 'KOSDAQ' : 'KOSPI');
+ const finalCode = codeMatch ? codeMatch[1] : String(Math.abs(hashString(cleanName)) % 899999 + 100000);
+ const yahooTicker = inferredMarket === 'KOSPI' ? `${finalCode}.KS` : (inferredMarket === 'KOSDAQ' ? `${finalCode}.KQ` : null);
+ return {
+ code: finalCode,
+ name: cleanName || finalCode,
+ market: inferredMarket,
+ yahoo: yahooTicker,
+ basePrice: 25000 + (Math.abs(hashString(finalCode)) % 150000),
+ pattern: "aligned_breakout"
+ };
 }
 
 function searchAndSelectStock() {
-  const stockObj = resolveStockFromInput();
-  if (!stockObj) {
-    showStockBanner('조회할 종목명 또는 6자리 종목코드를 입력해 주세요.', true);
-    return;
-  }
-  document.getElementById('stockSuggestBox').style.display = 'none';
-  if (!KRX_MASTER_STOCKS.some(s => s.code === stockObj.code)) {
-    KRX_MASTER_STOCKS.unshift(stockObj);
-  }
-  selectActiveStock(stockObj.code);
+ const stockObj = resolveStockFromInput();
+ if (!stockObj) {
+ showStockBanner('조회할 종목명 또는 6자리 종목코드를 입력해 주세요.', true);
+ return;
+ }
+ document.getElementById('stockSuggestBox').style.display = 'none';
+ if (!KRX_MASTER_STOCKS.some(s => s.code === stockObj.code)) {
+ KRX_MASTER_STOCKS.unshift(stockObj);
+ }
+ selectActiveStock(stockObj.code);
 }
 
 function addCurrentStockToWatchlist() {
-  let stockObj = resolveStockFromInput();
-  if (!stockObj) {
-    stockObj = KRX_MASTER_STOCKS.find(s => s.code === activeStockCode) || stockWatchlist.find(s => s.code === activeStockCode);
-  }
-  if (!stockObj) return;
+ let stockObj = resolveStockFromInput();
+ if (!stockObj) {
+ stockObj = KRX_MASTER_STOCKS.find(s => s.code === activeStockCode) || stockWatchlist.find(s => s.code === activeStockCode);
+ }
+ if (!stockObj) return;
 
-  if (stockWatchlist.some(s => s.code === stockObj.code)) {
-    showStockBanner(`'${stockObj.name} (${stockObj.code})' 종목은 이미 관심종목에 등록되어 있습니다.`);
-    selectActiveStock(stockObj.code);
-    return;
-  }
+ if (stockWatchlist.some(s => s.code === stockObj.code)) {
+ showStockBanner(`'${stockObj.name} (${stockObj.code})' 종목은 이미 관심종목에 등록되어 있습니다.`);
+ selectActiveStock(stockObj.code);
+ return;
+ }
 
-  stockWatchlist.unshift(stockObj);
-  saveWatchlistToStorage();
-  renderWatchlistChips();
-  selectActiveStock(stockObj.code);
-  renderWatchlistScannerTable();
-  showStockBanner(`[${stockObj.market}] '${stockObj.name} (${stockObj.code})' 종목이 관심종목에 등록되었습니다.`);
+ stockWatchlist.unshift(stockObj);
+ saveWatchlistToStorage();
+ renderWatchlistChips();
+ selectActiveStock(stockObj.code);
+ renderWatchlistScannerTable();
+ showStockBanner(`[${stockObj.market}] '${stockObj.name} (${stockObj.code})' 종목이 관심종목에 등록되었습니다.`);
 }
 
 function removeStockFromWatchlist(code, evt) {
-  if (evt) evt.stopPropagation();
-  const target = stockWatchlist.find(s => s.code === code);
-  if (!target) return;
-  if (stockWatchlist.length <= 1) {
-    showStockBanner('최소 1개 이상의 관심종목은 유지되어야 합니다.', true);
-    return;
-  }
-  stockWatchlist = stockWatchlist.filter(s => s.code !== code);
-  saveWatchlistToStorage();
-  renderWatchlistChips();
-  if (activeStockCode === code) {
-    selectActiveStock(stockWatchlist[0].code);
-  }
-  renderWatchlistScannerTable();
-  showStockBanner(`'${target.name} (${target.code})' 종목이 관심종목에서 삭제되었습니다.`);
+ if (evt) evt.stopPropagation();
+ const target = stockWatchlist.find(s => s.code === code);
+ if (!target) return;
+ if (stockWatchlist.length <= 1) {
+ showStockBanner('최소 1개 이상의 관심종목은 유지되어야 합니다.', true);
+ return;
+ }
+ stockWatchlist = stockWatchlist.filter(s => s.code !== code);
+ saveWatchlistToStorage();
+ renderWatchlistChips();
+ if (activeStockCode === code) {
+ selectActiveStock(stockWatchlist[0].code);
+ }
+ renderWatchlistScannerTable();
+ showStockBanner(`'${target.name} (${target.code})' 종목이 관심종목에서 삭제되었습니다.`);
 }
 
 function renderWatchlistChips() {
-  const container = document.getElementById('watchlistContainer');
-  if (!container) return;
-  let html = '<span style="font-size:0.82rem; color:#94a3b8; font-weight:700;">관심종목:</span>';
-  stockWatchlist.forEach(s => {
-    const isAct = s.code === activeStockCode ? 'active' : '';
-    html += `
-      <div class="watch-chip ${isAct}" onclick="selectActiveStock('${escapeHtml(s.code)}')">
-        ${getMarketPillHtml(s.market)}
-        <span>${escapeHtml(s.name)}</span>
-        <span style="font-size:0.75rem; color:#94a3b8;">${escapeHtml(s.code)}</span>
-        <span class="del-chip" title="관심종목 삭제" onclick="removeStockFromWatchlist('${escapeHtml(s.code)}', event)">×</span>
-      </div>
-    `;
-  });
-  container.innerHTML = html;
+ const container = document.getElementById('watchlistContainer');
+ if (!container) return;
+ let html = '<span style="font-size:0.82rem; color:#94a3b8; font-weight:700;">관심종목:</span>';
+ stockWatchlist.forEach(s => {
+ const isAct = s.code === activeStockCode ? 'active' : '';
+ html += `
+ <div class="watch-chip ${isAct}" onclick="selectActiveStock('${escapeHtml(s.code)}')">
+ ${getMarketPillHtml(s.market)}
+ <span>${escapeHtml(s.name)}</span>
+ <span style="font-size:0.75rem; color:#94a3b8;">${escapeHtml(s.code)}</span>
+ <span class="del-chip" title="관심종목 삭제" onclick="removeStockFromWatchlist('${escapeHtml(s.code)}', event)">×</span>
+ </div>
+ `;
+ });
+ container.innerHTML = html;
 }
 
 function hashString(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h;
+ let h = 2166136261;
+ for (let i = 0; i < str.length; i++) {
+ h ^= str.charCodeAt(i);
+ h = Math.imul(h, 16777619);
+ }
+ return h;
 }
 
 function createSeededRng(seedStr) {
-  let s = Math.abs(hashString(seedStr)) || 1234567;
-  return function() {
-    s = (s * 1664525 + 1013904223) % 4294967296;
-    return s / 4294967296;
-  };
+ let s = Math.abs(hashString(seedStr)) || 1234567;
+ return function() {
+ s = (s * 1664525 + 1013904223) % 4294967296;
+ return s / 4294967296;
+ };
 }
 
 function generateWeeklyCandles(stockObj, numWeeks = 140) {
-  const rng = createSeededRng(stockObj.code + "_" + stockObj.market);
-  const candles = [];
-  const base = stockObj.basePrice || 50000;
-  const pattern = stockObj.pattern || "aligned_breakout";
+ const rng = createSeededRng(stockObj.code + "_" + stockObj.market);
+ const candles = [];
+ const base = stockObj.basePrice || 50000;
+ const pattern = stockObj.pattern || "aligned_breakout";
 
-  // 140주 전 시작가 설정
-  let price = pattern === "aligned_breakout" ? base * 0.62
-            : (pattern === "breakdown_watch" ? base * 1.32 : base * 0.88);
+ let price = pattern === "aligned_breakout" ? base * 0.62
+ : (pattern === "grand_golden_cross" ? base * 1.18
+ : (pattern === "breakdown_watch" ? base * 1.32 : base * 0.88));
 
-  const now = new Date(2026, 11, 10); // 2026-12-10
-  for (let i = numWeeks - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i * 7);
-    const dateStr = d.toISOString().slice(0, 10);
+ const now = new Date(2026, 11, 10);
+ for (let i = numWeeks - 1; i >= 0; i--) {
+ const d = new Date(now);
+ d.setDate(d.getDate() - i * 7);
+ const dateStr = d.toISOString().slice(0, 10);
 
-    const progress = (numWeeks - 1 - i) / (numWeeks - 1); // 0 -> 1
-    let drift = 0;
-    let volMult = 1.0;
+ const progress = (numWeeks - 1 - i) / (numWeeks - 1);
+ let drift = 0;
+ let volMult = 1.0;
+ let shockScale = 0.048;
 
-    if (pattern === "aligned_breakout") {
-      // 장기 상승 추세 + 최근 4주 거래량 동반 상단 돌파
-      drift = progress < 0.75 ? 0.0042 : 0.0085;
-      if (i < 5) volMult = 1.85;
-    } else if (pattern === "breakdown_watch") {
-      // 고점 형성 후 최근 하락 전환 및 하단선 이탈 경고
-      drift = progress < 0.65 ? 0.0035 : -0.011;
-      if (i < 5) volMult = 1.65;
-    } else {
-      // 박스권 등락 후 하단 지지 반등
-      drift = Math.sin(progress * Math.PI * 3) * 0.007 + 0.0015;
-      if (i < 4) { drift = 0.009; volMult = 1.45; }
-    }
+ if (pattern === "grand_golden_cross") {
+ if (progress < 0.65) {
+ drift = -0.0042;
+ } else if (progress < 0.94) {
+ drift = (rng() - 0.5) * 0.004;
+ shockScale = 0.016;
+ } else {
+ drift = 0.024;
+ shockScale = 0.022;
+ volMult = 2.4;
+ }
+ } else if (pattern === "aligned_breakout") {
+ drift = progress < 0.75 ? 0.0042 : 0.0085;
+ if (i < 5) volMult = 1.85;
+ } else if (pattern === "breakdown_watch") {
+ drift = progress < 0.65 ? 0.0035 : -0.011;
+ if (i < 5) volMult = 1.65;
+ } else {
+ drift = Math.sin(progress * Math.PI * 3) * 0.007 + 0.0015;
+ if (i < 4) { drift = 0.009; volMult = 1.45; }
+ }
 
-    const shock = (rng() - 0.48) * 0.048;
-    const open = Math.max(100, Math.round(price));
-    const close = Math.max(100, Math.round(open * (1 + drift + shock)));
-    const high = Math.round(Math.max(open, close) * (1 + rng() * 0.032));
-    const low = Math.max(100, Math.round(Math.min(open, close) * (1 - rng() * 0.030)));
+ const shock = (rng() - 0.48) * shockScale;
+ const open = Math.max(100, Math.round(price));
+ const close = Math.max(100, Math.round(open * (1 + drift + shock)));
+ const high = Math.round(Math.max(open, close) * (1 + rng() * (shockScale * 0.65)));
+ const low = Math.max(100, Math.round(Math.min(open, close) * (1 - rng() * (shockScale * 0.60))));
 
-    const baseVol = stockObj.market === 'K-OTC' ? 85000 : (stockObj.market === 'KOSDAQ' ? 620000 : 1450000);
-    const volume = Math.round(baseVol * (0.65 + rng() * 1.1) * volMult);
+ const baseVol = stockObj.market === 'K-OTC' ? 85000 : (stockObj.market === 'KOSDAQ' ? 620000 : 1450000);
+ const volume = Math.round(baseVol * (0.65 + rng() * 1.1) * volMult);
 
-    candles.push({ date: dateStr, open, high, low, close, volume });
-    price = close;
-  }
+ candles.push({ date: dateStr, open, high, low, close, volume });
+ price = close;
+ }
 
-  // 마지막 주봉 종가를 기준가 근처로 보정하되 추세 형태 유지
-  const last = candles[candles.length - 1];
-  const prev = candles[candles.length - 2];
-  return {
-    candles,
-    livePrice: last.close,
-    prevClose: prev.close,
-    source: stockObj.yahoo ? 'KRX 주봉 시뮬레이션/실시간 연동' : 'K-OTC 장외 주봉 데이터'
-  };
+ const last = candles[candles.length - 1];
+ const prev = candles[candles.length - 2];
+ return {
+ candles,
+ livePrice: last.close,
+ prevClose: prev.close,
+ source: stockObj.yahoo ? 'KRX 주봉 시뮬레이션/실시간 연동' : 'K-OTC 장외 주봉 데이터'
+ };
 }
 
 async function fetchWeeklyStockSeries(stockObj) {
-  // Yahoo Finance 주봉(1wk) 우선 시도 (KOSPI .KS / KOSDAQ .KQ)
-  if (stockObj.yahoo) {
-    try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(stockObj.yahoo)}?interval=1wk&range=3y`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const json = await res.json();
-        const result = json?.chart?.result?.[0];
-        const timestamps = result?.timestamp || [];
-        const quote = result?.indicators?.quote?.[0] || {};
-        const meta = result?.meta || {};
-        const candles = [];
-        for (let i = 0; i < timestamps.length; i++) {
-          const o = quote.open?.[i];
-          const h = quote.high?.[i];
-          const l = quote.low?.[i];
-          const c = quote.close?.[i];
-          const v = quote.volume?.[i] ?? 0;
-          if (isFinite(o) && isFinite(h) && isFinite(l) && isFinite(c) && c > 0) {
-            const dt = new Date(timestamps[i] * 1000).toISOString().slice(0, 10);
-            candles.push({
-              date: dt,
-              open: Math.round(o),
-              high: Math.round(h),
-              low: Math.round(l),
-              close: Math.round(c),
-              volume: Math.round(v)
-            });
-          }
-        }
-        if (candles.length >= 30) {
-          const liveP = isFinite(meta.regularMarketPrice) ? Math.round(meta.regularMarketPrice) : candles[candles.length - 1].close;
-          const prevC = candles.length >= 2 ? candles[candles.length - 2].close : liveP;
-          candles[candles.length - 1].close = liveP;
-          candles[candles.length - 1].high = Math.max(candles[candles.length - 1].high, liveP);
-          candles[candles.length - 1].low = Math.min(candles[candles.length - 1].low, liveP);
-          return {
-            candles,
-            livePrice: liveP,
-            prevClose: prevC,
-            source: 'Yahoo/KRX 실시간 주봉'
-          };
-        }
-      }
-    } catch (e) {}
-  }
-  return generateWeeklyCandles(stockObj, 140);
+ if (stockObj.yahoo) {
+ try {
+ const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(stockObj.yahoo)}?interval=1wk&range=3y`;
+ const res = await fetch(url);
+ if (res.ok) {
+ const json = await res.json();
+ const result = json?.chart?.result?.[0];
+ const timestamps = result?.timestamp || [];
+ const quote = result?.indicators?.quote?.[0] || {};
+ const meta = result?.meta || {};
+ const candles = [];
+ for (let i = 0; i < timestamps.length; i++) {
+ const o = quote.open?.[i];
+ const h = quote.high?.[i];
+ const l = quote.low?.[i];
+ const c = quote.close?.[i];
+ const v = quote.volume?.[i] ?? 0;
+ if (isFinite(o) && isFinite(h) && isFinite(l) && isFinite(c) && c > 0) {
+ const dt = new Date(timestamps[i] * 1000).toISOString().slice(0, 10);
+ candles.push({
+ date: dt,
+ open: Math.round(o),
+ high: Math.round(h),
+ low: Math.round(l),
+ close: Math.round(c),
+ volume: Math.round(v)
+ });
+ }
+ }
+ if (candles.length >= 30) {
+ const liveP = isFinite(meta.regularMarketPrice) ? Math.round(meta.regularMarketPrice) : candles[candles.length - 1].close;
+ const prevC = candles.length >= 2 ? candles[candles.length - 2].close : liveP;
+ candles[candles.length - 1].close = liveP;
+ candles[candles.length - 1].high = Math.max(candles[candles.length - 1].high, liveP);
+ candles[candles.length - 1].low = Math.min(candles[candles.length - 1].low, liveP);
+ return {
+ candles,
+ livePrice: liveP,
+ prevClose: prevC,
+ source: 'Yahoo/KRX 실시간 주봉'
+ };
+ }
+ }
+ } catch (e) {}
+ }
+ return generateWeeklyCandles(stockObj, 140);
 }
 
 /* ==================== TECHNICAL ANALYSIS ENGINE ==================== */
 function computeSMA(values, period) {
-  const res = new Array(values.length).fill(null);
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i];
-    if (i >= period) sum -= values[i - period];
-    if (i >= period - 1) res[i] = sum / period;
-  }
-  return res;
+ const res = new Array(values.length).fill(null);
+ let sum = 0;
+ for (let i = 0; i < values.length; i++) {
+ sum += values[i];
+ if (i >= period) sum -= values[i - period];
+ if (i >= period - 1) res[i] = sum / period;
+ }
+ return res;
 }
 
 function computeOBV(candles) {
-  const obv = new Array(candles.length).fill(0);
-  for (let i = 1; i < candles.length; i++) {
-    if (candles[i].close > candles[i - 1].close) {
-      obv[i] = obv[i - 1] + candles[i].volume;
-    } else if (candles[i].close < candles[i - 1].close) {
-      obv[i] = obv[i - 1] - candles[i].volume;
-    } else {
-      obv[i] = obv[i - 1];
-    }
-  }
-  return obv;
+ const obv = new Array(candles.length).fill(0);
+ for (let i = 1; i < candles.length; i++) {
+ if (candles[i].close > candles[i - 1].close) {
+ obv[i] = obv[i - 1] + candles[i].volume;
+ } else if (candles[i].close < candles[i - 1].close) {
+ obv[i] = obv[i - 1] - candles[i].volume;
+ } else {
+ obv[i] = obv[i - 1];
+ }
+ }
+ return obv;
 }
 
 function computeStochasticSlow(candles, fastKPeriod = 12, slowKPeriod = 5, slowDPeriod = 5) {
-  const n = candles.length;
-  const fastK = new Array(n).fill(null);
-  for (let i = fastKPeriod - 1; i < n; i++) {
-    let highest = -Infinity;
-    let lowest = Infinity;
-    for (let j = i - fastKPeriod + 1; j <= i; j++) {
-      if (candles[j].high > highest) highest = candles[j].high;
-      if (candles[j].low < lowest) lowest = candles[j].low;
-    }
-    const denom = highest - lowest;
-    fastK[i] = denom > 0 ? ((candles[i].close - lowest) / denom) * 100 : 50;
-  }
+ const n = candles.length;
+ const fastK = new Array(n).fill(null);
+ for (let i = fastKPeriod - 1; i < n; i++) {
+ let highest = -Infinity;
+ let lowest = Infinity;
+ for (let j = i - fastKPeriod + 1; j <= i; j++) {
+ if (candles[j].high > highest) highest = candles[j].high;
+ if (candles[j].low < lowest) lowest = candles[j].low;
+ }
+ const denom = highest - lowest;
+ fastK[i] = denom > 0 ? ((candles[i].close - lowest) / denom) * 100 : 50;
+ }
 
-  const slowK = new Array(n).fill(null);
-  for (let i = fastKPeriod + slowKPeriod - 2; i < n; i++) {
-    let s = 0;
-    for (let j = i - slowKPeriod + 1; j <= i; j++) s += fastK[j];
-    slowK[i] = s / slowKPeriod;
-  }
+ const slowK = new Array(n).fill(null);
+ for (let i = fastKPeriod + slowKPeriod - 2; i < n; i++) {
+ let s = 0;
+ for (let j = i - slowKPeriod + 1; j <= i; j++) s += fastK[j];
+ slowK[i] = s / slowKPeriod;
+ }
 
-  const slowD = new Array(n).fill(null);
-  for (let i = fastKPeriod + slowKPeriod + slowDPeriod - 3; i < n; i++) {
-    let s = 0;
-    for (let j = i - slowDPeriod + 1; j <= i; j++) s += slowK[j];
-    slowD[i] = s / slowDPeriod;
-  }
+ const slowD = new Array(n).fill(null);
+ for (let i = fastKPeriod + slowKPeriod + slowDPeriod - 3; i < n; i++) {
+ let s = 0;
+ for (let j = i - slowDPeriod + 1; j <= i; j++) s += slowK[j];
+ slowD[i] = s / slowDPeriod;
+ }
 
-  return { slowK, slowD };
+ return { slowK, slowD };
 }
 
 function computeWeeklyChannelLines(candles, lookback = 52) {
-  const n = candles.length;
-  const start = Math.max(0, n - lookback);
-  const slice = candles.slice(start);
-  const m = slice.length;
+ const n = candles.length;
+ const start = Math.max(0, n - lookback);
+ const slice = candles.slice(start);
+ const m = slice.length;
 
-  // 스윙 고점 / 스윙 저점 추출 (좌우 2봉 기준)
-  const pivotHighs = [];
-  const pivotLows = [];
-  for (let i = 2; i < m - 2; i++) {
-    const h = slice[i].high;
-    const l = slice[i].low;
-    if (h >= slice[i-1].high && h >= slice[i-2].high && h >= slice[i+1].high && h >= slice[i+2].high) {
-      pivotHighs.push({ idx: start + i, val: h });
-    }
-    if (l <= slice[i-1].low && l <= slice[i-2].low && l <= slice[i+1].low && l <= slice[i+2].low) {
-      pivotLows.push({ idx: start + i, val: l });
-    }
-  }
+ const pivotHighs = [];
+ const pivotLows = [];
+ for (let i = 2; i < m - 2; i++) {
+ const h = slice[i].high;
+ const l = slice[i].low;
+ if (h >= slice[i-1].high && h >= slice[i-2].high && h >= slice[i+1].high && h >= slice[i+2].high) {
+ pivotHighs.push({ idx: start + i, val: h });
+ }
+ if (l <= slice[i-1].low && l <= slice[i-2].low && l <= slice[i+1].low && l <= slice[i+2].low) {
+ pivotLows.push({ idx: start + i, val: l });
+ }
+ }
 
-  // 선형 회귀 + 상/하단 포락선 보정 (주봉 상단 연결선 / 하단 연결선)
-  function fitBoundLine(points, isUpper) {
-    if (points.length < 2) {
-      const vals = slice.map(c => isUpper ? c.high : c.low);
-      const extreme = isUpper ? Math.max(...vals) : Math.min(...vals);
-      return { slope: 0, intercept: extreme, points: [] };
-    }
-    const len = points.length;
-    let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
-    points.forEach(p => {
-      sumX += p.idx;
-      sumY += p.val;
-      sumXY += p.idx * p.val;
-      sumXX += p.idx * p.idx;
-    });
-    const denom = (len * sumXX - sumX * sumX);
-    const slope = denom !== 0 ? (len * sumXY - sumX * sumY) / denom : 0;
-    const rawIntercept = (sumY - slope * sumX) / len;
+ function fitBoundLine(points, isUpper) {
+ if (points.length < 2) {
+ const vals = slice.map(c => isUpper ? c.high : c.low);
+ const extreme = isUpper ? Math.max(...vals) : Math.min(...vals);
+ return { slope: 0, intercept: extreme, points: [] };
+ }
+ const len = points.length;
+ let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+ points.forEach(p => {
+ sumX += p.idx;
+ sumY += p.val;
+ sumXY += p.idx * p.val;
+ sumXX += p.idx * p.idx;
+ });
+ const denom = (len * sumXX - sumX * sumX);
+ const slope = denom !== 0 ? (len * sumXY - sumX * sumY) / denom : 0;
+ const rawIntercept = (sumY - slope * sumX) / len;
 
-    // 상단선은 스윙 고점들을 감싸도록, 하단선은 스윙 저점들을 지지하도록 평행 이동
-    let shift = 0;
-    points.forEach(p => {
-      const lineY = slope * p.idx + rawIntercept;
-      const diff = p.val - lineY;
-      if (isUpper && diff > shift) shift = diff;
-      if (!isUpper && diff < shift) shift = diff;
-    });
-    return { slope, intercept: rawIntercept + shift * 0.85, points };
-  }
+ let shift = 0;
+ points.forEach(p => {
+ const lineY = slope * p.idx + rawIntercept;
+ const diff = p.val - lineY;
+ if (isUpper && diff > shift) shift = diff;
+ if (!isUpper && diff < shift) shift = diff;
+ });
+ return { slope, intercept: rawIntercept + shift * 0.85, points };
+ }
 
-  const upperLine = fitBoundLine(pivotHighs, true);
-  const lowerLine = fitBoundLine(pivotLows, false);
+ const upperLine = fitBoundLine(pivotHighs, true);
+ const lowerLine = fitBoundLine(pivotLows, false);
 
-  const lastIdx = n - 1;
-  const upperNow = Math.round(upperLine.slope * lastIdx + upperLine.intercept);
-  const lowerNow = Math.round(lowerLine.slope * lastIdx + lowerLine.intercept);
-  const lastClose = candles[lastIdx].close;
-  const width = Math.max(1, upperNow - lowerNow);
-  const positionPct = ((lastClose - lowerNow) / width) * 100;
+ const lastIdx = n - 1;
+ const upperNow = Math.round(upperLine.slope * lastIdx + upperLine.intercept);
+ const lowerNow = Math.round(lowerLine.slope * lastIdx + lowerLine.intercept);
+ const lastClose = candles[lastIdx].close;
+ const width = Math.max(1, upperNow - lowerNow);
+ const positionPct = ((lastClose - lowerNow) / width) * 100;
 
-  let structureType = "박스 횡보 채널";
-  if (upperLine.slope > 0 && lowerLine.slope > 0) structureType = "우상향 상승 채널";
-  else if (upperLine.slope < 0 && lowerLine.slope < 0) structureType = "우하향 하락 채널";
-  else if (upperLine.slope <= 0 && lowerLine.slope > 0) structureType = "삼각 수렴 (변동성 응축)";
-  else if (upperLine.slope > 0 && lowerLine.slope <= 0) structureType = "확산형 확장 채널";
+ let structureType = "박스 횡보 채널";
+ if (upperLine.slope > 0 && lowerLine.slope > 0) structureType = "우상향 상승 채널";
+ else if (upperLine.slope < 0 && lowerLine.slope < 0) structureType = "우하향 하락 채널";
+ else if (upperLine.slope <= 0 && lowerLine.slope > 0) structureType = "삼각 수렴 (변동성 응축)";
+ else if (upperLine.slope > 0 && lowerLine.slope <= 0) structureType = "확산형 확장 채널";
 
-  return {
-    upperLine,
-    lowerLine,
-    upperNow,
-    lowerNow,
-    positionPct,
-    structureType
-  };
+ return {
+ upperLine,
+ lowerLine,
+ upperNow,
+ lowerNow,
+ positionPct,
+ structureType
+ };
+}
+
+function evaluateMaDensityAndGrandGoldenCross(candles, ma5, ma10, ma20, ma60, ma120) {
+ const n = candles.length;
+ const lastIdx = n - 1;
+
+ function calcDensityAt(idx) {
+ const vals = [ma5[idx], ma10[idx], ma20[idx], ma60[idx], ma120[idx]].filter(v => v !== null && isFinite(v) && v > 0);
+ if (vals.length < 3) return 99.9;
+ const maxV = Math.max(...vals);
+ const minV = Math.min(...vals);
+ return ((maxV - minV) / minV) * 100;
+ }
+
+ function isFullAlignedAt(idx) {
+ const a5 = ma5[idx], a10 = ma10[idx], a20 = ma20[idx], a60 = ma60[idx], a120 = ma120[idx];
+ if (a5 === null || a10 === null || a20 === null || a60 === null || a120 === null) return false;
+ return (a5 > a10) && (a10 > a20) && (a20 > a60) && (a60 > a120);
+ }
+
+ const densityPct = calcDensityAt(lastIdx);
+ let densityLabel = "확산 구간";
+ let densityBadgeClass = "sig-neutral";
+ if (densityPct <= 5.0) {
+ densityLabel = "초고밀집 (≤5%)";
+ densityBadgeClass = "sig-bull";
+ } else if (densityPct <= 8.0) {
+ densityLabel = "고밀집 응축 (≤8%)";
+ densityBadgeClass = "sig-warn";
+ } else if (densityPct <= 12.0) {
+ densityLabel = "중밀집 수렴 (≤12%)";
+ densityBadgeClass = "sig-warn";
+ } else if (densityPct <= 18.0) {
+ densityLabel = "완만 수렴";
+ densityBadgeClass = "sig-neutral";
+ }
+
+ let minRecentDensity = densityPct;
+ for (let i = Math.max(0, lastIdx - 12); i <= lastIdx; i++) {
+ minRecentDensity = Math.min(minRecentDensity, calcDensityAt(i));
+ }
+
+ let hasGrandGoldenCross = false;
+ let ggcWeekDate = null;
+ let ggcWeeksAgo = null;
+ let ggcDetail = "미발생";
+
+ const nowAligned = isFullAlignedAt(lastIdx);
+ if (nowAligned) {
+ for (let offset = 0; offset <= 8; offset++) {
+ const idx = lastIdx - offset;
+ if (idx < 1) break;
+ if (isFullAlignedAt(idx) && !isFullAlignedAt(idx - 1)) {
+ const localDensity = Math.min(calcDensityAt(idx), calcDensityAt(idx - 1), minRecentDensity);
+ if (localDensity <= 16.0) {
+ hasGrandGoldenCross = true;
+ ggcWeekDate = candles[idx].date;
+ ggcWeeksAgo = offset;
+ ggcDetail = offset === 0
+ ? `금주 그랜드 GC 발생 (수렴 ${localDensity.toFixed(1)}%)`
+ : `${offset}주 전 그랜드 GC (${ggcWeekDate.slice(5)})`;
+ break;
+ }
+ }
+ }
+ }
+
+ let isGgcImminent = false;
+ if (!hasGrandGoldenCross && densityPct <= 8.5) {
+ const v5 = ma5[lastIdx], v10 = ma10[lastIdx], v20 = ma20[lastIdx], v60 = ma60[lastIdx], v120 = ma120[lastIdx];
+ if (v5 !== null && v60 !== null && v120 !== null && v5 > v10 && v10 > v20 && v5 > v60 && v5 > v120) {
+ isGgcImminent = true;
+ ggcDetail = `그랜드 GC 임박 (밀집 ${densityPct.toFixed(1)}%)`;
+ }
+ }
+
+ return {
+ densityPct,
+ minRecentDensity,
+ densityLabel,
+ densityBadgeClass,
+ hasGrandGoldenCross,
+ isGgcImminent,
+ ggcWeekDate,
+ ggcWeeksAgo,
+ ggcDetail
+ };
 }
 
 function analyzeStockTechnical(stockObj, seriesObj) {
-  const candles = seriesObj.candles;
-  const closes = candles.map(c => c.close);
-  const n = candles.length;
-  const last = candles[n - 1];
-  const prev = candles[n - 2] || last;
+ const candles = seriesObj.candles;
+ const closes = candles.map(c => c.close);
+ const n = candles.length;
+ const last = candles[n - 1];
+ const prev = candles[n - 2] || last;
 
-  const ma5 = computeSMA(closes, 5);
-  const ma10 = computeSMA(closes, 10);
-  const ma20 = computeSMA(closes, 20);
-  const ma60 = computeSMA(closes, 60);
-  const ma120 = computeSMA(closes, 120);
+ const ma5 = computeSMA(closes, 5);
+ const ma10 = computeSMA(closes, 10);
+ const ma20 = computeSMA(closes, 20);
+ const ma60 = computeSMA(closes, 60);
+ const ma120 = computeSMA(closes, 120);
 
-  const v5 = ma5[n - 1] ?? last.close;
-  const v10 = ma10[n - 1] ?? last.close;
-  const v20 = ma20[n - 1] ?? last.close;
-  const v60 = ma60[n - 1] ?? last.close;
-  const v120 = ma120[n - 1] ?? last.close;
+ const v5 = ma5[n - 1] ?? last.close;
+ const v10 = ma10[n - 1] ?? last.close;
+ const v20 = ma20[n - 1] ?? last.close;
+ const v60 = ma60[n - 1] ?? last.close;
+ const v120 = ma120[n - 1] ?? last.close;
 
-  // 정배열 판정 (5 > 10 > 20 > 60 > 120)
-  const isFullAligned = (v5 > v10) && (v10 > v20) && (v20 > v60) && (v60 > v120);
-  const isShortAligned = (v5 > v10) && (v10 > v20);
-  const isReverseAligned = (v5 < v10) && (v10 < v20) && (v20 < v60);
+ const isFullAligned = (v5 > v10) && (v10 > v20) && (v20 > v60) && (v60 > v120);
+ const isShortAligned = (v5 > v10) && (v10 > v20);
+ const isReverseAligned = (v5 < v10) && (v10 < v20) && (v20 < v60);
 
-  let maLabel = "혼조 / 수렴 구간";
-  let maBadgeClass = "sig-neutral";
-  if (isFullAligned) {
-    maLabel = "완전 정배열 (5>10>20>60>120)";
-    maBadgeClass = "sig-bull";
-  } else if (isShortAligned) {
-    maLabel = "단·중기 정배열 전환 (5>10>20)";
-    maBadgeClass = "sig-warn";
-  } else if (isReverseAligned) {
-    maLabel = "역배열 하락 추세";
-    maBadgeClass = "sig-bear";
-  }
+ let maLabel = "혼조 / 수렴 구간";
+ let maBadgeClass = "sig-neutral";
+ if (isFullAligned) {
+ maLabel = "완전 정배열 (5>10>20>60>120)";
+ maBadgeClass = "sig-bull";
+ } else if (isShortAligned) {
+ maLabel = "단·중기 정배열 전환 (5>10>20)";
+ maBadgeClass = "sig-warn";
+ } else if (isReverseAligned) {
+ maLabel = "역배열 하락 추세";
+ maBadgeClass = "sig-bear";
+ }
 
-  // 주봉 상단/하단 연결선 채널 구조
-  const channel = computeWeeklyChannelLines(candles, 52);
+ const ggcInfo = evaluateMaDensityAndGrandGoldenCross(candles, ma5, ma10, ma20, ma60, ma120);
+ const channel = computeWeeklyChannelLines(candles, 52);
 
-  // 거래량 & OBV 선행 분석
-  const obv = computeOBV(candles);
-  const volAvg20 = candles.slice(Math.max(0, n - 21), n - 1).reduce((a, b) => a + b.volume, 0) / Math.max(1, Math.min(20, n - 1));
-  const volRatio = volAvg20 > 0 ? (last.volume / volAvg20) * 100 : 100;
+ const obv = computeOBV(candles);
+ const volAvg20 = candles.slice(Math.max(0, n - 21), n - 1).reduce((a, b) => a + b.volume, 0) / Math.max(1, Math.min(20, n - 1));
+ const volRatio = volAvg20 > 0 ? (last.volume / volAvg20) * 100 : 100;
 
-  const obvNow = obv[n - 1];
-  const obvPrev10Max = Math.max(...obv.slice(Math.max(0, n - 12), n - 1));
-  const obvPrev10Min = Math.min(...obv.slice(Math.max(0, n - 12), n - 1));
-  const obvBreakout = obvNow > obvPrev10Max;
-  const obvBreakdown = obvNow < obvPrev10Min;
+ const obvNow = obv[n - 1];
+ const obvPrev10Max = Math.max(...obv.slice(Math.max(0, n - 12), n - 1));
+ const obvPrev10Min = Math.min(...obv.slice(Math.max(0, n - 12), n - 1));
+ const obvBreakout = obvNow > obvPrev10Max;
+ const obvBreakdown = obvNow < obvPrev10Min;
 
-  let volObvLabel = "거래량·OBV 균형";
-  if (volRatio >= 140 && obvBreakout) volObvLabel = `거래량 급증(${volRatio.toFixed(0)}%) + OBV 신고가`;
-  else if (obvBreakout) volObvLabel = "OBV 매집 선행 돌파";
-  else if (obvBreakdown) volObvLabel = "OBV 매도 이탈 경고";
-  else if (volRatio >= 130) volObvLabel = `거래량 증가 (${volRatio.toFixed(0)}%)`;
+ let volObvLabel = "거래량·OBV 균형";
+ if (volRatio >= 140 && obvBreakout) volObvLabel = `거래량 급증(${volRatio.toFixed(0)}%) + OBV 신고가`;
+ else if (obvBreakout) volObvLabel = "OBV 매집 선행 돌파";
+ else if (obvBreakdown) volObvLabel = "OBV 매도 이탈 경고";
+ else if (volRatio >= 130) volObvLabel = `거래량 증가 (${volRatio.toFixed(0)}%)`;
 
-  // Stochastic Slow (12, 5, 5)
-  const { slowK, slowD } = computeStochasticSlow(candles, 12, 5, 5);
-  const kNow = slowK[n - 1] ?? 50;
-  const dNow = slowD[n - 1] ?? 50;
-  const kPrev = slowK[n - 2] ?? kNow;
-  const dPrev = slowD[n - 2] ?? dNow;
+ const { slowK, slowD } = computeStochasticSlow(candles, 12, 5, 5);
+ const kNow = slowK[n - 1] ?? 50;
+ const dNow = slowD[n - 1] ?? 50;
+ const kPrev = slowK[n - 2] ?? kNow;
+ const dPrev = slowD[n - 2] ?? dNow;
 
-  const stochGolden = (kPrev <= dPrev) && (kNow > dNow);
-  const stochDead = (kPrev >= dPrev) && (kNow < dNow);
-  let stochLabel = `%K ${kNow.toFixed(1)} / %D ${dNow.toFixed(1)}`;
-  if (stochGolden && kNow < 45) stochLabel = `과매도 탈출 골든크로스 (${kNow.toFixed(1)})`;
-  else if (stochGolden) stochLabel = `상향 골든크로스 (${kNow.toFixed(1)})`;
-  else if (stochDead && kNow > 70) stochLabel = `과매수 이탈 데드크로스 (${kNow.toFixed(1)})`;
-  else if (stochDead) stochLabel = `하향 데드크로스 (${kNow.toFixed(1)})`;
+ const stochGolden = (kPrev <= dPrev) && (kNow > dNow);
+ const stochDead = (kPrev >= dPrev) && (kNow < dNow);
+ let stochLabel = `%K ${kNow.toFixed(1)} / %D ${dNow.toFixed(1)}`;
+ if (stochGolden && kNow < 45) stochLabel = `과매도 탈출 골든크로스 (${kNow.toFixed(1)})`;
+ else if (stochGolden) stochLabel = `상향 골든크로스 (${kNow.toFixed(1)})`;
+ else if (stochDead && kNow > 70) stochLabel = `과매수 이탈 데드크로스 (${kNow.toFixed(1)})`;
+ else if (stochDead) stochLabel = `하향 데드크로스 (${kNow.toFixed(1)})`;
 
-  // 종합 돌파 / 이탈 선행 예측 로직
-  let bullScore = 0;
-  let bearScore = 0;
-  if (isFullAligned) bullScore += 3;
-  else if (isShortAligned) bullScore += 2;
-  if (isReverseAligned) bearScore += 2;
+ let bullScore = 0;
+ let bearScore = 0;
+ if (ggcInfo.hasGrandGoldenCross) bullScore += 3;
+ else if (ggcInfo.isGgcImminent) bullScore += 2;
+ if (ggcInfo.densityPct <= 8.0) bullScore += 1;
 
-  if (channel.positionPct >= 88) bullScore += 2; // 상단 연결선 돌파 임박/돌파
-  if (channel.positionPct <= 10) bearScore += 2; // 하단 연결선 이탈 위험
+ if (isFullAligned) bullScore += 3;
+ else if (isShortAligned) bullScore += 2;
+ if (isReverseAligned) bearScore += 2;
 
-  if (obvBreakout) bullScore += 2;
-  if (obvBreakdown) bearScore += 2;
-  if (volRatio >= 135 && last.close >= last.open) bullScore += 1;
-  if (volRatio >= 135 && last.close < last.open) bearScore += 1;
+ if (channel.positionPct >= 88) bullScore += 2;
+ if (channel.positionPct <= 10) bearScore += 2;
 
-  if (stochGolden || (kNow > dNow && kNow < 75)) bullScore += 2;
-  if (stochDead || (kNow < dNow && kNow > 30)) bearScore += 2;
+ if (obvBreakout) bullScore += 2;
+ if (obvBreakdown) bearScore += 2;
+ if (volRatio >= 135 && last.close >= last.open) bullScore += 1;
+ if (volRatio >= 135 && last.close < last.open) bearScore += 1;
 
-  let predictTitle = "채널 내 추세 관찰 (중립)";
-  let predictClass = "sig-neutral";
-  let predictReason = "이평선·OBV·Stochastic Slow 신호가 균형 상태입니다. 상단선 돌파 또는 하단선 지지 여부를 확인하세요.";
+ if (stochGolden || (kNow > dNow && kNow < 75)) bullScore += 2;
+ if (stochDead || (kNow < dNow && kNow > 30)) bearScore += 2;
 
-  if (bullScore >= 5 && bullScore > bearScore) {
-    predictTitle = channel.positionPct >= 95 ? "주봉 상단선 돌파 진행 (강세)" : "상단 저항선 돌파 선행 예측";
-    predictClass = "sig-bull";
-    predictReason = `이평선 정배열 기반 위에 OBV 선행 매집 및 Stochastic Slow(%K ${kNow.toFixed(1)} > %D ${dNow.toFixed(1)}) 상향 모멘텀이 결합되어 주봉 상단 연결선(${channel.upperNow.toLocaleString()}원) 돌파 가능성이 높습니다.`;
-  } else if (bearScore >= 4 && bearScore >= bullScore) {
-    predictTitle = channel.positionPct <= 5 ? "주봉 하단선 이탈 경고 (약세)" : "하단 지지선 이탈 선행 경고";
-    predictClass = "sig-bear";
-    predictReason = `OBV 매도 압력 및 Stochastic Slow(%K ${kNow.toFixed(1)} < %D ${dNow.toFixed(1)}) 하락 전환이 포착되어 주봉 하단 연결선(${channel.lowerNow.toLocaleString()}원) 이탈 리스크를 선제 관리해야 합니다.`;
-  } else if (channel.positionPct <= 25 && (stochGolden || obvBreakout)) {
-    predictTitle = "하단 연결선 지지 반등 예측";
-    predictClass = "sig-warn";
-    predictReason = `주봉 하단 추세선(${channel.lowerNow.toLocaleString()}원) 부근에서 OBV·Stochastic Slow 저점 반등 신호가 발생하여 채널 상단으로 복귀할 가능성이 높습니다.`;
-  }
+ let predictTitle = "채널 내 추세 관찰 (중립)";
+ let predictClass = "sig-neutral";
+ let predictReason = "이평선·OBV·Stochastic Slow 신호가 균형 상태입니다. 상단선 돌파 또는 하단선 지지 여부를 확인하세요.";
 
-  const diff = last.close - prev.close;
-  const pct = prev.close > 0 ? (diff / prev.close) * 100 : 0;
+ if (ggcInfo.hasGrandGoldenCross) {
+ predictTitle = "★ 그랜드 골든크로스 대세 상승";
+ predictClass = "sig-ggc";
+ predictReason = `5·10·20·60·120선 이평선 수렴(최소 밀집도 ${ggcInfo.minRecentDensity.toFixed(1)}%) 이후 전 이평선이 완전 정배열(5>10>20>60>120)로 동시 확산되는 그랜드 골든크로스가 발생했습니다.`;
+ } else if (bullScore >= 5 && bullScore > bearScore) {
+ predictTitle = channel.positionPct >= 95 ? "주봉 상단선 돌파 진행 (강세)" : "상단 저항선 돌파 선행 예측";
+ predictClass = "sig-bull";
+ predictReason = `이평선 정배열 및 밀집도(${ggcInfo.densityPct.toFixed(1)}%) 기반 위에 OBV 선행 매집 및 Stochastic Slow(%K ${kNow.toFixed(1)} > %D ${dNow.toFixed(1)}) 상향 모멘텀이 결합되어 주봉 상단 연결선(${channel.upperNow.toLocaleString()}원) 돌파 가능성이 높습니다.`;
+ } else if (bearScore >= 4 && bearScore >= bullScore) {
+ predictTitle = channel.positionPct <= 5 ? "주봉 하단선 이탈 경고 (약세)" : "하단 지지선 이탈 선행 경고";
+ predictClass = "sig-bear";
+ predictReason = `OBV 매도 압력 및 Stochastic Slow(%K ${kNow.toFixed(1)} < %D ${dNow.toFixed(1)}) 하락 전환이 포착되어 주봉 하단 연결선(${channel.lowerNow.toLocaleString()}원) 이탈 리스크를 선제 관리해야 합니다.`;
+ } else if (channel.positionPct <= 25 && (stochGolden || obvBreakout)) {
+ predictTitle = "하단 연결선 지지 반등 예측";
+ predictClass = "sig-warn";
+ predictReason = `주봉 하단 추세선(${channel.lowerNow.toLocaleString()}원) 부근에서 OBV·Stochastic Slow 저점 반등 신호가 발생하여 채널 상단으로 복귀할 가능성이 높습니다.`;
+ }
 
-  return {
-    stock: stockObj,
-    candles,
-    last,
-    prev,
-    diff,
-    pct,
-    ma: { ma5, ma10, ma20, ma60, ma120, v5, v10, v20, v60, v120, isFullAligned, isShortAligned, maLabel, maBadgeClass },
-    channel,
-    obv,
-    volRatio,
-    obvBreakout,
-    obvBreakdown,
-    volObvLabel,
-    stoch: { slowK, slowD, kNow, dNow, stochGolden, stochDead, stochLabel },
-    prediction: { predictTitle, predictClass, predictReason, bullScore, bearScore }
-  };
+ const diff = last.close - prev.close;
+ const pct = prev.close > 0 ? (diff / prev.close) * 100 : 0;
+
+ return {
+ stock: stockObj,
+ candles,
+ last,
+ prev,
+ diff,
+ pct,
+ ma: { ma5, ma10, ma20, ma60, ma120, v5, v10, v20, v60, v120, isFullAligned, isShortAligned, maLabel, maBadgeClass },
+ ggc: ggcInfo,
+ channel,
+ obv,
+ volRatio,
+ obvBreakout,
+ obvBreakdown,
+ volObvLabel,
+ stoch: { slowK, slowD, kNow, dNow, stochGolden, stochDead, stochLabel },
+ prediction: { predictTitle, predictClass, predictReason, bullScore, bearScore }
+ };
 }
 
 async function getOrAnalyzeStock(stockObj, forceRefresh = false) {
-  if (!forceRefresh && stockDataCache.has(stockObj.code)) {
-    return stockDataCache.get(stockObj.code);
-  }
-  const seriesObj = await fetchWeeklyStockSeries(stockObj);
-  const analysis = analyzeStockTechnical(stockObj, seriesObj);
-  stockDataCache.set(stockObj.code, analysis);
-  return analysis;
+ if (!forceRefresh && stockDataCache.has(stockObj.code)) {
+ return stockDataCache.get(stockObj.code);
+ }
+ const seriesObj = await fetchWeeklyStockSeries(stockObj);
+ const analysis = analyzeStockTechnical(stockObj, seriesObj);
+ stockDataCache.set(stockObj.code, analysis);
+ return analysis;
 }
 
 async function selectActiveStock(code, forceRefresh = false) {
-  activeStockCode = code;
-  renderWatchlistChips();
-  const stockObj = stockWatchlist.find(s => s.code === code) || KRX_MASTER_STOCKS.find(s => s.code === code);
-  if (!stockObj) return;
+ activeStockCode = code;
+ renderWatchlistChips();
+ const stockObj = stockWatchlist.find(s => s.code === code) || KRX_MASTER_STOCKS.find(s => s.code === code);
+ if (!stockObj) return;
 
-  const analysis = await getOrAnalyzeStock(stockObj, forceRefresh);
-  renderActiveStockSummary(analysis);
-  renderStockDiagnosticsCards(analysis);
-  drawAllStockCharts(analysis);
+ const analysis = await getOrAnalyzeStock(stockObj, forceRefresh);
+ renderActiveStockSummary(analysis);
+ renderStockDiagnosticsCards(analysis);
+ drawAllStockCharts(analysis);
 
-  const now = new Date();
-  const clockEl = document.getElementById('stockSyncClock');
-  if (clockEl) {
-    clockEl.innerText = `최종 갱신: ${now.toTimeString().slice(0, 8)} · ${stockObj.market} 주봉 분석 완료`;
-  }
+ const now = new Date();
+ const clockEl = document.getElementById('stockSyncClock');
+ if (clockEl) {
+ clockEl.innerText = `최종 갱신: ${now.toTimeString().slice(0, 8)} · ${stockObj.market} 주봉 분석 완료`;
+ }
 }
 
 async function refreshActiveStockQuote(showMsg = false) {
-  await selectActiveStock(activeStockCode, true);
-  await renderWatchlistScannerTable(true);
-  if (showMsg) {
-    showStockBanner('선택 종목 및 관심종목 전체의 주봉·이평선·OBV·Stochastic Slow 시그널이 최신화되었습니다.');
-  }
+ await selectActiveStock(activeStockCode, true);
+ await renderWatchlistScannerTable(true);
+ if (showMsg) {
+ showStockBanner('선택 종목 및 관심종목 전체의 주봉·이평선 밀집도·그랜드 골든크로스 시그널이 최신화되었습니다.');
+ }
 }
 
 function renderActiveStockSummary(a) {
-  const s = a.stock;
-  document.getElementById('sqMarketCode').innerHTML = `${getMarketPillHtml(s.market)} &nbsp;종목코드: ${escapeHtml(s.code)}`;
-  document.getElementById('sqNamePrice').innerText = `${s.name} · ${a.last.close.toLocaleString('ko-KR')}원`;
+ const s = a.stock;
+ document.getElementById('sqMarketCode').innerHTML = `${getMarketPillHtml(s.market)} &nbsp;종목코드: ${escapeHtml(s.code)}`;
+ document.getElementById('sqNamePrice').innerText = `${s.name} · ${a.last.close.toLocaleString('ko-KR')}원`;
 
-  const sign = a.diff > 0 ? '▲ +' : (a.diff < 0 ? '▼ -' : '');
-  const cls = a.diff > 0 ? 'up' : (a.diff < 0 ? 'down' : '');
-  document.getElementById('sqChangeInfo').innerHTML =
-    `<span class="${cls}">${sign}${Math.abs(a.diff).toLocaleString('ko-KR')}원 (${a.diff > 0 ? '+' : ''}${a.pct.toFixed(2)}%)</span> · 주간거래량 ${a.last.volume.toLocaleString('ko-KR')}`;
+ const sign = a.diff > 0 ? '▲ +' : (a.diff < 0 ? '▼ -' : '');
+ const cls = a.diff > 0 ? 'up' : (a.diff < 0 ? 'down' : '');
+ document.getElementById('sqChangeInfo').innerHTML =
+ `<span class="${cls}">${sign}${Math.abs(a.diff).toLocaleString('ko-KR')}원 (${a.diff > 0 ? '+' : ''}${a.pct.toFixed(2)}%)</span> · 주간거래량 ${a.last.volume.toLocaleString('ko-KR')}`;
 
-  document.getElementById('sqChannelBounds').innerText =
-    `상단 ${a.channel.upperNow.toLocaleString()} / 하단 ${a.channel.lowerNow.toLocaleString()}`;
-  document.getElementById('sqChannelPosition').innerText =
-    `${a.channel.structureType} · 채널 내 위치 ${a.channel.positionPct.toFixed(1)}%`;
+ document.getElementById('sqChannelBounds').innerText =
+ `상단 ${a.channel.upperNow.toLocaleString()} / 하단 ${a.channel.lowerNow.toLocaleString()}`;
+ document.getElementById('sqChannelPosition').innerText =
+ `${a.channel.structureType} · 채널 내 위치 ${a.channel.positionPct.toFixed(1)}%`;
 
-  const maEl = document.getElementById('sqMaStatus');
-  maEl.innerText = a.ma.maLabel;
-  maEl.style.color = a.ma.isFullAligned ? 'var(--accent-red)' : (a.ma.isShortAligned ? '#fbbf24' : '#38bdf8');
-  document.getElementById('sqMaValues').innerText =
-    `5선 ${Math.round(a.ma.v5).toLocaleString()} / 20선 ${Math.round(a.ma.v20).toLocaleString()} / 120선 ${Math.round(a.ma.v120).toLocaleString()}`;
+ const maEl = document.getElementById('sqMaStatus');
+ maEl.innerText = a.ggc.hasGrandGoldenCross ? `★ ${a.ggc.ggcDetail}` : a.ma.maLabel;
+ maEl.style.color = a.ggc.hasGrandGoldenCross ? '#fde047' : (a.ma.isFullAligned ? 'var(--accent-red)' : (a.ma.isShortAligned ? '#fbbf24' : '#38bdf8'));
+ document.getElementById('sqMaValues').innerText =
+ `이평선 밀집도: ${a.ggc.densityPct.toFixed(2)}% (${a.ggc.densityLabel}) · 5선 ${Math.round(a.ma.v5).toLocaleString()} / 120선 ${Math.round(a.ma.v120).toLocaleString()}`;
 
-  const predEl = document.getElementById('sqPredictHeadline');
-  predEl.innerText = a.prediction.predictTitle;
-  predEl.style.color = a.prediction.predictClass === 'sig-bull' ? 'var(--accent-red)'
-                     : (a.prediction.predictClass === 'sig-bear' ? 'var(--accent-blue)' : '#fbbf24');
-  document.getElementById('sqPredictSub').innerText = `${a.volObvLabel} · Stoch ${a.stoch.stochLabel}`;
+ const predEl = document.getElementById('sqPredictHeadline');
+ predEl.innerText = a.prediction.predictTitle;
+ predEl.style.color = a.prediction.predictClass === 'sig-ggc' ? '#fde047'
+ : (a.prediction.predictClass === 'sig-bull' ? 'var(--accent-red)'
+ : (a.prediction.predictClass === 'sig-bear' ? 'var(--accent-blue)' : '#fbbf24'));
+ document.getElementById('sqPredictSub').innerText = `${a.volObvLabel} · Stoch ${a.stoch.stochLabel}`;
 }
 
 function renderStockDiagnosticsCards(a) {
-  const grid = document.getElementById('stockDiagnosticsGrid');
-  if (!grid) return;
+ const grid = document.getElementById('stockDiagnosticsGrid');
+ if (!grid) return;
 
-  grid.innerHTML = `
-    <div class="signal-card">
-      <h4>
-        <span>① 주봉 상단·하단 연결선 구조 학습</span>
-        <span class="signal-badge sig-warn">${escapeHtml(a.channel.structureType)}</span>
-      </h4>
-      <p class="signal-desc">
-        최근 52주 스윙 고점 연결선(상단 저항)은 <strong>${a.channel.upperNow.toLocaleString()}원</strong>,
-        스윙 저점 연결선(하단 지지)은 <strong>${a.channel.lowerNow.toLocaleString()}원</strong>에 형성되어 있습니다.
-        현재 주가는 채널 폭 대비 <strong>${a.channel.positionPct.toFixed(1)}%</strong> 구간에 위치합니다.
-      </p>
-    </div>
-    <div class="signal-card">
-      <h4>
-        <span>② 5·10·20·60·120 이동평균선 정배열 판독</span>
-        <span class="signal-badge ${a.ma.maBadgeClass}">${a.ma.isFullAligned ? '완전 정배열' : (a.ma.isShortAligned ? '부분 정배열' : '수렴/역배열')}</span>
-      </h4>
-      <p class="signal-desc">
-        5선(<strong>${Math.round(a.ma.v5).toLocaleString()}</strong>) ·
-        10선(<strong>${Math.round(a.ma.v10).toLocaleString()}</strong>) ·
-        20선(<strong>${Math.round(a.ma.v20).toLocaleString()}</strong>) ·
-        60선(<strong>${Math.round(a.ma.v60).toLocaleString()}</strong>) ·
-        120선(<strong>${Math.round(a.ma.v120).toLocaleString()}</strong>) 구조로
-        <strong>${escapeHtml(a.ma.maLabel)}</strong> 상태입니다.
-      </p>
-    </div>
-    <div class="signal-card">
-      <h4>
-        <span>③ 거래량 &amp; OBV 선행 매집·분산</span>
-        <span class="signal-badge ${a.obvBreakout ? 'sig-bull' : (a.obvBreakdown ? 'sig-bear' : 'sig-neutral')}">${a.obvBreakout ? 'OBV 선행돌파' : (a.obvBreakdown ? 'OBV 이탈경고' : '매집관찰')}</span>
-      </h4>
-      <p class="signal-desc">
-        20주 평균 거래량 대비 현재 거래량 비율은 <strong>${a.volRatio.toFixed(0)}%</strong>이며,
-        <strong>${escapeHtml(a.volObvLabel)}</strong> 흐름을 보여 주가보다 한발 앞선 수급 방향을 나타냅니다.
-      </p>
-    </div>
-    <div class="signal-card">
-      <h4>
-        <span>④ Stochastic Slow 돌파·이탈 선행 예측</span>
-        <span class="signal-badge ${a.prediction.predictClass}">${escapeHtml(a.prediction.predictTitle)}</span>
-      </h4>
-      <p class="signal-desc">${escapeHtml(a.prediction.predictReason)}</p>
-    </div>
-  `;
+ grid.innerHTML = `
+ <div class="signal-card">
+ <h4>
+ <span>① 주봉 상단·하단 연결선 구조 학습</span>
+ <span class="signal-badge sig-warn">${escapeHtml(a.channel.structureType)}</span>
+ </h4>
+ <p class="signal-desc">
+ 최근 52주 스윙 고점 연결선(상단 저항)은 <strong>${a.channel.upperNow.toLocaleString()}원</strong>,
+ 스윙 저점 연결선(하단 지지)은 <strong>${a.channel.lowerNow.toLocaleString()}원</strong>에 형성되어 있습니다.
+ 현재 주가는 채널 폭 대비 <strong>${a.channel.positionPct.toFixed(1)}%</strong> 구간에 위치합니다.
+ </p>
+ </div>
+ <div class="signal-card">
+ <h4>
+ <span>② 5·10·20·60·120 밀집도 &amp; 그랜드 GC</span>
+ <span class="signal-badge ${a.ggc.hasGrandGoldenCross ? 'sig-ggc' : a.ggc.densityBadgeClass}">밀집도 ${a.ggc.densityPct.toFixed(2)}%</span>
+ </h4>
+ <p class="signal-desc">
+ 5선(<strong>${Math.round(a.ma.v5).toLocaleString()}</strong>) ·
+ 10선(<strong>${Math.round(a.ma.v10).toLocaleString()}</strong>) ·
+ 20선(<strong>${Math.round(a.ma.v20).toLocaleString()}</strong>) ·
+ 60선(<strong>${Math.round(a.ma.v60).toLocaleString()}</strong>) ·
+ 120선(<strong>${Math.round(a.ma.v120).toLocaleString()}</strong>) 이격 폭은 <strong>${a.ggc.densityPct.toFixed(2)}%</strong>이며,
+ 그랜드 골든크로스 상태는 <strong>${escapeHtml(a.ggc.ggcDetail)}</strong>입니다.
+ </p>
+ </div>
+ <div class="signal-card">
+ <h4>
+ <span>③ 거래량 &amp; OBV 선행 매집·분산</span>
+ <span class="signal-badge ${a.obvBreakout ? 'sig-bull' : (a.obvBreakdown ? 'sig-bear' : 'sig-neutral')}">${a.obvBreakout ? 'OBV 선행돌파' : (a.obvBreakdown ? 'OBV 이탈경고' : '매집관찰')}</span>
+ </h4>
+ <p class="signal-desc">
+ 20주 평균 거래량 대비 현재 거래량 비율은 <strong>${a.volRatio.toFixed(0)}%</strong>이며,
+ <strong>${escapeHtml(a.volObvLabel)}</strong> 흐름을 보여 주가보다 한발 앞선 수급 방향을 나타냅니다.
+ </p>
+ </div>
+ <div class="signal-card">
+ <h4>
+ <span>④ Stochastic Slow 돌파·이탈 선행 예측</span>
+ <span class="signal-badge ${a.prediction.predictClass}">${escapeHtml(a.prediction.predictTitle)}</span>
+ </h4>
+ <p class="signal-desc">${escapeHtml(a.prediction.predictReason)}</p>
+ </div>
+ `;
 }
 
 function redrawStockCharts() {
-  const analysis = stockDataCache.get(activeStockCode);
-  if (analysis) drawAllStockCharts(analysis);
+ const analysis = stockDataCache.get(activeStockCode);
+ if (analysis) drawAllStockCharts(analysis);
 }
 
 function setupHiDpiCanvas(canvas) {
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const width = Math.max(320, Math.floor(rect.width || 1180));
-  const height = Number(canvas.getAttribute('height')) || 300;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-  return { ctx, width, height };
+ const dpr = window.devicePixelRatio || 1;
+ const rect = canvas.getBoundingClientRect();
+ const width = Math.max(320, Math.floor(rect.width || 1180));
+ const height = Number(canvas.getAttribute('height')) || 300;
+ canvas.width = width * dpr;
+ canvas.height = height * dpr;
+ const ctx = canvas.getContext('2d');
+ ctx.scale(dpr, dpr);
+ return { ctx, width, height };
 }
 
 function drawAllStockCharts(analysis) {
-  const rangeWeeks = parseInt(document.getElementById('weeklyRangeSelect')?.value || '80', 10);
-  const totalLen = analysis.candles.length;
-  const startIdx = Math.max(0, totalLen - rangeWeeks);
-  const visibleCandles = analysis.candles.slice(startIdx);
-  const m = visibleCandles.length;
-  if (m === 0) return;
+ const rangeWeeks = parseInt(document.getElementById('weeklyRangeSelect')?.value || '80', 10);
+ const totalLen = analysis.candles.length;
+ const startIdx = Math.max(0, totalLen - rangeWeeks);
+ const visibleCandles = analysis.candles.slice(startIdx);
+ const m = visibleCandles.length;
+ if (m === 0) return;
 
-  const padL = 14, padR = 74, padT = 16, padB = 22;
+ const padL = 14, padR = 74, padT = 16, padB = 22;
 
-  // 1. 주봉 캔들 + 5/10/20/60/120 이평선 + 상단/하단 추세선
-  const cCanvas = document.getElementById('candleCanvas');
-  if (!cCanvas) return;
-  const { ctx: cCtx, width: W, height: H1 } = setupHiDpiCanvas(cCanvas);
-  const plotW = W - padL - padR;
-  const plotH1 = H1 - padT - padB;
+ const cCanvas = document.getElementById('candleCanvas');
+ if (!cCanvas) return;
+ const { ctx: cCtx, width: W, height: H1 } = setupHiDpiCanvas(cCanvas);
+ const plotW = W - padL - padR;
+ const plotH1 = H1 - padT - padB;
 
-  const showMa5 = document.getElementById('chkMa5')?.checked;
-  const showMa10 = document.getElementById('chkMa10')?.checked;
-  const showMa20 = document.getElementById('chkMa20')?.checked;
-  const showMa60 = document.getElementById('chkMa60')?.checked;
-  const showMa120 = document.getElementById('chkMa120')?.checked;
-  const showCh = document.getElementById('chkChannel')?.checked;
+ const showMa5 = document.getElementById('chkMa5')?.checked;
+ const showMa10 = document.getElementById('chkMa10')?.checked;
+ const showMa20 = document.getElementById('chkMa20')?.checked;
+ const showMa60 = document.getElementById('chkMa60')?.checked;
+ const showMa120 = document.getElementById('chkMa120')?.checked;
+ const showCh = document.getElementById('chkChannel')?.checked;
 
-  let minP = Infinity, maxP = -Infinity;
-  for (let i = 0; i < m; i++) {
-    const gIdx = startIdx + i;
-    const c = visibleCandles[i];
-    if (c.low < minP) minP = c.low;
-    if (c.high > maxP) maxP = c.high;
-    if (showMa5 && analysis.ma.ma5[gIdx]) { minP = Math.min(minP, analysis.ma.ma5[gIdx]); maxP = Math.max(maxP, analysis.ma.ma5[gIdx]); }
-    if (showMa10 && analysis.ma.ma10[gIdx]) { minP = Math.min(minP, analysis.ma.ma10[gIdx]); maxP = Math.max(maxP, analysis.ma.ma10[gIdx]); }
-    if (showMa20 && analysis.ma.ma20[gIdx]) { minP = Math.min(minP, analysis.ma.ma20[gIdx]); maxP = Math.max(maxP, analysis.ma.ma20[gIdx]); }
-    if (showMa60 && analysis.ma.ma60[gIdx]) { minP = Math.min(minP, analysis.ma.ma60[gIdx]); maxP = Math.max(maxP, analysis.ma.ma60[gIdx]); }
-    if (showMa120 && analysis.ma.ma120[gIdx]) { minP = Math.min(minP, analysis.ma.ma120[gIdx]); maxP = Math.max(maxP, analysis.ma.ma120[gIdx]); }
-    if (showCh) {
-      const uY = analysis.channel.upperLine.slope * gIdx + analysis.channel.upperLine.intercept;
-      const lY = analysis.channel.lowerLine.slope * gIdx + analysis.channel.lowerLine.intercept;
-      minP = Math.min(minP, lY);
-      maxP = Math.max(maxP, uY);
-    }
-  }
-  const pMargin = (maxP - minP) * 0.06 || 100;
-  minP -= pMargin;
-  maxP += pMargin;
-  const yOfPrice = p => padT + ((maxP - p) / (maxP - minP)) * plotH1;
-  const stepX = plotW / m;
-  const xOfIdx = i => padL + (i + 0.5) * stepX;
+ let minP = Infinity, maxP = -Infinity;
+ for (let i = 0; i < m; i++) {
+ const gIdx = startIdx + i;
+ const c = visibleCandles[i];
+ if (c.low < minP) minP = c.low;
+ if (c.high > maxP) maxP = c.high;
+ if (showMa5 && analysis.ma.ma5[gIdx]) { minP = Math.min(minP, analysis.ma.ma5[gIdx]); maxP = Math.max(maxP, analysis.ma.ma5[gIdx]); }
+ if (showMa10 && analysis.ma.ma10[gIdx]) { minP = Math.min(minP, analysis.ma.ma10[gIdx]); maxP = Math.max(maxP, analysis.ma.ma10[gIdx]); }
+ if (showMa20 && analysis.ma.ma20[gIdx]) { minP = Math.min(minP, analysis.ma.ma20[gIdx]); maxP = Math.max(maxP, analysis.ma.ma20[gIdx]); }
+ if (showMa60 && analysis.ma.ma60[gIdx]) { minP = Math.min(minP, analysis.ma.ma60[gIdx]); maxP = Math.max(maxP, analysis.ma.ma60[gIdx]); }
+ if (showMa120 && analysis.ma.ma120[gIdx]) { minP = Math.min(minP, analysis.ma.ma120[gIdx]); maxP = Math.max(maxP, analysis.ma.ma120[gIdx]); }
+ if (showCh) {
+ const uY = analysis.channel.upperLine.slope * gIdx + analysis.channel.upperLine.intercept;
+ const lY = analysis.channel.lowerLine.slope * gIdx + analysis.channel.lowerLine.intercept;
+ minP = Math.min(minP, lY);
+ maxP = Math.max(maxP, uY);
+ }
+ }
+ const pMargin = (maxP - minP) * 0.06 || 100;
+ minP -= pMargin;
+ maxP += pMargin;
+ const yOfPrice = p => padT + ((maxP - p) / (maxP - minP)) * plotH1;
+ const stepX = plotW / m;
+ const xOfIdx = i => padL + (i + 0.5) * stepX;
 
-  // 배경 그리드 & 우측 가격 축
-  cCtx.clearRect(0, 0, W, H1);
-  cCtx.strokeStyle = '#1e293b';
-  cCtx.lineWidth = 1;
-  cCtx.fillStyle = '#94a3b8';
-  cCtx.font = '11px sans-serif';
-  for (let g = 0; g <= 4; g++) {
-    const val = minP + ((maxP - minP) * g) / 4;
-    const y = yOfPrice(val);
-    cCtx.beginPath();
-    cCtx.moveTo(padL, y);
-    cCtx.lineTo(W - padR, y);
-    cCtx.stroke();
-    cCtx.fillText(Math.round(val).toLocaleString(), W - padR + 6, y + 4);
-  }
+ cCtx.clearRect(0, 0, W, H1);
+ cCtx.strokeStyle = '#1e293b';
+ cCtx.lineWidth = 1;
+ cCtx.fillStyle = '#94a3b8';
+ cCtx.font = '11px sans-serif';
+ for (let g = 0; g <= 4; g++) {
+ const val = minP + ((maxP - minP) * g) / 4;
+ const y = yOfPrice(val);
+ cCtx.beginPath();
+ cCtx.moveTo(padL, y);
+ cCtx.lineTo(W - padR, y);
+ cCtx.stroke();
+ cCtx.fillText(Math.round(val).toLocaleString(), W - padR + 6, y + 4);
+ }
 
-  // 주봉 상단·하단 연결선 (채널 구조 음영 + 추세선)
-  if (showCh) {
-    const u0 = analysis.channel.upperLine.slope * startIdx + analysis.channel.upperLine.intercept;
-    const u1 = analysis.channel.upperLine.slope * (startIdx + m - 1) + analysis.channel.upperLine.intercept;
-    const l0 = analysis.channel.lowerLine.slope * startIdx + analysis.channel.lowerLine.intercept;
-    const l1 = analysis.channel.lowerLine.slope * (startIdx + m - 1) + analysis.channel.lowerLine.intercept;
+ if (showCh) {
+ const u0 = analysis.channel.upperLine.slope * startIdx + analysis.channel.upperLine.intercept;
+ const u1 = analysis.channel.upperLine.slope * (startIdx + m - 1) + analysis.channel.upperLine.intercept;
+ const l0 = analysis.channel.lowerLine.slope * startIdx + analysis.channel.lowerLine.intercept;
+ const l1 = analysis.channel.lowerLine.slope * (startIdx + m - 1) + analysis.channel.lowerLine.intercept;
 
-    cCtx.save();
-    cCtx.fillStyle = 'rgba(251, 191, 36, 0.06)';
-    cCtx.beginPath();
-    cCtx.moveTo(xOfIdx(0), yOfPrice(u0));
-    cCtx.lineTo(xOfIdx(m - 1), yOfPrice(u1));
-    cCtx.lineTo(xOfIdx(m - 1), yOfPrice(l1));
-    cCtx.lineTo(xOfIdx(0), yOfPrice(l0));
-    cCtx.closePath();
-    cCtx.fill();
+ cCtx.save();
+ cCtx.fillStyle = 'rgba(251, 191, 36, 0.06)';
+ cCtx.beginPath();
+ cCtx.moveTo(xOfIdx(0), yOfPrice(u0));
+ cCtx.lineTo(xOfIdx(m - 1), yOfPrice(u1));
+ cCtx.lineTo(xOfIdx(m - 1), yOfPrice(l1));
+ cCtx.lineTo(xOfIdx(0), yOfPrice(l0));
+ cCtx.closePath();
+ cCtx.fill();
 
-    cCtx.setLineDash([6, 4]);
-    cCtx.lineWidth = 1.8;
-    // 상단 저항 연결선 (빨강/주황)
-    cCtx.strokeStyle = '#f87171';
-    cCtx.beginPath();
-    cCtx.moveTo(xOfIdx(0), yOfPrice(u0));
-    cCtx.lineTo(xOfIdx(m - 1), yOfPrice(u1));
-    cCtx.stroke();
+ cCtx.setLineDash([6, 4]);
+ cCtx.lineWidth = 1.8;
+ cCtx.strokeStyle = '#f87171';
+ cCtx.beginPath();
+ cCtx.moveTo(xOfIdx(0), yOfPrice(u0));
+ cCtx.lineTo(xOfIdx(m - 1), yOfPrice(u1));
+ cCtx.stroke();
 
-    // 하단 지지 연결선 (하늘색)
-    cCtx.strokeStyle = '#38bdf8';
-    cCtx.beginPath();
-    cCtx.moveTo(xOfIdx(0), yOfPrice(l0));
-    cCtx.lineTo(xOfIdx(m - 1), yOfPrice(l1));
-    cCtx.stroke();
-    cCtx.restore();
-  }
+ cCtx.strokeStyle = '#38bdf8';
+ cCtx.beginPath();
+ cCtx.moveTo(xOfIdx(0), yOfPrice(l0));
+ cCtx.lineTo(xOfIdx(m - 1), yOfPrice(l1));
+ cCtx.stroke();
+ cCtx.restore();
+ }
 
-  // 일본식 캔들차트 (양봉: 빨강 #ef4444, 음봉: 파랑 #3b82f6)
-  const bodyW = Math.max(3, Math.min(12, stepX * 0.64));
-  for (let i = 0; i < m; i++) {
-    const c = visibleCandles[i];
-    const x = xOfIdx(i);
-    const isBull = c.close >= c.open;
-    const color = isBull ? '#ef4444' : '#3b82f6';
+ const bodyW = Math.max(3, Math.min(12, stepX * 0.64));
+ for (let i = 0; i < m; i++) {
+ const c = visibleCandles[i];
+ const x = xOfIdx(i);
+ const isBull = c.close >= c.open;
+ const color = isBull ? '#ef4444' : '#3b82f6';
 
-    cCtx.strokeStyle = color;
-    cCtx.lineWidth = 1.2;
-    cCtx.beginPath();
-    cCtx.moveTo(x, yOfPrice(c.high));
-    cCtx.lineTo(x, yOfPrice(c.low));
-    cCtx.stroke();
+ cCtx.strokeStyle = color;
+ cCtx.lineWidth = 1.2;
+ cCtx.beginPath();
+ cCtx.moveTo(x, yOfPrice(c.high));
+ cCtx.lineTo(x, yOfPrice(c.low));
+ cCtx.stroke();
 
-    const yOpen = yOfPrice(c.open);
-    const yClose = yOfPrice(c.close);
-    const topY = Math.min(yOpen, yClose);
-    const boxH = Math.max(2, Math.abs(yClose - yOpen));
-    cCtx.fillStyle = color;
-    cCtx.fillRect(x - bodyW / 2, topY, bodyW, boxH);
-  }
+ const yOpen = yOfPrice(c.open);
+ const yClose = yOfPrice(c.close);
+ const topY = Math.min(yOpen, yClose);
+ const boxH = Math.max(2, Math.abs(yClose - yOpen));
+ cCtx.fillStyle = color;
+ cCtx.fillRect(x - bodyW / 2, topY, bodyW, boxH);
+ }
 
-  // 이동평균선 그리기 헬퍼
-  function drawLineSeries(arr, color, width = 1.5) {
-    cCtx.save();
-    cCtx.strokeStyle = color;
-    cCtx.lineWidth = width;
-    cCtx.beginPath();
-    let started = false;
-    for (let i = 0; i < m; i++) {
-      const val = arr[startIdx + i];
-      if (val !== null && isFinite(val)) {
-        const x = xOfIdx(i);
-        const y = yOfPrice(val);
-        if (!started) { cCtx.moveTo(x, y); started = true; }
-        else cCtx.lineTo(x, y);
-      }
-    }
-    cCtx.stroke();
-    cCtx.restore();
-  }
+ function drawLineSeries(arr, color, width = 1.5) {
+ cCtx.save();
+ cCtx.strokeStyle = color;
+ cCtx.lineWidth = width;
+ cCtx.beginPath();
+ let started = false;
+ for (let i = 0; i < m; i++) {
+ const val = arr[startIdx + i];
+ if (val !== null && isFinite(val)) {
+ const x = xOfIdx(i);
+ const y = yOfPrice(val);
+ if (!started) { cCtx.moveTo(x, y); started = true; }
+ else cCtx.lineTo(x, y);
+ }
+ }
+ cCtx.stroke();
+ cCtx.restore();
+ }
 
-  if (showMa120) drawLineSeries(analysis.ma.ma120, '#c084fc', 1.8);
-  if (showMa60) drawLineSeries(analysis.ma.ma60, '#38bdf8', 1.6);
-  if (showMa20) drawLineSeries(analysis.ma.ma20, '#4ade80', 1.6);
-  if (showMa10) drawLineSeries(analysis.ma.ma10, '#fbbf24', 1.4);
-  if (showMa5) drawLineSeries(analysis.ma.ma5, '#f43f5e', 1.4);
+ if (showMa120) drawLineSeries(analysis.ma.ma120, '#c084fc', 1.8);
+ if (showMa60) drawLineSeries(analysis.ma.ma60, '#38bdf8', 1.6);
+ if (showMa20) drawLineSeries(analysis.ma.ma20, '#4ade80', 1.6);
+ if (showMa10) drawLineSeries(analysis.ma.ma10, '#fbbf24', 1.4);
+ if (showMa5) drawLineSeries(analysis.ma.ma5, '#f43f5e', 1.4);
 
-  // X축 주간 날짜 눈금
-  cCtx.fillStyle = '#94a3b8';
-  cCtx.font = '10px sans-serif';
-  const labelEvery = Math.max(1, Math.floor(m / 7));
-  for (let i = 0; i < m; i += labelEvery) {
-    cCtx.fillText(visibleCandles[i].date.slice(2), xOfIdx(i) - 22, H1 - 6);
-  }
+ if (analysis.ggc.hasGrandGoldenCross && analysis.ggc.ggcWeeksAgo !== null) {
+ const ggcGlobalIdx = totalLen - 1 - analysis.ggc.ggcWeeksAgo;
+ const visIdx = ggcGlobalIdx - startIdx;
+ if (visIdx >= 0 && visIdx < m) {
+ const gx = xOfIdx(visIdx);
+ const gy = yOfPrice(visibleCandles[visIdx].low) + 16;
+ cCtx.save();
+ cCtx.fillStyle = '#fde047';
+ cCtx.font = 'bold 12px sans-serif';
+ cCtx.textAlign = 'center';
+ cCtx.fillText('★그랜드GC', gx, Math.min(H1 - 24, gy));
+ cCtx.restore();
+ }
+ }
 
-  // 2. 거래량 & OBV 차트
-  const vCanvas = document.getElementById('volObvCanvas');
-  const { ctx: vCtx, height: H2 } = setupHiDpiCanvas(vCanvas);
-  const plotH2 = H2 - 22;
-  vCtx.clearRect(0, 0, W, H2);
+ cCtx.fillStyle = '#94a3b8';
+ cCtx.font = '10px sans-serif';
+ const labelEvery = Math.max(1, Math.floor(m / 7));
+ for (let i = 0; i < m; i += labelEvery) {
+ cCtx.fillText(visibleCandles[i].date.slice(2), xOfIdx(i) - 22, H1 - 6);
+ }
 
-  const maxVol = Math.max(...visibleCandles.map(c => c.volume), 1);
-  const visObv = analysis.obv.slice(startIdx);
-  const minObv = Math.min(...visObv);
-  const maxObv = Math.max(...visObv);
-  const obvSpan = Math.max(1, maxObv - minObv);
+ const vCanvas = document.getElementById('volObvCanvas');
+ const { ctx: vCtx, height: H2 } = setupHiDpiCanvas(vCanvas);
+ const plotH2 = H2 - 22;
+ vCtx.clearRect(0, 0, W, H2);
 
-  for (let i = 0; i < m; i++) {
-    const c = visibleCandles[i];
-    const x = xOfIdx(i);
-    const barH = (c.volume / maxVol) * (plotH2 - 8);
-    vCtx.fillStyle = c.close >= c.open ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.55)';
-    vCtx.fillRect(x - bodyW / 2, H2 - 8 - barH, bodyW, barH);
-  }
+ const maxVol = Math.max(...visibleCandles.map(c => c.volume), 1);
+ const visObv = analysis.obv.slice(startIdx);
+ const minObv = Math.min(...visObv);
+ const maxObv = Math.max(...visObv);
+ const obvSpan = Math.max(1, maxObv - minObv);
 
-  // OBV 오버레이 라인 (노란색)
-  vCtx.strokeStyle = '#fbbf24';
-  vCtx.lineWidth = 2;
-  vCtx.beginPath();
-  for (let i = 0; i < m; i++) {
-    const x = xOfIdx(i);
-    const y = 10 + ((maxObv - visObv[i]) / obvSpan) * (plotH2 - 12);
-    if (i === 0) vCtx.moveTo(x, y);
-    else vCtx.lineTo(x, y);
-  }
-  vCtx.stroke();
-  vCtx.fillStyle = '#fbbf24';
-  vCtx.font = '11px sans-serif';
-  vCtx.fillText('OBV 추세', W - padR + 6, 22);
-  vCtx.fillStyle = '#94a3b8';
-  vCtx.fillText(`최대 ${(maxVol / 1000).toFixed(0)}K`, W - padR + 6, H2 - 12);
+ for (let i = 0; i < m; i++) {
+ const c = visibleCandles[i];
+ const x = xOfIdx(i);
+ const barH = (c.volume / maxVol) * (plotH2 - 8);
+ vCtx.fillStyle = c.close >= c.open ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.55)';
+ vCtx.fillRect(x - bodyW / 2, H2 - 8 - barH, bodyW, barH);
+ }
 
-  // 3. Stochastic Slow (12, 5, 5) 차트
-  const sCanvas = document.getElementById('stochCanvas');
-  const { ctx: sCtx, height: H3 } = setupHiDpiCanvas(sCanvas);
-  const plotH3 = H3 - 20;
-  sCtx.clearRect(0, 0, W, H3);
-  const yOfStoch = v => 10 + ((100 - v) / 100) * plotH3;
+ vCtx.strokeStyle = '#fbbf24';
+ vCtx.lineWidth = 2;
+ vCtx.beginPath();
+ for (let i = 0; i < m; i++) {
+ const x = xOfIdx(i);
+ const y = 10 + ((maxObv - visObv[i]) / obvSpan) * (plotH2 - 12);
+ if (i === 0) vCtx.moveTo(x, y);
+ else vCtx.lineTo(x, y);
+ }
+ vCtx.stroke();
+ vCtx.fillStyle = '#fbbf24';
+ vCtx.font = '11px sans-serif';
+ vCtx.fillText('OBV 추세', W - padR + 6, 22);
+ vCtx.fillStyle = '#94a3b8';
+ vCtx.fillText(`최대 ${(maxVol / 1000).toFixed(0)}K`, W - padR + 6, H2 - 12);
 
-  // 80 과매수 / 20 과매도 기준선
-  [80, 50, 20].forEach(lvl => {
-    const y = yOfStoch(lvl);
-    sCtx.save();
-    sCtx.strokeStyle = lvl === 50 ? '#1e293b' : '#475569';
-    if (lvl !== 50) sCtx.setLineDash([4, 4]);
-    sCtx.beginPath();
-    sCtx.moveTo(padL, y);
-    sCtx.lineTo(W - padR, y);
-    sCtx.stroke();
-    sCtx.restore();
-    sCtx.fillStyle = '#94a3b8';
-    sCtx.font = '10px sans-serif';
-    sCtx.fillText(String(lvl), W - padR + 8, y + 3);
-  });
+ const sCanvas = document.getElementById('stochCanvas');
+ const { ctx: sCtx, height: H3 } = setupHiDpiCanvas(sCanvas);
+ const plotH3 = H3 - 20;
+ sCtx.clearRect(0, 0, W, H3);
+ const yOfStoch = v => 10 + ((100 - v) / 100) * plotH3;
 
-  function drawStochLine(arr, color) {
-    sCtx.strokeStyle = color;
-    sCtx.lineWidth = 1.7;
-    sCtx.beginPath();
-    let started = false;
-    for (let i = 0; i < m; i++) {
-      const val = arr[startIdx + i];
-      if (val !== null && isFinite(val)) {
-        const x = xOfIdx(i);
-        const y = yOfStoch(val);
-        if (!started) { sCtx.moveTo(x, y); started = true; }
-        else sCtx.lineTo(x, y);
-      }
-    }
-    sCtx.stroke();
-  }
-  drawStochLine(analysis.stoch.slowK, '#f43f5e'); // %K 빨강
-  drawStochLine(analysis.stoch.slowD, '#38bdf8'); // %D 하늘
-  sCtx.fillStyle = '#f43f5e';
-  sCtx.fillText('%K(12,5)', W - padR + 28, yOfStoch(80) + 3);
-  sCtx.fillStyle = '#38bdf8';
-  sCtx.fillText('%D(5)', W - padR + 28, yOfStoch(20) + 3);
+ [80, 50, 20].forEach(lvl => {
+ const y = yOfStoch(lvl);
+ sCtx.save();
+ sCtx.strokeStyle = lvl === 50 ? '#1e293b' : '#475569';
+ if (lvl !== 50) sCtx.setLineDash([4, 4]);
+ sCtx.beginPath();
+ sCtx.moveTo(padL, y);
+ sCtx.lineTo(W - padR, y);
+ sCtx.stroke();
+ sCtx.restore();
+ sCtx.fillStyle = '#94a3b8';
+ sCtx.font = '10px sans-serif';
+ sCtx.fillText(String(lvl), W - padR + 8, y + 3);
+ });
 
-  lastRenderedChartState = { analysis, startIdx, visibleCandles, padL, stepX };
+ function drawStochLine(arr, color) {
+ sCtx.strokeStyle = color;
+ sCtx.lineWidth = 1.7;
+ sCtx.beginPath();
+ let started = false;
+ for (let i = 0; i < m; i++) {
+ const val = arr[startIdx + i];
+ if (val !== null && isFinite(val)) {
+ const x = xOfIdx(i);
+ const y = yOfStoch(val);
+ if (!started) { sCtx.moveTo(x, y); started = true; }
+ else sCtx.lineTo(x, y);
+ }
+ }
+ sCtx.stroke();
+ }
+ drawStochLine(analysis.stoch.slowK, '#f43f5e');
+ drawStochLine(analysis.stoch.slowD, '#38bdf8');
+ sCtx.fillStyle = '#f43f5e';
+ sCtx.fillText('%K(12,5)', W - padR + 28, yOfStoch(80) + 3);
+ sCtx.fillStyle = '#38bdf8';
+ sCtx.fillText('%D(5)', W - padR + 28, yOfStoch(20) + 3);
+
+ lastRenderedChartState = { analysis, startIdx, visibleCandles, padL, stepX };
 }
 
 function bindStockCanvasHover() {
-  ['candleCanvas', 'volObvCanvas', 'stochCanvas'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el || el.dataset.hoverBound === '1') return;
-    el.dataset.hoverBound = '1';
-    el.addEventListener('mousemove', evt => {
-      if (!lastRenderedChartState) return;
-      const { analysis, startIdx, visibleCandles, padL, stepX } = lastRenderedChartState;
-      const rect = el.getBoundingClientRect();
-      const relX = evt.clientX - rect.left - padL;
-      const idx = Math.max(0, Math.min(visibleCandles.length - 1, Math.floor(relX / stepX)));
-      const gIdx = startIdx + idx;
-      const c = visibleCandles[idx];
-      if (!c) return;
+ ['candleCanvas', 'volObvCanvas', 'stochCanvas'].forEach(id => {
+ const el = document.getElementById(id);
+ if (!el || el.dataset.hoverBound === '1') return;
+ el.dataset.hoverBound = '1';
+ el.addEventListener('mousemove', evt => {
+ if (!lastRenderedChartState) return;
+ const { analysis, startIdx, visibleCandles, padL, stepX } = lastRenderedChartState;
+ const rect = el.getBoundingClientRect();
+ const relX = evt.clientX - rect.left - padL;
+ const idx = Math.max(0, Math.min(visibleCandles.length - 1, Math.floor(relX / stepX)));
+ const gIdx = startIdx + idx;
+ const c = visibleCandles[idx];
+ if (!c) return;
 
-      const m5 = analysis.ma.ma5[gIdx] ? Math.round(analysis.ma.ma5[gIdx]).toLocaleString() : '-';
-      const m20 = analysis.ma.ma20[gIdx] ? Math.round(analysis.ma.ma20[gIdx]).toLocaleString() : '-';
-      const m60 = analysis.ma.ma60[gIdx] ? Math.round(analysis.ma.ma60[gIdx]).toLocaleString() : '-';
-      const m120 = analysis.ma.ma120[gIdx] ? Math.round(analysis.ma.ma120[gIdx]).toLocaleString() : '-';
+ const m5 = analysis.ma.ma5[gIdx] ? Math.round(analysis.ma.ma5[gIdx]).toLocaleString() : '-';
+ const m20 = analysis.ma.ma20[gIdx] ? Math.round(analysis.ma.ma20[gIdx]).toLocaleString() : '-';
+ const m60 = analysis.ma.ma60[gIdx] ? Math.round(analysis.ma.ma60[gIdx]).toLocaleString() : '-';
+ const m120 = analysis.ma.ma120[gIdx] ? Math.round(analysis.ma.ma120[gIdx]).toLocaleString() : '-';
 
-      document.getElementById('hoverCandleInfo').innerText =
-        `[${c.date}] 시가 ${c.open.toLocaleString()} · 고가 ${c.high.toLocaleString()} · 저가 ${c.low.toLocaleString()} · 종가 ${c.close.toLocaleString()} | 5선:${m5} · 20선:${m20} · 60선:${m60} · 120선:${m120}`;
+ document.getElementById('hoverCandleInfo').innerText =
+ `[${c.date}] 시가 ${c.open.toLocaleString()} · 고가 ${c.high.toLocaleString()} · 저가 ${c.low.toLocaleString()} · 종가 ${c.close.toLocaleString()} | 5선:${m5} · 20선:${m20} · 60선:${m60} · 120선:${m120}`;
 
-      const obvVal = analysis.obv[gIdx] ?? 0;
-      document.getElementById('hoverVolObvInfo').innerText =
-        `[${c.date}] 주간 거래량: ${c.volume.toLocaleString()}주 · 누적 OBV: ${obvVal.toLocaleString()}`;
+ const obvVal = analysis.obv[gIdx] ?? 0;
+ document.getElementById('hoverVolObvInfo').innerText =
+ `[${c.date}] 주간 거래량: ${c.volume.toLocaleString()}주 · 누적 OBV: ${obvVal.toLocaleString()}`;
 
-      const sk = analysis.stoch.slowK[gIdx];
-      const sd = analysis.stoch.slowD[gIdx];
-      document.getElementById('hoverStochInfo').innerText =
-        `[${c.date}] Stochastic Slow %K: ${sk !== null ? sk.toFixed(2) : '-'} · %D: ${sd !== null ? sd.toFixed(2) : '-'}`;
-    });
-  });
+ const sk = analysis.stoch.slowK[gIdx];
+ const sd = analysis.stoch.slowD[gIdx];
+ document.getElementById('hoverStochInfo').innerText =
+ `[${c.date}] Stochastic Slow %K: ${sk !== null ? sk.toFixed(2) : '-'} · %D: ${sd !== null ? sd.toFixed(2) : '-'}`;
+ });
+ });
+}
+
+function resetScannerFilters() {
+ const mktEl = document.getElementById('scannerMarketFilter');
+ const denEl = document.getElementById('scannerDensityFilter');
+ const ggcEl = document.getElementById('chkGrandGoldenCrossOnly');
+ const alignEl = document.getElementById('chkFullAlignedOnly');
+ const sortEl = document.getElementById('scannerSortBy');
+ if (mktEl) mktEl.value = 'ALL';
+ if (denEl) denEl.value = 'ALL';
+ if (ggcEl) ggcEl.checked = false;
+ if (alignEl) alignEl.checked = false;
+ if (sortEl) sortEl.value = 'DEFAULT';
+ renderWatchlistScannerTable(false);
 }
 
 async function renderWatchlistScannerTable(forceRefresh = false) {
-  const tbody = document.getElementById('watchlistScannerBody');
-  if (!tbody) return;
+ const tbody = document.getElementById('watchlistScannerBody');
+ if (!tbody) return;
 
-  const analyses = await Promise.all(
-    stockWatchlist.map(s => getOrAnalyzeStock(s, forceRefresh))
-  );
+ const allAnalyses = await Promise.all(
+ stockWatchlist.map(s => getOrAnalyzeStock(s, forceRefresh))
+ );
 
-  tbody.innerHTML = analyses.map(a => {
-    const s = a.stock;
-    const isUp = a.diff > 0;
-    const isDown = a.diff < 0;
-    const chgCls = isUp ? 'up' : (isDown ? 'down' : '');
-    const sign = isUp ? '+' : '';
-    return `
-      <tr style="cursor:pointer;" onclick="selectActiveStock('${escapeHtml(s.code)}')">
-        <td>${getMarketPillHtml(s.market)}</td>
-        <td>${escapeHtml(s.code)}</td>
-        <td><strong>${escapeHtml(s.name)}</strong></td>
-        <td><strong>${a.last.close.toLocaleString('ko-KR')}원</strong></td>
-        <td class="${chgCls}">${sign}${a.pct.toFixed(2)}%</td>
-        <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.channel.structureType)} (${a.channel.positionPct.toFixed(0)}%)</td>
-        <td style="text-align:center;"><span class="signal-badge ${a.ma.maBadgeClass}">${escapeHtml(a.ma.maLabel)}</span></td>
-        <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.volObvLabel)}</td>
-        <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.stoch.stochLabel)}</td>
-        <td style="text-align:center;"><span class="signal-badge ${a.prediction.predictClass}">${escapeHtml(a.prediction.predictTitle)}</span></td>
-        <td style="text-align:center; white-space:nowrap;">
-          <button type="button" onclick="selectActiveStock('${escapeHtml(s.code)}')" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">차트보기</button>
-          <button type="button" onclick="removeStockFromWatchlist('${escapeHtml(s.code)}', event)" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
-        </td>
-      </tr>
-    `;
-  }).join('');
+ const mktFilter = document.getElementById('scannerMarketFilter')?.value || 'ALL';
+ const densityFilterRaw = document.getElementById('scannerDensityFilter')?.value || 'ALL';
+ const maxDensityPct = densityFilterRaw === 'ALL' ? Infinity : parseFloat(densityFilterRaw);
+ const onlyGgc = Boolean(document.getElementById('chkGrandGoldenCrossOnly')?.checked);
+ const onlyFullAligned = Boolean(document.getElementById('chkFullAlignedOnly')?.checked);
+ const sortBy = document.getElementById('scannerSortBy')?.value || 'DEFAULT';
+
+ let filtered = allAnalyses.filter(a => {
+ if (mktFilter !== 'ALL' && a.stock.market !== mktFilter) return false;
+ if (isFinite(maxDensityPct) && a.ggc.densityPct > maxDensityPct) return false;
+ if (onlyGgc && !a.ggc.hasGrandGoldenCross) return false;
+ if (onlyFullAligned && !a.ma.isFullAligned) return false;
+ return true;
+ });
+
+ if (sortBy === 'DENSITY_ASC') {
+ filtered = [...filtered].sort((x, y) => x.ggc.densityPct - y.ggc.densityPct);
+ } else if (sortBy === 'GGC_FIRST') {
+ filtered = [...filtered].sort((x, y) => {
+ const scoreX = x.ggc.hasGrandGoldenCross ? 2 : (x.ggc.isGgcImminent ? 1 : 0);
+ const scoreY = y.ggc.hasGrandGoldenCross ? 2 : (y.ggc.isGgcImminent ? 1 : 0);
+ if (scoreY !== scoreX) return scoreY - scoreX;
+ return x.ggc.densityPct - y.ggc.densityPct;
+ });
+ }
+
+ const counterEl = document.getElementById('scannerMatchCounter');
+ if (counterEl) {
+ const ggcCount = allAnalyses.filter(a => a.ggc.hasGrandGoldenCross).length;
+ counterEl.innerText = `검색 결과: ${filtered.length} / 전체 ${allAnalyses.length}종목 (그랜드 GC 발생: ${ggcCount}종목)`;
+ }
+
+ if (filtered.length === 0) {
+ tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding:22px; color:#94a3b8;">선택한 이평선 밀집도(%) 및 그랜드 골든크로스 필터 조건에 일치하는 종목이 없습니다.</td></tr>';
+ return;
+ }
+
+ tbody.innerHTML = filtered.map(a => {
+ const s = a.stock;
+ const isUp = a.diff > 0;
+ const isDown = a.diff < 0;
+ const chgCls = isUp ? 'up' : (isDown ? 'down' : '');
+ const sign = isUp ? '+' : '';
+
+ const ggcBadgeHtml = a.ggc.hasGrandGoldenCross
+ ? `<span class="signal-badge sig-ggc">★ ${escapeHtml(a.ggc.ggcDetail)}</span>`
+ : (a.ggc.isGgcImminent
+ ? `<span class="signal-badge sig-warn">${escapeHtml(a.ggc.ggcDetail)}</span>`
+ : `<span style="color:#64748b; font-size:0.8rem;">-</span>`);
+
+ return `
+ <tr style="cursor:pointer;" onclick="selectActiveStock('${escapeHtml(s.code)}')">
+ <td>${getMarketPillHtml(s.market)}</td>
+ <td>${escapeHtml(s.code)}</td>
+ <td><strong>${escapeHtml(s.name)}</strong></td>
+ <td><strong>${a.last.close.toLocaleString('ko-KR')}원</strong></td>
+ <td class="${chgCls}">${sign}${a.pct.toFixed(2)}%</td>
+ <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.channel.structureType)} (${a.channel.positionPct.toFixed(0)}%)</td>
+ <td style="text-align:center;">
+ <span class="signal-badge ${a.ggc.densityBadgeClass}">${a.ggc.densityPct.toFixed(2)}%</span>
+ <span class="basis-tag">${escapeHtml(a.ggc.densityLabel)}</span>
+ </td>
+ <td style="text-align:center;">${ggcBadgeHtml}</td>
+ <td style="text-align:center;"><span class="signal-badge ${a.ma.maBadgeClass}">${escapeHtml(a.ma.maLabel)}</span></td>
+ <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.volObvLabel)}</td>
+ <td style="text-align:left; font-size:0.82rem;">${escapeHtml(a.stoch.stochLabel)}</td>
+ <td style="text-align:center;"><span class="signal-badge ${a.prediction.predictClass}">${escapeHtml(a.prediction.predictTitle)}</span></td>
+ <td style="text-align:center; white-space:nowrap;">
+ <button type="button" onclick="selectActiveStock('${escapeHtml(s.code)}')" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">차트보기</button>
+ <button type="button" onclick="removeStockFromWatchlist('${escapeHtml(s.code)}', event)" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
+ </td>
+ </tr>
+ `;
+ }).join('');
 }
 
 async function initStockModuleIfNeeded() {
-  if (!stockModuleInitialized) {
-    stockModuleInitialized = true;
-    loadWatchlistFromStorage();
-    bindStockCanvasHover();
-    if (stockWatchlist.length > 0 && !stockWatchlist.some(s => s.code === activeStockCode)) {
-      activeStockCode = stockWatchlist[0].code;
-    }
-  }
-  renderWatchlistChips();
-  await selectActiveStock(activeStockCode, false);
-  await renderWatchlistScannerTable(false);
+ if (!stockModuleInitialized) {
+ stockModuleInitialized = true;
+ loadWatchlistFromStorage();
+ bindStockCanvasHover();
+ if (stockWatchlist.length > 0 && !stockWatchlist.some(s => s.code === activeStockCode)) {
+ activeStockCode = stockWatchlist[0].code;
+ }
+ }
+ renderWatchlistChips();
+ await selectActiveStock(activeStockCode, false);
+ await renderWatchlistScannerTable(false);
 }
 
 document.addEventListener('visibilitychange', () => {
