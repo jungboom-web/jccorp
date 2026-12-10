@@ -1,4 +1,5 @@
 import os
+import io
 import json
 import base64
 from datetime import date, datetime, timedelta
@@ -7,8 +8,16 @@ import zoneinfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
+
+try:
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    HAS_OPENPYXL = True
+except ImportError:
+    HAS_OPENPYXL = False
 
 app = FastAPI(title="무역 손익 정산 & MLCC 견적 관리 시스템 (다크 모드)")
 
@@ -344,6 +353,239 @@ def save_quotes(quotes: List[dict]):
             print(f"Quote save warning ({target}): {e}")
 
 
+def _to_float_safe(val, default: float = 0.0) -> float:
+    if val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return float(val)
+    cleaned = str(val).replace(",", "").replace("$", "").replace("원", "").replace("%", "").strip()
+    try:
+        return float(cleaned)
+    except Exception:
+        return default
+
+
+def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품목") -> bytes:
+    """제출된 MLCC 견적 내역을 실무용 엑셀(.xlsx) 양식으로 생성합니다."""
+    if not HAS_OPENPYXL:
+        raise HTTPException(status_code=500, detail="서버에 openpyxl 패키지가 설치되어 있지 않습니다.")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "MLCC 견적 내역"
+    ws.views.sheetView[0].showGridLines = True
+
+    # 색상 및 스타일 팔레트 (네이비/슬레이트 실무 양식)
+    navy_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    sub_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+    zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+    total_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
+
+    title_font = Font(name="맑은 고딕", size=14, bold=True, color="FFFFFF")
+    meta_font = Font(name="맑은 고딕", size=9.5, bold=False, color="334155")
+    header_font = Font(name="맑은 고딕", size=10, bold=True, color="FFFFFF")
+    body_font = Font(name="맑은 고딕", size=10, bold=False, color="0F172A")
+    bold_font = Font(name="맑은 고딕", size=10, bold=True, color="0F172A")
+    plus_font = Font(name="맑은 고딕", size=10, bold=True, color="DC2626")   # 상승/플러스 빨간색
+    minus_font = Font(name="맑은 고딕", size=10, bold=True, color="2563EB")  # 하락/마이너스 파란색
+
+    thin_side = Side(border_style="thin", color="CBD5E1")
+    med_navy = Side(border_style="medium", color="1E293B")
+    double_bottom = Side(border_style="double", color="0F172A")
+
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    header_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=med_navy)
+    total_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=double_bottom)
+
+    # 1. 상단 타이틀 블록
+    ws.merge_cells("A1:N1")
+    ws["A1"] = "JC CORP · MLCC 품목별·업체별 제출 견적서 내역"
+    ws["A1"].font = title_font
+    ws["A1"].fill = navy_fill
+    ws["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
+    ws.row_dimensions[1].height = 32
+
+    now_kst = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
+    ws.merge_cells("A2:N2")
+    ws["A2"] = f"조회 필터: {filter_label}   |   총 건수: {len(quotes):,}건   |   출력 일시: {now_kst}"
+    ws["A2"].font = meta_font
+    ws["A2"].fill = sub_fill
+    ws["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
+    ws.row_dimensions[2].height = 22
+
+    # 2. 테이블 헤더 (Row 4)
+    headers = [
+        "No.",
+        "제출일자",
+        "MLCC 종류 (Part No.)",
+        "업체명",
+        "적용 환율",
+        "매입통화",
+        "매입금액",
+        "매입 원화환산(KRW)",
+        "부대비(%)",
+        "매출통화",
+        "매출금액",
+        "매출 원화환산(KRW)",
+        "정산 이익금액(기준)",
+        "매출이익률(%)",
+    ]
+    header_row = 4
+    ws.row_dimensions[header_row].height = 26
+    for col_idx, h_text in enumerate(headers, start=1):
+        cell = ws.cell(row=header_row, column=col_idx, value=h_text)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = header_border
+
+    # 3. 데이터 행 작성
+    sorted_quotes = sorted(
+        quotes,
+        key=lambda x: (str(x.get("submission_date", "")), int(x.get("created_seq") or 0), str(x.get("created_at", ""))),
+        reverse=True,
+    )
+
+    start_data_row = 5
+    for idx, q in enumerate(sorted_quotes, start=1):
+        r = start_data_row + idx - 1
+        ws.row_dimensions[r].height = 22
+
+        p_curr = str(q.get("purchase_currency") or "USD").upper()
+        s_curr = str(q.get("sales_currency") or "USD").upper()
+        p_amt = _to_float_safe(q.get("purchase_amount"))
+        s_amt = _to_float_safe(q.get("sales_amount"))
+        p_krw = _to_float_safe(q.get("purchase_krw"))
+        s_krw = _to_float_safe(q.get("sales_krw"))
+        overhead_pct = _to_float_safe(q.get("overhead_pct"))
+        margin_rate = _to_float_safe(q.get("margin_rate"))
+
+        # 적용 환율 문자열 정리
+        p_rate = q.get("purchase_rate")
+        if p_rate is not None and _to_float_safe(p_rate) > 0:
+            dec = 3 if p_curr == "JPY" else (6 if p_curr == "USD" else 2)
+            prefix = q.get("rate_mode") or ("1USD→JPY" if p_curr == "JPY" else ("USD→USD" if p_curr == "USD" else "원화→원화"))
+            rate_str = f"{prefix}: {_to_float_safe(p_rate):,.{dec}f}"
+        else:
+            rate_str = str(q.get("applied_rates") or "")
+
+        # 정산 이익금액 (매출 통화 기준)
+        if s_curr == "KRW":
+            profit_val = _to_float_safe(q.get("net_profit_krw"))
+            profit_fmt = "#,##0.00\" 원\""
+        else:
+            profit_val = _to_float_safe(q.get("net_profit_usd"))
+            profit_fmt = "$#,##0.000000"
+
+        p_fmt = "#,##0.000" if p_curr == "JPY" else ("#,##0.000000" if p_curr == "USD" else "#,##0.00")
+        s_fmt = "#,##0.000" if s_curr == "JPY" else ("#,##0.000000" if s_curr == "USD" else "#,##0.00")
+
+        row_values = [
+            idx,
+            str(q.get("submission_date") or ""),
+            str(q.get("mlcc_type") or ""),
+            str(q.get("vendor") or ""),
+            rate_str,
+            p_curr,
+            p_amt,
+            p_krw,
+            overhead_pct,
+            s_curr,
+            s_amt,
+            s_krw,
+            profit_val,
+            margin_rate,
+        ]
+
+        is_even = (idx % 2 == 0)
+        for c_idx, val in enumerate(row_values, start=1):
+            cell = ws.cell(row=r, column=c_idx, value=val)
+            cell.font = body_font
+            cell.border = cell_border
+            if is_even:
+                cell.fill = zebra_fill
+
+            if c_idx in (1, 2, 6, 10):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif c_idx in (3, 4, 5):
+                cell.alignment = Alignment(horizontal="left", vertical="center")
+                if c_idx == 3:
+                    cell.font = bold_font
+            else:
+                cell.alignment = Alignment(horizontal="right", vertical="center")
+
+        # 통화별 소수점 서식 적용 (JPY 3자리, USD 6자리, KRW 2자리)
+        ws.cell(row=r, column=7).number_format = p_fmt
+        ws.cell(row=r, column=8).number_format = "#,##0.00"
+        ws.cell(row=r, column=9).number_format = "0.00\"%\""
+        ws.cell(row=r, column=11).number_format = s_fmt
+        ws.cell(row=r, column=12).number_format = "#,##0.00"
+        ws.cell(row=r, column=13).number_format = profit_fmt
+        ws.cell(row=r, column=14).number_format = "0.00\"%\""
+
+        # 손익 양수(빨간색)/음수(파란색) 강조
+        sign_font = plus_font if margin_rate >= 0 else minus_font
+        ws.cell(row=r, column=13).font = sign_font
+        ws.cell(row=r, column=14).font = sign_font
+
+    # 4. 합계 / 평균 요약 행
+    end_data_row = start_data_row + len(sorted_quotes) - 1
+    total_row = end_data_row + 1 if sorted_quotes else start_data_row
+    ws.row_dimensions[total_row].height = 24
+
+    for c_idx in range(1, 15):
+        c = ws.cell(row=total_row, column=c_idx)
+        c.fill = total_fill
+        c.border = total_border
+        c.font = bold_font
+
+    ws.cell(row=total_row, column=1, value="합계").alignment = Alignment(horizontal="center", vertical="center")
+    ws.cell(row=total_row, column=3, value=f"총 {len(sorted_quotes):,}건").alignment = Alignment(horizontal="left", vertical="center")
+
+    if sorted_quotes:
+        ws.cell(row=total_row, column=8, value=f"=SUM(H{start_data_row}:H{end_data_row})").number_format = "#,##0.00"
+        ws.cell(row=total_row, column=8).alignment = Alignment(horizontal="right", vertical="center")
+
+        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = "0.00\"%\""
+        ws.cell(row=total_row, column=9).alignment = Alignment(horizontal="right", vertical="center")
+
+        ws.cell(row=total_row, column=12, value=f"=SUM(L{start_data_row}:L{end_data_row})").number_format = "#,##0.00"
+        ws.cell(row=total_row, column=12).alignment = Alignment(horizontal="right", vertical="center")
+
+        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = "0.00\"%\""
+        ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
+
+    # 5. 열 너비 자동 조정 및 틀 고정 / 자동 필터
+    col_widths = {
+        1: 7,
+        2: 14,
+        3: 25,
+        4: 18,
+        5: 26,
+        6: 10,
+        7: 16,
+        8: 18,
+        9: 12,
+        10: 10,
+        11: 16,
+        12: 18,
+        13: 19,
+        14: 14,
+    }
+    for col_idx, width in col_widths.items():
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+    ws.freeze_panes = "A5"
+    if sorted_quotes:
+        ws.auto_filter.ref = f"A4:N{end_data_row}"
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf.getvalue()
+
+
 class TradeRequest(BaseModel):
     jpy_total_price: float
     purchase_date: str
@@ -383,6 +625,11 @@ class QuoteSyncBulkRequest(BaseModel):
     deleted_ids: Optional[List[str]] = []
 
 
+class QuoteExcelExportRequest(BaseModel):
+    quotes: Optional[List[dict]] = None
+    mlcc_type: Optional[str] = None
+
+
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
     if val is None:
         return None
@@ -410,7 +657,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-            return content.replace("{{ default_date }}", default_date)
+                return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -515,6 +762,7 @@ async def health_check():
     return {
         "status": "ok",
         "logo_configured": bool(LOGO_DATA_URI),
+        "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
     }
 
@@ -569,8 +817,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-    if DELETED_QUOTE_IDS:
-        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        if DELETED_QUOTE_IDS:
+            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -687,6 +935,41 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
         "submitted_mlcc_items": submitted_mlcc_items,
         "github_sync": GITHUB_SYNC_STATE,
     }
+
+
+@app.get("/api/quotes/export-excel")
+async def export_quotes_excel_get(mlcc_type: Optional[str] = Query(default=None)):
+    quotes = load_quotes()
+    if mlcc_type:
+        quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
+    filter_label = mlcc_type if mlcc_type else "전체 품목"
+    xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
+    today_tag = datetime.now(KST).strftime("%Y%m%d")
+    filename = f"MLCC_Quotes_{today_tag}.xlsx"
+    return StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/quotes/export-excel")
+async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None):
+    if req and req.quotes is not None:
+        quotes = req.quotes
+    else:
+        quotes = load_quotes()
+        if req and req.mlcc_type:
+            quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
+    filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
+    xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
+    today_tag = datetime.now(KST).strftime("%Y%m%d")
+    filename = f"MLCC_Quotes_{today_tag}.xlsx"
+    return StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 async def calculate_quote_metrics(
