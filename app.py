@@ -26,6 +26,7 @@ except Exception:
 QUOTES_FILE = os.path.join(DATA_DIR, "mlcc_quotes.json")
 BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
+DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
 # ==============================================================================
 # GitHub API 환경변수 자동 PUSH / PULL 연동 설정
@@ -76,7 +77,31 @@ DEFAULT_SEED_QUOTES = [
     }
 ]
 
-DELETED_QUOTE_IDS = set()
+
+def _load_deleted_ids() -> set[str]:
+    if os.path.exists(DELETED_IDS_FILE):
+        try:
+            with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
+        except Exception:
+            pass
+    return set()
+
+
+def _save_deleted_ids(ids: set[str]) -> None:
+    try:
+        parent = os.path.dirname(DELETED_IDS_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(DELETED_IDS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(ids), f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Deleted IDs save warning: {e}")
+
+
+DELETED_QUOTE_IDS: set[str] = _load_deleted_ids()
 
 
 def _github_headers() -> dict:
@@ -156,7 +181,6 @@ async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] =
 
     try:
         async with httpx.AsyncClient(timeout=12.0) as client:
-            # 충돌(409) 방지를 위해 최신 sha 조회
             sha = GITHUB_SYNC_STATE.get("last_sha")
             get_resp = await client.get(
                 _github_contents_url(),
@@ -240,19 +264,25 @@ def _merge_quote_lists(*lists: List[dict]) -> List[dict]:
     return list(merged_by_id.values())
 
 
-def load_quotes() -> List[dict]:
+def load_quotes(persist_if_missing: bool = False) -> List[dict]:
     primary = _read_json_quotes(QUOTES_FILE)
     backup = _read_json_quotes(BACKUP_QUOTES_FILE)
     tmp_bak = _read_json_quotes(TMP_QUOTES_FILE)
 
-    merged = _merge_quote_lists(DEFAULT_SEED_QUOTES, backup, tmp_bak, primary)
+    has_any_file = any(os.path.exists(p) for p in (QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE))
+    base_lists = [backup, tmp_bak, primary] if has_any_file else [DEFAULT_SEED_QUOTES]
+    merged = _merge_quote_lists(*base_lists)
+
     if DELETED_QUOTE_IDS:
         merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-    if merged:
+
+    if not merged and not has_any_file:
+        merged = list(DEFAULT_SEED_QUOTES)
+
+    if persist_if_missing or not has_any_file:
         save_quotes(merged)
-        return merged
-    save_quotes(list(DEFAULT_SEED_QUOTES))
-    return list(DEFAULT_SEED_QUOTES)
+
+    return merged
 
 
 def save_quotes(quotes: List[dict]):
@@ -282,11 +312,11 @@ class QuoteRequest(BaseModel):
     submission_date: str
     mlcc_type: str
     vendor: str
-    purchase_currency: str  # JPY, KRW, USD
+    purchase_currency: str
     purchase_amount: float
     purchase_rate: Optional[float] = None
     rate_mode: Optional[str] = None
-    sales_currency: str     # JPY, KRW, USD
+    sales_currency: str
     sales_amount: float
     overhead_pct: float
     applied_rates: Optional[str] = None
@@ -453,6 +483,7 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
         for did in req.deleted_ids:
             if did:
                 DELETED_QUOTE_IDS.add(str(did))
+        _save_deleted_ids(DELETED_QUOTE_IDS)
 
     local_quotes = load_quotes()
     if req and req.quotes:
@@ -534,7 +565,7 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
 
 
 @app.get("/api/quotes")
-async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool = Query(default=False)):
+async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
     if pull and GITHUB_SYNC_STATE["enabled"]:
         remote_quotes, _ = await github_pull_quotes()
         if remote_quotes is not None:
@@ -659,8 +690,9 @@ async def create_quote(req: QuoteRequest):
     )
 
     quote_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
-    if quote_id in DELETED_QUOTE_IDS:
-        DELETED_QUOTE_IDS.discard(quote_id)
+    if str(quote_id) in DELETED_QUOTE_IDS:
+        DELETED_QUOTE_IDS.discard(str(quote_id))
+        _save_deleted_ids(DELETED_QUOTE_IDS)
 
     new_quote = {
         "id": quote_id,
@@ -788,6 +820,7 @@ async def delete_quote(quote_id: str):
     if len(new_quotes) == len(quotes):
         raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
     DELETED_QUOTE_IDS.add(str(quote_id))
+    _save_deleted_ids(DELETED_QUOTE_IDS)
     save_quotes(new_quotes)
 
     label = target.get("mlcc_type", quote_id) if target else quote_id
@@ -951,7 +984,7 @@ async def calculate_trade(req: TradeRequest):
 
 @app.on_event("startup")
 async def on_startup():
-    local_quotes = load_quotes()
+    local_quotes = load_quotes(persist_if_missing=True)
     if GITHUB_SYNC_STATE["enabled"]:
         remote_quotes, _ = await github_pull_quotes()
         if remote_quotes is not None:
@@ -959,8 +992,7 @@ async def on_startup():
             if DELETED_QUOTE_IDS:
                 merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
             save_quotes(merged)
-            # 로컬에만 있던 신규 데이터(예: 시드 또는 로컬 추가분)가 있다면 GitHub에도 자동 PUSH
-            if len(merged) > len(remote_quotes):
+            if len(merged) != len(remote_quotes):
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
 
 
