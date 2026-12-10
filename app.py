@@ -283,6 +283,54 @@ def load_quotes(persist_if_missing: bool = False) -> List[dict]:
     return merged
 
 
+def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = None) -> List[dict]:
+    """제출된 견적 내역에 포함된 고유 MLCC 품명 목록과 메타정보를 반환합니다."""
+    stats_by_type: dict[str, dict] = {}
+    sorted_quotes = sorted(
+        quotes,
+        key=lambda x: (str(x.get("submission_date", "")), str(x.get("created_at", ""))),
+        reverse=True,
+    )
+    needle = (q_filter or "").strip().lower()
+
+    for item in sorted_quotes:
+        if not isinstance(item, dict):
+            continue
+        raw_type = str(item.get("mlcc_type") or "").strip()
+        if not raw_type:
+            continue
+        vendor = str(item.get("vendor") or "").strip()
+        sub_date = str(item.get("submission_date") or "").strip()
+
+        if raw_type not in stats_by_type:
+            stats_by_type[raw_type] = {
+                "mlcc_type": raw_type,
+                "count": 1,
+                "latest_date": sub_date,
+                "latest_vendor": vendor,
+                "vendors": [vendor] if vendor else [],
+            }
+        else:
+            entry = stats_by_type[raw_type]
+            entry["count"] += 1
+            if vendor and vendor not in entry["vendors"]:
+                entry["vendors"].append(vendor)
+            if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
+                entry["latest_date"] = sub_date
+                if vendor:
+                    entry["latest_vendor"] = vendor
+
+    result = list(stats_by_type.values())
+    if needle:
+        result = [
+            r for r in result
+            if needle in r["mlcc_type"].lower()
+            or needle in r["latest_vendor"].lower()
+            or any(needle in v.lower() for v in r["vendors"])
+        ]
+    return result
+
+
 def save_quotes(quotes: List[dict]):
     payload = json.dumps(quotes, ensure_ascii=False, indent=2)
     for target in {QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE}:
@@ -362,7 +410,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-                return content.replace("{{ default_date }}", default_date)
+            return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -521,8 +569,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-        if DELETED_QUOTE_IDS:
-            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+    if DELETED_QUOTE_IDS:
+        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -598,6 +646,25 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     return rate_val
 
 
+@app.get("/api/quotes/mlcc-types")
+async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
+    if pull and GITHUB_SYNC_STATE["enabled"]:
+        remote_quotes, _ = await github_pull_quotes()
+        if remote_quotes is not None:
+            merged = _merge_quote_lists(load_quotes(), remote_quotes)
+            if DELETED_QUOTE_IDS:
+                merged = [item for item in merged if str(item.get("id")) not in DELETED_QUOTE_IDS]
+            save_quotes(merged)
+
+    all_quotes = load_quotes()
+    items = extract_submitted_mlcc_types(all_quotes, q_filter=q)
+    return {
+        "mlcc_types": [entry["mlcc_type"] for entry in items],
+        "items": items,
+        "total_quotes": len(all_quotes),
+    }
+
+
 @app.get("/api/quotes")
 async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
     if pull and GITHUB_SYNC_STATE["enabled"]:
@@ -608,11 +675,18 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
                 merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
             save_quotes(merged)
 
-    quotes = load_quotes()
+    all_quotes = load_quotes()
+    submitted_mlcc_items = extract_submitted_mlcc_types(all_quotes)
+    quotes = all_quotes
     if mlcc_type:
         quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
     sorted_quotes = sorted(quotes, key=lambda x: (x.get("submission_date", ""), x.get("created_at", "")), reverse=True)
-    return {"quotes": sorted_quotes, "github_sync": GITHUB_SYNC_STATE}
+    return {
+        "quotes": sorted_quotes,
+        "submitted_mlcc_types": [entry["mlcc_type"] for entry in submitted_mlcc_items],
+        "submitted_mlcc_items": submitted_mlcc_items,
+        "github_sync": GITHUB_SYNC_STATE,
+    }
 
 
 async def calculate_quote_metrics(
@@ -733,8 +807,8 @@ async def create_quote(req: QuoteRequest):
         "id": quote_id,
         "submission_date": req.submission_date,
         "created_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-        "mlcc_type": req.mlcc_type,
-        "vendor": req.vendor,
+        "mlcc_type": req.mlcc_type.strip(),
+        "vendor": req.vendor.strip(),
         "purchase_currency": purchase_curr,
         "purchase_amount": req.purchase_amount,
         "purchase_formatted": metrics["purchase_formatted"],
@@ -809,8 +883,8 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
 
     quotes[idx].update({
         "submission_date": req.submission_date,
-        "mlcc_type": req.mlcc_type,
-        "vendor": req.vendor,
+        "mlcc_type": req.mlcc_type.strip(),
+        "vendor": req.vendor.strip(),
         "purchase_currency": purchase_curr,
         "purchase_amount": req.purchase_amount,
         "purchase_formatted": metrics["purchase_formatted"],
@@ -903,10 +977,10 @@ async def get_rates(
 
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
-    if resp.status_code != 200:
-        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-    payload = resp.json()
-    raw_rates: dict = payload.get("rates", {})
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+        payload = resp.json()
+        raw_rates: dict = payload.get("rates", {})
 
     prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
     target_d1_str = d1_date.isoformat()
