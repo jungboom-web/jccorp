@@ -17,6 +17,9 @@ FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
 
+DEFAULT_USD_JPY = 160.350
+DEFAULT_PREV_USD_JPY = 159.930
+
 DATA_DIR = os.environ.get("DATA_DIR") or os.environ.get("QUOTES_DIR") or BASE_DIR
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -28,10 +31,6 @@ BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
 DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
-# ==============================================================================
-# GitHub API 환경변수 자동 PUSH / PULL 연동 설정
-# (Render / Railway / 클라우드 서버 재배포 시 데이터 영구 보존 및 양방향 동기화)
-# ==============================================================================
 GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
 GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
 GITHUB_BRANCH = (os.environ.get("GITHUB_BRANCH") or "main").strip()
@@ -83,8 +82,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return {str(x) for x in data if x}
+            if isinstance(data, list):
+                return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -118,7 +117,6 @@ def _github_contents_url() -> str:
 
 
 async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
-    """GitHub 저장소에서 최신 mlcc_quotes.json을 PULL 합니다."""
     if not (GITHUB_TOKEN and GITHUB_REPO):
         return None, None
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
@@ -171,7 +169,6 @@ async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
 
 
 async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] = None) -> bool:
-    """로컬 견적 데이터(mlcc_quotes.json)를 GitHub 저장소로 자동 PUSH 합니다."""
     if not (GITHUB_TOKEN and GITHUB_REPO):
         return False
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
@@ -236,8 +233,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return data
+            if isinstance(data, list):
+                return data
         except Exception:
             pass
     return []
@@ -368,6 +365,42 @@ def load_index_html(default_date: str) -> str:
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
+async def fetch_realtime_usd_jpy() -> dict:
+    price = DEFAULT_USD_JPY
+    prev_close = DEFAULT_PREV_USD_JPY
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    }
+    try:
+        async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
+            resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=1d&range=5d")
+            if resp.status_code == 200:
+                meta = (resp.json().get("chart") or {}).get("result", [{}])[0].get("meta", {})
+                live_p = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
+                live_prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+                if live_p and float(live_p) > 0:
+                    price = round(float(live_p), 3)
+                if live_prev and float(live_prev) > 0:
+                    prev_close = round(float(live_prev), 3)
+    except Exception as e:
+        print(f"USD/JPY live fetch fallback: {e}")
+
+    diff = round(price - prev_close, 3)
+    rate = (diff / prev_close * 100.0) if prev_close else 0.0
+    sign = "+" if diff > 0 else ""
+    return {
+        "rate": f"{price:,.3f}",
+        "d1_rate": f"{price:,.3f}",
+        "prev_rate": f"{prev_close:,.3f}",
+        "change_val": f"{sign}{diff:,.3f}",
+        "change_rate": f"{sign}{rate:.2f}%",
+        "display_val": f"{price:,.3f} JPY",
+        "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
+        "is_up": diff > 0,
+        "is_down": diff < 0,
+    }
+
+
 async def fetch_real_oil_prices(ref_date_str: str) -> dict:
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -446,7 +479,6 @@ async def get_sync_status():
 
 @app.post("/api/sync/pull")
 async def manual_or_auto_pull():
-    """GitHub 저장소에서 최신 견적 데이터를 PULL 받아 로컬과 병합합니다."""
     if not GITHUB_SYNC_STATE["enabled"]:
         return {
             "status": "disabled",
@@ -478,7 +510,6 @@ async def manual_or_auto_pull():
 
 @app.post("/api/sync/push")
 async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
-    """브라우저/로컬의 최신 견적 목록을 병합한 뒤 GitHub 저장소로 즉시 PUSH 합니다."""
     if req and req.deleted_ids:
         for did in req.deleted_ids:
             if did:
@@ -488,8 +519,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-    if DELETED_QUOTE_IDS:
-        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        if DELETED_QUOTE_IDS:
+            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -511,17 +542,18 @@ async def get_current_rate_dict() -> dict:
     today = datetime.now(KST).date()
     fetch_start = (today - timedelta(days=7)).isoformat()
     url = f"{FRANKFURTER_BASE}/{fetch_start}..{today.isoformat()}"
+    usd_jpy_info = await fetch_realtime_usd_jpy()
+    live_usd_jpy = float(str(usd_jpy_info["rate"]).replace(",", "")) or DEFAULT_USD_JPY
     async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
         resp = await client.get(url, params={"from": "USD", "to": "KRW,JPY"})
         if resp.status_code == 200:
             rates_data = resp.json().get("rates", {})
             if rates_data:
                 latest_date = sorted(rates_data.keys())[-1]
-                usd_krw = rates_data[latest_date].get("KRW", 1350.0)
-                usd_jpy = rates_data[latest_date].get("JPY", 155.0)
-                jpy_krw = (usd_krw / usd_jpy) if usd_jpy else 9.0
-                return {"USD_KRW": usd_krw, "USD_JPY": usd_jpy, "JPY_KRW": jpy_krw, "JPY100_KRW": jpy_krw * 100}
-    return {"USD_KRW": 1350.0, "USD_JPY": 155.0, "JPY_KRW": 9.0, "JPY100_KRW": 900.0}
+                usd_krw = rates_data[latest_date].get("KRW", 1312.32)
+                jpy_krw = (usd_krw / live_usd_jpy) if live_usd_jpy else 9.0
+                return {"USD_KRW": usd_krw, "USD_JPY": live_usd_jpy, "JPY_KRW": jpy_krw, "JPY100_KRW": jpy_krw * 100}
+    return {"USD_KRW": 1312.32, "USD_JPY": live_usd_jpy, "JPY_KRW": 1312.32 / live_usd_jpy, "JPY100_KRW": (1312.32 / live_usd_jpy) * 100}
 
 
 async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str) -> float:
@@ -592,7 +624,7 @@ async def calculate_quote_metrics(
     rates = await get_current_rate_dict()
     usd_krw = rates["USD_KRW"]
     jpy100_krw = rates["JPY100_KRW"]
-    market_usd_jpy = (usd_krw / (jpy100_krw / 100.0)) if jpy100_krw else 155.0
+    market_usd_jpy = rates["USD_JPY"] or DEFAULT_USD_JPY
 
     p_curr = purchase_curr.upper()
     s_curr = sales_curr.upper()
@@ -646,7 +678,7 @@ async def calculate_quote_metrics(
         else:
             return fmt_num(amt, 2)
 
-    rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 2)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
+    rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 3)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
 
     return {
         "purchase_krw": fmt_num(purchase_krw, 2),
@@ -663,6 +695,7 @@ async def calculate_quote_metrics(
         "sales_formatted": format_by_currency(sales_amt, s_curr),
         "applied_rates": rate_desc,
         "usd_krw_rate": fmt_num(usd_krw, 2),
+        "usd_jpy_rate": fmt_num(market_usd_jpy, 3),
         "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
     }
 
@@ -868,10 +901,10 @@ async def get_rates(
 
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params)
-        if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-        payload = resp.json()
-        raw_rates: dict = payload.get("rates", {})
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+    payload = resp.json()
+    raw_rates: dict = payload.get("rates", {})
 
     prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
     target_d1_str = d1_date.isoformat()
@@ -909,6 +942,7 @@ async def get_rates(
             "is_down": change_val < 0,
         }
 
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
     oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
 
     target_items = [("D-1", d1_match), ("D-2", d2_match)]
@@ -930,7 +964,7 @@ async def get_rates(
             row["usd_krw"] = fmt_num(usd_krw, 2)
             row["jpy_krw"] = fmt_num(jpy_krw, 4)
             row["jpy100_krw"] = fmt_num(jpy_krw * 100, 2) if jpy_krw else None
-            row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 2) if (usd_per_krw and jpy_per_krw) else None
+            row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 3) if (usd_per_krw and jpy_per_krw) else usd_jpy_summary["rate"]
 
         rows.append(row)
 
@@ -942,6 +976,8 @@ async def get_rates(
         "end_date": e_date,
         "count": len(rows),
         "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
         "oil_summary": oil_summary,
         "rows": rows,
     }
