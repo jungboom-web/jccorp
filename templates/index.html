@@ -1,1791 +1,1804 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261210-V2.37)</title>
-  <style>
-    :root {
-      --bg-main: #0f172a;
-      --bg-card: #1e293b;
-      --bg-input: #334155;
-      --border-color: #475569;
-      --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --accent-blue: #38bdf8;
-      --accent-green: #4ade80;
-      --accent-red: #f87171;
-    }
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261210-V2.38)</title>
+ <style>
+ :root {
+ --bg-main: #0f172a;
+ --bg-card: #1e293b;
+ --bg-input: #334155;
+ --border-color: #475569;
+ --text-main: #f8fafc;
+ --text-sub: #94a3b8;
+ --accent-blue: #38bdf8;
+ --accent-green: #4ade80;
+ --accent-red: #f87171;
+ }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      margin: 0;
-      padding: 24px;
-      background-color: var(--bg-main);
-      color: var(--text-main);
-    }
+ body {
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+ margin: 0;
+ padding: 24px;
+ background-color: var(--bg-main);
+ color: var(--text-main);
+ }
 
-    .container {
-      max-width: 1240px;
-      margin: 0 auto;
-      background: var(--bg-card);
-      padding: 28px;
-      border-radius: 14px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-      border: 1px solid var(--border-color);
-    }
+ .container {
+ max-width: 1240px;
+ margin: 0 auto;
+ background: var(--bg-card);
+ padding: 28px;
+ border-radius: 14px;
+ box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+ border: 1px solid var(--border-color);
+ }
 
-    h1 {
-      margin-top: 0;
-      font-size: 1.45rem;
-      border-bottom: 2px solid var(--border-color);
-      padding-bottom: 14px;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+ h1 {
+ margin-top: 0;
+ font-size: 1.45rem;
+ border-bottom: 2px solid var(--border-color);
+ padding-bottom: 14px;
+ color: var(--text-main);
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ flex-wrap: wrap;
+ gap: 10px;
+ }
 
-    .title-area {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+ .header-logo {
+ height: 34px;
+ width: auto;
+ object-fit: contain;
+ border-radius: 6px;
+ background: #0f172a;
+ padding: 3px 6px;
+ border: 1px solid var(--border-color);
+ vertical-align: middle;
+ }
 
-    .version-badge {
-      font-size: 0.9rem;
-      background: #fbbf24;
-      color: #0f172a;
-      border: 1px solid #f59e0b;
-      padding: 4px 12px;
-      border-radius: 6px;
-      font-weight: 800;
-      white-space: nowrap;
-      box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
-      letter-spacing: 0.5px;
-    }
+ .title-area {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ flex-wrap: wrap;
+ }
 
-    .badge {
-      background: #1e3a8a;
-      color: #93c5fd;
-      font-size: 0.8rem;
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 6px;
-      border: 1px solid #2563eb;
-      line-height: 1.3;
-      text-align: center;
-    }
+ .version-badge {
+ font-size: 0.9rem;
+ background: #fbbf24;
+ color: #0f172a;
+ border: 1px solid #f59e0b;
+ padding: 4px 12px;
+ border-radius: 6px;
+ font-weight: 800;
+ white-space: nowrap;
+ box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+ letter-spacing: 0.5px;
+ }
 
-    .top-dashboard {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 16px;
-      margin-bottom: 28px;
-    }
+ .badge {
+ background: #1e3a8a;
+ color: #93c5fd;
+ font-size: 0.8rem;
+ font-weight: 700;
+ padding: 6px 12px;
+ border-radius: 6px;
+ border: 1px solid #2563eb;
+ line-height: 1.3;
+ text-align: center;
+ }
 
-    .dash-box {
-      background: #0f172a;
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 18px;
-    }
+ .top-dashboard {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+ gap: 16px;
+ margin-bottom: 28px;
+ }
 
-    .dash-box.highlight-box {
-      background: #0284c715;
-      border-color: #0284c7;
-    }
+ .dash-box {
+ background: #0f172a;
+ border: 1px solid var(--border-color);
+ border-radius: 12px;
+ padding: 18px;
+ }
 
-    .dash-box h3 {
-      margin: 0 0 10px 0;
-      font-size: 0.95rem;
-      color: var(--text-sub);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+ .dash-box.highlight-box {
+ background: #0284c715;
+ border-color: #0284c7;
+ }
 
-    .dash-main-val {
-      font-size: 1.6rem;
-      font-weight: 800;
-      color: var(--accent-blue);
-      margin-bottom: 8px;
-      font-variant-numeric: tabular-nums;
-    }
+ .dash-box h3 {
+ margin: 0 0 10px 0;
+ font-size: 0.95rem;
+ color: var(--text-sub);
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ }
 
-    .dash-sub-info {
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .up { color: var(--accent-red) !important; font-weight: 700; }
-    .down { color: var(--accent-blue) !important; font-weight: 700; }
+ .dash-main-val {
+ font-size: 1.6rem;
+ font-weight: 800;
+ color: var(--accent-blue);
+ margin-bottom: 8px;
+ font-variant-numeric: tabular-nums;
+ }
 
-    .oil-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 8px;
-    }
-    .oil-item {
-      background: #1e293b;
-      border: 1px solid var(--border-color);
-      padding: 12px;
-      border-radius: 8px;
-    }
-    .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
-    .oil-val { font-size: 1.15rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-    .oil-change { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+ .dash-sub-info {
+ font-size: 0.88rem;
+ font-weight: 600;
+ }
+ .up { color: var(--accent-red) !important; font-weight: 700; }
+ .down { color: var(--accent-blue) !important; font-weight: 700; }
 
-    .tabs {
-      display: flex;
-      gap: 8px;
-      border-bottom: 2px solid var(--border-color);
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      padding: 12px 20px;
-      border: none;
-      background: none;
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--text-sub);
-      cursor: pointer;
-      border-bottom: 3px solid transparent;
-    }
-    .tab-btn.active {
-      color: var(--accent-blue);
-      border-bottom-color: var(--accent-blue);
-    }
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
+ .oil-grid {
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 12px;
+ margin-top: 8px;
+ }
+ .oil-item {
+ background: #1e293b;
+ border: 1px solid var(--border-color);
+ padding: 12px;
+ border-radius: 8px;
+ }
+ .oil-name { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+ .oil-val { font-size: 1.15rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+ .oil-change { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-    .section-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-top: 24px;
-      margin-bottom: 16px;
-      color: var(--text-main);
-      border-left: 4px solid var(--accent-blue);
-      padding-left: 12px;
-    }
+ .tabs {
+ display: flex;
+ gap: 8px;
+ border-bottom: 2px solid var(--border-color);
+ margin-bottom: 24px;
+ flex-wrap: wrap;
+ }
+ .tab-btn {
+ padding: 12px 20px;
+ border: none;
+ background: none;
+ font-weight: 700;
+ font-size: 1rem;
+ color: var(--text-sub);
+ cursor: pointer;
+ border-bottom: 3px solid transparent;
+ }
+ .tab-btn.active {
+ color: var(--accent-blue);
+ border-bottom-color: var(--accent-blue);
+ }
+ .tab-content { display: none; }
+ .tab-content.active { display: block; }
 
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      background: #0f172a;
-      padding: 22px;
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      margin-bottom: 20px;
-    }
+ .section-title {
+ font-size: 1.15rem;
+ font-weight: 700;
+ margin-top: 24px;
+ margin-bottom: 16px;
+ color: var(--text-main);
+ border-left: 4px solid var(--accent-blue);
+ padding-left: 12px;
+ }
 
-    label {
-      display: flex;
-      flex-direction: column;
-      font-size: 0.88rem;
-      gap: 8px;
-      color: var(--text-sub);
-      font-weight: 600;
-    }
+ .form-grid {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+ gap: 16px;
+ background: #0f172a;
+ padding: 22px;
+ border: 1px solid var(--border-color);
+ border-radius: 12px;
+ margin-bottom: 20px;
+ }
 
-    .label-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
+ label {
+ display: flex;
+ flex-direction: column;
+ font-size: 0.88rem;
+ gap: 8px;
+ color: var(--text-sub);
+ font-weight: 600;
+ }
 
-    .mini-reset-btn {
-      padding: 2px 7px;
-      font-size: 0.72rem;
-      border-radius: 4px;
-      border: 1px solid #38bdf8;
-      background: #1e293b;
-      color: #38bdf8;
-      cursor: pointer;
-      font-weight: 700;
-    }
-    .mini-reset-btn:hover {
-      background: #0284c7;
-      color: #fff;
-    }
+ .label-row {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 6px;
+ }
 
-    input, select, button {
-      padding: 11px 14px;
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      font-size: 0.95rem;
-      color: var(--text-main);
-    }
+ .mini-reset-btn {
+ padding: 2px 7px;
+ font-size: 0.72rem;
+ border-radius: 4px;
+ border: 1px solid #38bdf8;
+ background: #1e293b;
+ color: #38bdf8;
+ cursor: pointer;
+ font-weight: 700;
+ }
+ .mini-reset-btn:hover {
+ background: #0284c7;
+ color: #fff;
+ }
 
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--accent-blue);
-    }
+ input, select, button {
+ padding: 11px 14px;
+ background: var(--bg-input);
+ border: 1px solid var(--border-color);
+ border-radius: 8px;
+ font-size: 0.95rem;
+ color: var(--text-main);
+ }
 
-    input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
+ input:focus, select:focus {
+ outline: none;
+ border-color: var(--accent-blue);
+ }
 
-    .date-status-hint {
-      font-size: 0.75rem;
-      color: #38bdf8;
-      min-height: 16px;
-      font-weight: 600;
-    }
+ input.num-input { text-align: right; font-variant-numeric: tabular-nums; }
 
-    .btn-group {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+ .date-status-hint {
+ font-size: 0.75rem;
+ color: #38bdf8;
+ min-height: 16px;
+ font-weight: 600;
+ }
 
-    button.primary-btn {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      font-weight: 700;
-      padding: 12px 24px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-    }
-    button.primary-btn:hover { background: #1d4ed8; }
+ .btn-group {
+ display: flex;
+ gap: 12px;
+ align-items: center;
+ flex-wrap: wrap;
+ }
 
-    button.preview-btn {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      font-weight: 700;
-      padding: 12px 20px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-    }
-    button.preview-btn:hover { background: #0369a1; }
+ button.primary-btn {
+ background: #2563eb;
+ color: #fff;
+ border: none;
+ cursor: pointer;
+ font-weight: 700;
+ padding: 12px 24px;
+ border-radius: 8px;
+ font-size: 0.95rem;
+ }
+ button.primary-btn:hover { background: #1d4ed8; }
 
-    .filter-bar {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      background: #0f172a;
-      padding: 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border-color);
-      margin-bottom: 18px;
-    }
+ button.preview-btn {
+ background: #0284c7;
+ color: #fff;
+ border: none;
+ cursor: pointer;
+ font-weight: 700;
+ padding: 12px 20px;
+ border-radius: 8px;
+ font-size: 0.95rem;
+ }
+ button.preview-btn:hover { background: #0369a1; }
 
-    .result-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 14px;
-      margin-top: 20px;
-    }
+ .filter-bar {
+ display: flex;
+ gap: 12px;
+ align-items: center;
+ justify-content: space-between;
+ flex-wrap: wrap;
+ background: #0f172a;
+ padding: 16px;
+ border-radius: 10px;
+ border: 1px solid var(--border-color);
+ margin-bottom: 18px;
+ }
 
-    .card {
-      background: #0f172a;
-      border: 1px solid var(--border-color);
-      padding: 16px;
-      border-radius: 10px;
-      text-align: center;
-    }
-    .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
-    .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
-    .card.profit-positive { background: #064e3b20; border-color: #059669; }
-    .card.profit-positive .val { color: var(--accent-green); }
-    .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
-    .card.profit-negative .val { color: var(--accent-red); }
+ .result-cards {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+ gap: 14px;
+ margin-top: 20px;
+ }
 
-    .quote-preview-bar {
-      background: #0f172a;
-      border: 2px dashed #0284c7;
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 20px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 16px;
-      align-items: center;
-    }
-    .preview-item { text-align: center; }
-    .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
-    .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
-    .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
+ .card {
+ background: #0f172a;
+ border: 1px solid var(--border-color);
+ padding: 16px;
+ border-radius: 10px;
+ text-align: center;
+ }
+ .card .title { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 6px; }
+ .card .val { font-size: 1.2rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+ .card.profit-positive { background: #064e3b20; border-color: #059669; }
+ .card.profit-positive .val { color: var(--accent-green); }
+ .card.profit-negative { background: #7f1d1d20; border-color: #dc2626; }
+ .card.profit-negative .val { color: var(--accent-red); }
 
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      border-radius: 10px;
-    }
+ .quote-preview-bar {
+ background: #0f172a;
+ border: 2px dashed #0284c7;
+ border-radius: 12px;
+ padding: 18px;
+ margin-bottom: 20px;
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+ gap: 16px;
+ align-items: center;
+ }
+ .preview-item { text-align: center; }
+ .preview-item .p-label { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+ .preview-item .p-val { font-size: 1.35rem; font-weight: 800; color: var(--accent-blue); font-variant-numeric: tabular-nums; }
+ .preview-item .p-sub { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
 
-    table {
-      width: 100%;
-      min-width: 880px;
-      border-collapse: collapse;
-      margin-top: 4px;
-      font-size: 0.9rem;
-    }
-    th, td {
-      padding: 12px 10px;
-      border-bottom: 1px solid var(--border-color);
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
-    th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
-    .tag-currency {
-      font-size: 0.72rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: #334155;
-      color: #38bdf8;
-      font-weight: 700;
-    }
-    .basis-tag {
-      font-size: 0.75rem;
-      color: #94a3b8;
-      display: block;
-      margin-top: 2px;
-    }
-    .status-banner {
-      display: none;
-      margin-bottom: 14px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      background: #0f172a;
-      border: 1px solid #38bdf8;
-      color: #e2e8f0;
-    }
+ .table-wrap {
+ width: 100%;
+ overflow-x: auto;
+ -webkit-overflow-scrolling: touch;
+ border-radius: 10px;
+ }
 
-    @media (max-width: 640px) {
-      body { padding: 12px; }
-      .container { padding: 16px; }
-      .dash-main-val { font-size: 1.35rem; }
-    }
-  </style>
+ table {
+ width: 100%;
+ min-width: 880px;
+ border-collapse: collapse;
+ margin-top: 4px;
+ font-size: 0.9rem;
+ }
+ th, td {
+ padding: 12px 10px;
+ border-bottom: 1px solid var(--border-color);
+ text-align: right;
+ font-variant-numeric: tabular-nums;
+ }
+ th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
+ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
+ .tag-currency {
+ font-size: 0.72rem;
+ padding: 2px 6px;
+ border-radius: 4px;
+ background: #334155;
+ color: #38bdf8;
+ font-weight: 700;
+ }
+ .basis-tag {
+ font-size: 0.75rem;
+ color: #94a3b8;
+ display: block;
+ margin-top: 2px;
+ }
+ .status-banner {
+ display: none;
+ margin-bottom: 14px;
+ padding: 10px 14px;
+ border-radius: 8px;
+ font-size: 0.88rem;
+ font-weight: 600;
+ background: #0f172a;
+ border: 1px solid #38bdf8;
+ color: #e2e8f0;
+ }
+
+ @media (max-width: 640px) {
+ body { padding: 12px; }
+ .container { padding: 16px; }
+ .dash-main-val { font-size: 1.35rem; }
+ }
+ </style>
 </head>
 <body>
-  <div class="container">
-    <h1>
-      <div class="title-area">
-        <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261210-V2.37</span>
-      </div>
-      <span class="badge">서울 외환시장<br>기준가 적용</span>
-    </h1>
-
-    <div class="top-dashboard">
-      <div class="dash-box highlight-box">
-        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-09)</span></h3>
-        <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-          <div>
-            <div class="dash-main-val" id="dashUsdKrw">1,312.32 KRW</div>
-            <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -7.53원 (-0.57%)</span></div>
-          </div>
-          <div style="text-align:right; border-left:1px solid var(--border-color); padding-left:14px;">
-            <div style="font-size:0.78rem; color:var(--text-sub); font-weight:700; margin-bottom:4px;">실시간 USD/JPY (1달러당)</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#fbbf24; font-variant-numeric:tabular-nums; margin-bottom:4px;" id="dashUsdJpy">160.350 JPY</div>
-            <div class="dash-sub-info" id="dashUsdJpyChange"><span class="up">전일비 +0.420엔 (+0.26%)</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="dash-box">
-        <h3>국제 원유 마감 시세 (전일비 등락폭 · 등락률)</h3>
-        <div class="oil-grid">
-          <div class="oil-item">
-            <div class="oil-name">WTI 선물 마감</div>
-            <div class="oil-val" id="wtiVal">$81.45</div>
-            <div class="oil-change" id="wtiChange"><span class="down">전일비 -2.91 (-3.45%)</span></div>
-          </div>
-          <div class="oil-item">
-            <div class="oil-name">브렌트유 선물 마감</div>
-            <div class="oil-val" id="brentVal">$89.84</div>
-            <div class="oil-change" id="brentChange"><span class="down">전일비 -3.10 (-3.34%)</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="tabs">
-      <button class="tab-btn active" id="tabBtnTrade" onclick="openTab('tradeTab', event)">무역 손익 정산기 (엔화 매입 → 달러 매출)</button>
-      <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
-    </div>
-
-    <div id="tradeTab" class="tab-content active">
-      <div class="section-title">무역 정산 계산기 (엔화 매입 → 달러 매출 환산)</div>
-      <form id="tradeForm" onsubmit="return calculateTrade(event);">
-        <div class="form-grid">
-          <label>엔화 총 매입 금액 (JPY)
-            <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 총 매입 금액 입력 (소수점 3자리)" required />
-          </label>
-          <label>
-            <span class="label-row">
-              <span>매입 적용 환율 (100 JPY당 KRW)</span>
-              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('purchase', true)">일자환율 조회</button>
-            </span>
-            <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
-            <span class="date-status-hint" id="tPurchaseDateStatus"></span>
-          </label>
-          <label>매입 일자 (해당 일자 환율 적용)
-            <input type="date" id="tPurchaseDate" value="2026-12-09" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
-          </label>
-          <label>달러 총 매출 금액 (USD)
-            <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
-          </label>
-          <label>
-            <span class="label-row">
-              <span>매출 적용 환율 (1 USD당 KRW)</span>
-              <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('sales', true)">일자환율 조회</button>
-            </span>
-            <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1312.32" placeholder="예: 1312.32" required />
-            <span class="date-status-hint" id="tSalesDateStatus"></span>
-          </label>
-          <label>매출 일자 (해당 일자 환율 적용)
-            <input type="date" id="tSalesDate" value="2026-12-09" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
-          </label>
-          <label>기타 발생 비용 (KRW)
-            <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
-          </label>
-        </div>
-        <button type="submit" class="primary-btn">무역 손익 정산 실행 (엔화 매입 → 달러 매출 환산)</button>
-      </form>
-
-      <div class="result-cards" id="tradeResultCards" style="display:none;">
-        <div class="card">
-          <div class="title">적용 엔화 환율 (100엔당)</div>
-          <div class="val" id="resJpyRate">-</div>
-        </div>
-        <div class="card">
-          <div class="title">적용 달러 환율 (1달러당)</div>
-          <div class="val" id="resUsdRate">-</div>
-        </div>
-        <div class="card">
-          <div class="title">매입 원화 환산액 (JPY→KRW)</div>
-          <div class="val" id="resKrwPurchase">-</div>
-        </div>
-        <div class="card">
-          <div class="title">매출 원화 환산액 (USD→KRW)</div>
-          <div class="val" id="resKrwSales">-</div>
-        </div>
-        <div class="card profit-positive" id="resProfitCard">
-          <div class="title">정산 순이익 (KRW)</div>
-          <div class="val" id="resNetProfit">-</div>
-        </div>
-        <div class="card profit-positive" id="resMarginCard">
-          <div class="title">정산 매출이익률 (%)</div>
-          <div class="val" id="resMarginRate">-</div>
-        </div>
-      </div>
-    </div>
-
-    <div id="mlccTab" class="tab-content">
-      <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1USD→JPY · 원화→원화)</div>
-      <form id="quoteForm" onsubmit="return submitQuote(event);">
-        <div class="form-grid">
-          <label>제출 날짜 선택
-            <input type="date" id="qSubmissionDate" value="2026-12-09" required />
-          </label>
-          <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
-            <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
-            <datalist id="mlccPartList">
-              <option value="GRM033R60J225ME15D">0603 / 2.2uF (Murata)</option>
-              <option value="GRM033R60J225ME47D">0603 / 2.2uF (Murata)</option>
-              <option value="GRM155R61A106ME44D">1005 / 10uF (Murata)</option>
-              <option value="CL03A225MQ3NNNC">0603 / 2.2uF (삼성전기 동등품)</option>
-              <option value="CL05A106MP5NNNC">1005 / 10uF (삼성전기)</option>
-            </datalist>
-            <div id="mlccSuggestBox" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50; background:#1e293b; border:1px solid #38bdf8; border-radius:8px; margin-top:4px; max-height:190px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
-          </label>
-          <label>제출 업체명
-            <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / HB" required />
-          </label>
-          <label>매입 통화 (선택)
-            <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
-              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
-              <option value="JPY">엔화 (1USD→JPY - 소수점 3자리)</option>
-              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
-            </select>
-          </label>
-          <label>매입 금액
-            <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
-          </label>
-          <label>
-            <span class="label-row">
-              <span id="purchaseRateLabel">매입 환율 (USD→USD · 수동수정가능)</span>
-              <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
-            </span>
-            <input type="number" step="0.000001" min="0.000001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualPurchaseRateInput()" required />
-          </label>
-          <label>매출 통화 (선택)
-            <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
-              <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
-              <option value="KRW">원화 (KRW - 소수점 2자리)</option>
-              <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
-            </select>
-          </label>
-          <label>매출 금액
-            <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
-          </label>
-          <label>부대비 비율 (%)
-            <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" oninput="triggerQuotePreview()" required />
-          </label>
-        </div>
-
-        <div class="quote-preview-bar" id="quotePreviewBar">
-          <div class="preview-item">
-            <div class="p-label">예상 매출이익률 (사전확인)</div>
-            <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
-            <div class="p-sub" id="prevCalcBasis">USD→USD · 1USD→JPY · 원화→원화 기준</div>
-          </div>
-          <div class="preview-item">
-            <div class="p-label">예상 정산 순이익</div>
-            <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
-            <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
-          </div>
-          <div class="preview-item">
-            <div class="p-label">적용 환율</div>
-            <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,312.32 KRW (1 USD = 160.350 JPY)</div>
-            <div class="p-sub" id="prevRateModeSub">USD→USD · 1USD→JPY · 원화→원화 환산 연동</div>
-          </div>
-        </div>
-
-        <input type="hidden" id="editingQuoteId" value="" />
-        <div class="btn-group">
-          <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">매출이익률 다시 계산</button>
-          <button type="submit" class="primary-btn" id="submitBtn">견적서 신규 저장</button>
-          <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; padding:12px 20px; background:#64748b; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:700; font-size:0.95rem;">수정 취소</button>
-        </div>
-      </form>
-
-      <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순 정렬)</div>
-      <div id="quoteStatusBanner" class="status-banner"></div>
-      <div class="filter-bar">
-        <label style="flex-direction:row; align-items:center; gap:8px;">
-          MLCC 종류 선택 조회:
-          <select id="filterMlccType" onchange="loadSavedQuotes(true, true)" style="min-width:280px;">
-            <option value="">전체 품목 보기 (저장된 견적 전체)</option>
-          </select>
-        </label>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <button type="button" onclick="loadSavedQuotes(true, false)" style="padding:8px 14px; font-size:0.82rem; background:#334155; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; cursor:pointer; font-weight:700;">최신 목록 동기화</button>
-          <button type="button" onclick="undoLastDelete()" id="undoDeleteBtn" style="display:none; padding:8px 14px; font-size:0.82rem; background:#059669; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">직전 삭제 복구</button>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>제출일자</th>
-              <th>MLCC 종류</th>
-              <th>업체명</th>
-              <th>적용 환율</th>
-              <th>매입금액</th>
-              <th>부대비(%)</th>
-              <th>매출금액</th>
-              <th>정산 이익금액</th>
-              <th>매출이익률</th>
-              <th style="text-align:center;">관리</th>
-            </tr>
-          </thead>
-          <tbody id="quoteTableBody">
-            <tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역을 불러오는 중입니다...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const APP_VERSION = "20261210-V2.37";
-    const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
-    const LEGACY_KEYS = [
-      'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
-      'mlcc_quotes_cache_v21', 'mlcc_quotes_cache_v20', 'mlcc_quotes_cache_v19',
-      'mlcc_quotes_cache_v18', 'mlcc_quotes_cache_v17', 'mlcc_quotes_cache_v16',
-      'mlcc_quotes_cache_v15', 'mlcc_quotes_cache_v14', 'mlcc_quotes_cache_v13',
-      'mlcc_quotes_cache_v12', 'mlcc_quotes_cache_v11'
-    ];
-    const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v25';
-    const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v25';
-    const MIGRATION_DONE_KEY = 'mlcc_quotes_migrated_v25';
-
-    let marketUsdKrw = 1312.32;
-    let prevMarketUsdKrw = 1319.85;
-    let marketUsdJpy = 160.350;
-    let prevMarketUsdJpy = 159.930;
-    let marketWti = 81.45;
-    let prevMarketWti = 84.36;
-    let marketBrent = 89.84;
-    let prevMarketBrent = 89.84;
-    let liveMarketTimer = null;
-
-    let isManualRateOverride = false;
-    const historicalRateCache = new Map();
-    const renderedQuotesById = new Map();
-
-    let isSubmittingQuote = false;
-    let lastSubmittedSignature = '';
-    let lastSubmittedAt = 0;
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function getTodayLocalIso() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function openTab(tabId, evt) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      if (evt && evt.target) evt.target.classList.add('active');
-      document.getElementById(tabId).classList.add('active');
-      if (tabId === 'mlccTab') {
-        loadSavedQuotes(true, false);
-      }
-    }
-
-    const MLCC_CATALOG = [
-      { code: "GRM033R60J225ME15D", desc: "무라타 0603 / 6.3V / 2.2uF" },
-      { code: "GRM033R60J225ME47D", desc: "무라타 0603 / 6.3V / 2.2uF" },
-      { code: "GRM155R61A106ME44D", desc: "무라타 1005 / 10V / 10uF" },
-      { code: "CL03A225MQ3NNNC", desc: "삼성전기 0603 / 6.3V / 2.2uF" },
-      { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
-    ];
-
-    function getRealtimeUsdToJpy() {
-      return marketUsdJpy;
-    }
-
-    function getStandardRateText() {
-      const rtUsdJpy = getRealtimeUsdToJpy();
-      return `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 USD = ${rtUsdJpy.toLocaleString('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3})} JPY)`;
-    }
-
-    function formatAppliedRateForQuote(q) {
-      const pCurr = q.purchase_currency || 'USD';
-      const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (pCurr === 'JPY' ? 3 : (pCurr === 'USD' ? 6 : 2));
-      const modePrefix = q.rate_mode || (pCurr === 'JPY' ? '1USD→JPY' : (pCurr === 'USD' ? 'USD→USD' : '원화→원화'));
-      const rateNum = parseFloat(q.purchase_rate);
-      if (!isNaN(rateNum) && rateNum > 0) {
-        return `${modePrefix}: ${rateNum.toFixed(dec)}`;
-      }
-      return q.applied_rates || getStandardRateText();
-    }
-
-    function shiftIsoDate(dateStr, days) {
-      const parts = dateStr.split('-').map(Number);
-      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-      dt.setUTCDate(dt.getUTCDate() + days);
-      return dt.toISOString().slice(0, 10);
-    }
-
-    function parseRateNum(val) {
-      if (typeof val === 'number') return isFinite(val) ? val : NaN;
-      if (!val) return NaN;
-      const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.+-]/g, '');
-      const num = parseFloat(cleaned);
-      return isFinite(num) ? num : NaN;
-    }
-
-    function formatSignedChange(diff, pct, unitLabel, decimals, pctDecimals = 2) {
-      const numDiff = Number(diff);
-      const numPct = Number(pct);
-      if (!isFinite(numDiff)) return '';
-      const sign = numDiff > 0 ? '+' : (numDiff < 0 ? '-' : '');
-      const absDiff = Math.abs(numDiff).toFixed(decimals);
-      const pctPart = isFinite(numPct) ? ` (${sign}${Math.abs(numPct).toFixed(pctDecimals)}%)` : '';
-      const cls = numDiff > 0 ? 'up' : (numDiff < 0 ? 'down' : '');
-      return `<span class="${cls}">전일비 ${sign}${absDiff}${unitLabel}${pctPart}</span>`;
-    }
-
-    function recomputeAndRenderAllMarketMetrics(refreshPreview = false) {
-      const usdRateEl = document.getElementById('dashUsdKrw');
-      const usdChangeEl = document.getElementById('dashRateChange');
-      if (usdRateEl && isFinite(marketUsdKrw) && marketUsdKrw > 0) {
-        usdRateEl.innerText = `${marketUsdKrw.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KRW`;
-      }
-      if (usdChangeEl && isFinite(marketUsdKrw) && isFinite(prevMarketUsdKrw) && prevMarketUsdKrw > 0) {
-        const diffUsd = marketUsdKrw - prevMarketUsdKrw;
-        const pctUsd = (diffUsd / prevMarketUsdKrw) * 100;
-        usdChangeEl.innerHTML = formatSignedChange(diffUsd, pctUsd, '원', 2, 2);
-      }
-
-      const jpyRateEl = document.getElementById('dashUsdJpy');
-      const jpyChangeEl = document.getElementById('dashUsdJpyChange');
-      if (jpyRateEl && isFinite(marketUsdJpy) && marketUsdJpy > 0) {
-        jpyRateEl.innerText = `${marketUsdJpy.toLocaleString('ko-KR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} JPY`;
-      }
-      if (jpyChangeEl && isFinite(marketUsdJpy) && isFinite(prevMarketUsdJpy) && prevMarketUsdJpy > 0) {
-        const diffJpy = marketUsdJpy - prevMarketUsdJpy;
-        const pctJpy = (diffJpy / prevMarketUsdJpy) * 100;
-        jpyChangeEl.innerHTML = formatSignedChange(diffJpy, pctJpy, '엔', 3, 2);
-      }
-
-      const wtiValEl = document.getElementById('wtiVal');
-      const wtiChangeEl = document.getElementById('wtiChange');
-      if (wtiValEl && isFinite(marketWti) && marketWti > 0) {
-        wtiValEl.innerText = `$${marketWti.toFixed(2)}`;
-      }
-      if (wtiChangeEl && isFinite(marketWti) && isFinite(prevMarketWti) && prevMarketWti > 0) {
-        const diffWti = marketWti - prevMarketWti;
-        const pctWti = (diffWti / prevMarketWti) * 100;
-        wtiChangeEl.innerHTML = formatSignedChange(diffWti, pctWti, '', 2, 2);
-      }
-
-      const brentValEl = document.getElementById('brentVal');
-      const brentChangeEl = document.getElementById('brentChange');
-      if (brentValEl && isFinite(marketBrent) && marketBrent > 0) {
-        brentValEl.innerText = `$${marketBrent.toFixed(2)}`;
-      }
-      if (brentChangeEl && isFinite(marketBrent) && isFinite(prevMarketBrent) && prevMarketBrent > 0) {
-        const diffBrent = marketBrent - prevMarketBrent;
-        const pctBrent = (diffBrent / prevMarketBrent) * 100;
-        brentChangeEl.innerHTML = formatSignedChange(diffBrent, pctBrent, '', 2, 2);
-      }
-
-      syncPurchaseRateInput(false);
-      if (refreshPreview) {
-        fetchQuotePreview();
-      }
-    }
-
-    async function fetchExternalLiveQuotes() {
-      try {
-        const [usdKrwRes, usdJpyRes, wtiRes, brentRes] = await Promise.all([
-          fetch('https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?interval=1d'),
-          fetch('https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=1d'),
-          fetch('https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d'),
-          fetch('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d')
-        ]);
-
-        if (usdKrwRes.ok) {
-          const j = await usdKrwRes.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          const p = parseRateNum(meta?.regularMarketPrice);
-          const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
-          if (isFinite(p) && p > 0) {
-            marketUsdKrw = Number(p.toFixed(2));
-            if (isFinite(prev) && prev > 0) prevMarketUsdKrw = Number(prev.toFixed(2));
-          }
-        }
-
-        if (usdJpyRes.ok) {
-          const j = await usdJpyRes.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          const p = parseRateNum(meta?.regularMarketPrice);
-          const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
-          if (isFinite(p) && p > 0) {
-            marketUsdJpy = Number(p.toFixed(3));
-            if (isFinite(prev) && prev > 0) prevMarketUsdJpy = Number(prev.toFixed(3));
-          }
-        }
-
-        if (wtiRes.ok) {
-          const j = await wtiRes.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          const p = parseRateNum(meta?.regularMarketPrice);
-          const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
-          if (isFinite(p) && p > 0) {
-            marketWti = Number(p.toFixed(2));
-            if (isFinite(prev) && prev > 0) prevMarketWti = Number(prev.toFixed(2));
-          }
-        }
-
-        if (brentRes.ok) {
-          const j = await brentRes.json();
-          const meta = j?.chart?.result?.[0]?.meta;
-          const p = parseRateNum(meta?.regularMarketPrice);
-          const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
-          if (isFinite(p) && p > 0) {
-            marketBrent = Number(p.toFixed(2));
-            if (isFinite(prev) && prev > 0) prevMarketBrent = Number(prev.toFixed(2));
-          }
-        }
-      } catch (e) {}
-    }
-
-    async function loadDashboardRates(refreshPreview = false) {
-      try {
-        const res = await fetch('/api/rates');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.usd_summary) {
-            const u = data.usd_summary;
-            if (u.d1_date) {
-              document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
-            }
-            const parsedUsd = parseRateNum(u.d1_rate);
-            if (isFinite(parsedUsd) && parsedUsd > 0) {
-              marketUsdKrw = Number(parsedUsd.toFixed(2));
-              const diffVal = parseRateNum(u.change_val);
-              if (isFinite(diffVal)) {
-                prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
-              }
-            }
-          }
-
-          const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
-          if (rawJpyObj && typeof rawJpyObj === 'object') {
-            const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
-            if (isFinite(jpyVal) && jpyVal > 0) {
-              marketUsdJpy = Number(jpyVal.toFixed(3));
-              const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
-              if (isFinite(jDiff)) {
-                prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
-              } else {
-                const jPrev = parseRateNum(rawJpyObj.prev_rate ?? rawJpyObj.previousClose);
-                if (isFinite(jPrev) && jPrev > 0) prevMarketUsdJpy = Number(jPrev.toFixed(3));
-              }
-            }
-          } else if (data.usd_jpy_rate || data.usdjpy) {
-            const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
-            if (isFinite(parsedJpy) && parsedJpy > 0) {
-              marketUsdJpy = Number(parsedJpy.toFixed(3));
-            }
-          }
-
-          if (data.oil_summary) {
-            const wti = data.oil_summary.wti || {};
-            const brent = data.oil_summary.brent || {};
-
-            const wtiClose = parseRateNum(wti.close);
-            if (isFinite(wtiClose) && wtiClose > 0) {
-              marketWti = Number(wtiClose.toFixed(2));
-              const wDiff = parseRateNum(wti.change_val);
-              if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
-            }
-
-            const brentClose = parseRateNum(brent.close);
-            if (isFinite(brentClose) && brentClose > 0) {
-              marketBrent = Number(brentClose.toFixed(2));
-              const bDiff = parseRateNum(brent.change_val);
-              if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
-            }
-          }
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      await fetchExternalLiveQuotes();
-      recomputeAndRenderAllMarketMetrics(refreshPreview);
-    }
-
-    async function fetchRatesForDate(targetDate) {
-      if (historicalRateCache.has(targetDate)) {
-        return historicalRateCache.get(targetDate);
-      }
-
-      try {
-        const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW`);
-        if (res.ok) {
-          const data = await res.json();
-          let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
-          let usdKrw = parseRateNum(data.usd_krw_rate ?? data.usd_rate);
-          let resolvedDate = targetDate;
-
-          if ((!isFinite(jpy100) || !isFinite(usdKrw)) && Array.isArray(data.rows) && data.rows.length > 0) {
-            const matchedRow = data.rows.find(r => r.date <= targetDate) || data.rows[0];
-            if (matchedRow) {
-              if (!isFinite(jpy100)) jpy100 = parseRateNum(matchedRow.jpy100_krw);
-              if ((!isFinite(jpy100) || jpy100 <= 0) && parseRateNum(matchedRow.jpy_krw) > 0) {
-                jpy100 = parseRateNum(matchedRow.jpy_krw) * 100;
-              }
-              if (!isFinite(usdKrw)) usdKrw = parseRateNum(matchedRow.usd_krw);
-              if (matchedRow.date) resolvedDate = matchedRow.date;
-            }
-          }
-
-          if (isFinite(jpy100) && jpy100 > 0 && isFinite(usdKrw) && usdKrw > 0) {
-            const result = {
-              jpy100Rate: Number(jpy100.toFixed(2)),
-              usdRate: Number(usdKrw.toFixed(2)),
-              effectiveDate: resolvedDate,
-              source: '서버 기준가'
-            };
-            historicalRateCache.set(targetDate, result);
-            return result;
-          }
-        }
-      } catch (e) {}
-
-      const startDate = shiftIsoDate(targetDate, -10);
-      const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=KRW&to=USD,JPY`;
-      const ffRes = await fetch(ffUrl);
-      if (!ffRes.ok) throw new Error('환율 조회 실패');
-      const ffJson = await ffRes.json();
-      const ratesMap = ffJson && ffJson.rates ? ffJson.rates : {};
-      const validDates = Object.keys(ratesMap).filter(d => d <= targetDate).sort();
-      if (validDates.length === 0) throw new Error('해당 일자 환율 데이터 없음');
-
-      const bestDate = validDates[validDates.length - 1];
-      const dayRates = ratesMap[bestDate] || {};
-      const usdPerKrw = parseRateNum(dayRates.USD);
-      const jpyPerKrw = parseRateNum(dayRates.JPY);
-      if (!usdPerKrw || !jpyPerKrw) throw new Error('통화 환율 값 누락');
-
-      const result = {
-        jpy100Rate: Number(((1 / jpyPerKrw) * 100).toFixed(2)),
-        usdRate: Number((1 / usdPerKrw).toFixed(2)),
-        effectiveDate: bestDate,
-        source: bestDate === targetDate ? '해당일 환율' : `직전 영업일(${bestDate}) 환율`
-      };
-      historicalRateCache.set(targetDate, result);
-      return result;
-    }
-
-    async function applyDateRateForTrade(type, showFeedback = false) {
-      const isPurchase = type === 'purchase';
-      const dateInput = document.getElementById(isPurchase ? 'tPurchaseDate' : 'tSalesDate');
-      const rateInput = document.getElementById(isPurchase ? 'tJpyRate' : 'tUsdRate');
-      const statusEl = document.getElementById(isPurchase ? 'tPurchaseDateStatus' : 'tSalesDateStatus');
-      const targetDate = dateInput ? dateInput.value : '';
-      if (!targetDate) return;
-
-      if (statusEl) {
-        statusEl.style.color = '#38bdf8';
-        statusEl.innerText = `${targetDate} 환율 조회 중...`;
-      }
-
-      try {
-        const rateData = await fetchRatesForDate(targetDate);
-        rateInput.value = isPurchase ? rateData.jpy100Rate.toFixed(2) : rateData.usdRate.toFixed(2);
-        if (statusEl) {
-          statusEl.style.color = '#4ade80';
-          statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'})`;
-        }
-        if (showFeedback) {
-          showStatusBanner(`${isPurchase ? '매입' : '매출'} 일자(${targetDate}) 기준 환율(${rateData.effectiveDate})이 적용되었습니다.`);
-        }
-        if (document.getElementById('tradeResultCards')?.style.display === 'grid') {
-          calculateTrade();
-        }
-      } catch (e) {
-        if (statusEl) {
-          statusEl.style.color = '#fbbf24';
-          statusEl.innerText = `${targetDate} 자동 조회 불가 · 기존/수동 입력 환율 유지`;
-        }
-      }
-    }
-
-    async function onTradeDateChange(type) {
-      await applyDateRateForTrade(type, false);
-    }
-
-    function getCurrentRateModeInfo() {
-      const pCurr = document.getElementById('qPurchaseCurr').value;
-      const realtimeUsdToJpy = getRealtimeUsdToJpy();
-
-      if (pCurr === 'JPY') {
-        return {
-          mode: '1USD_TO_JPY',
-          label: '매입 환율 (1USD→JPY · 수동수정가능)',
-          defaultRate: realtimeUsdToJpy,
-          decimals: 3,
-          step: '0.001',
-          badgePrefix: '1USD→JPY'
-        };
-      }
-      if (pCurr === 'USD') {
-        return {
-          mode: 'USD_TO_USD',
-          label: '매입 환율 (USD→USD · 수동수정가능)',
-          defaultRate: 1.000000,
-          decimals: 6,
-          step: '0.000001',
-          badgePrefix: 'USD→USD'
-        };
-      }
-      return {
-        mode: 'KRW_TO_KRW',
-        label: '매입 환율 (원화→원화 · 수동수정가능)',
-        defaultRate: 1.00,
-        decimals: 2,
-        step: '0.01',
-        badgePrefix: '원화→원화'
-      };
-    }
-
-    function getActivePurchaseRate() {
-      const info = getCurrentRateModeInfo();
-      const rateInput = document.getElementById('qPurchaseRate');
-      const parsed = rateInput ? parseFloat(rateInput.value) : NaN;
-      if (!isNaN(parsed) && parsed > 0) return parsed;
-      return Number(info.defaultRate.toFixed(info.decimals));
-    }
-
-    function syncPurchaseRateInput(forceOverwrite = false) {
-      const info = getCurrentRateModeInfo();
-      const rateInput = document.getElementById('qPurchaseRate');
-      const labelEl = document.getElementById('purchaseRateLabel');
-      const rtVal = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
-
-      if (labelEl) labelEl.innerText = info.label;
-      if (rateInput) {
-        rateInput.step = info.step;
-        rateInput.min = info.step;
-        if (forceOverwrite || !isManualRateOverride) {
-          rateInput.value = rtVal;
-          isManualRateOverride = false;
-        }
-      }
-    }
-
-    function onManualPurchaseRateInput() {
-      isManualRateOverride = true;
-      triggerQuotePreview();
-    }
-
-    function resetPurchaseRateToRealtime() {
-      isManualRateOverride = false;
-      syncPurchaseRateInput(true);
-      loadDashboardRates(true);
-    }
-
-    function onCurrencyOrRateContextChange() {
-      isManualRateOverride = false;
-      syncPurchaseRateInput(true);
-      triggerQuotePreview(true);
-    }
-
-    function showStatusBanner(msg, isError = false) {
-      const banner = document.getElementById('quoteStatusBanner');
-      if (!banner) return;
-      banner.style.display = 'block';
-      banner.style.borderColor = isError ? '#f87171' : '#4ade80';
-      banner.style.color = isError ? '#fecaca' : '#bbf7d0';
-      banner.innerText = msg;
-    }
-
-    function getDeletedIds() {
-      try {
-        const raw = localStorage.getItem(DELETED_IDS_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed.map(String) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function saveDeletedIds(ids) {
-      try {
-        localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(new Set(ids.map(String)))));
-      } catch (e) {}
-    }
-
-    function updateUndoButton() {
-      const btn = document.getElementById('undoDeleteBtn');
-      if (!btn) return;
-      try {
-        const raw = localStorage.getItem(LAST_DELETED_KEY);
-        btn.style.display = raw ? 'inline-block' : 'none';
-      } catch (e) {
-        btn.style.display = 'none';
-      }
-    }
-
-    function renderMlccSuggestions(query) {
-      const box = document.getElementById('mlccSuggestBox');
-      const rawQuery = (query || '').trim();
-      const q = rawQuery.toLowerCase();
-      const filtered = MLCC_CATALOG.filter(item =>
-        !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
-      );
-
-      if (filtered.length === 0) {
-        box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${escapeHtml(rawQuery)}</strong>" 그대로 사용 가능</div>`;
-        box.style.display = 'block';
-        return;
-      }
-
-      box.innerHTML = filtered.map(item => `
-        <div data-mlcc-code="${escapeHtml(item.code)}" onclick="selectMlccPart(this.dataset.mlccCode)" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
-          <span style="font-weight:700; color:#38bdf8;">${escapeHtml(item.code)}</span>
-          <span style="font-size:0.78rem; color:#94a3b8;">${escapeHtml(item.desc)}</span>
-        </div>
-      `).join('');
-      box.style.display = 'block';
-    }
-
-    function showMlccDropdown() {
-      renderMlccSuggestions(document.getElementById('qMlccType').value);
-    }
-
-    function handleMlccTyping() {
-      renderMlccSuggestions(document.getElementById('qMlccType').value);
-    }
-
-    function selectMlccPart(code) {
-      document.getElementById('qMlccType').value = code;
-      document.getElementById('mlccSuggestBox').style.display = 'none';
-    }
-
-    document.addEventListener('click', function(e) {
-      const input = document.getElementById('qMlccType');
-      const box = document.getElementById('mlccSuggestBox');
-      if (input && box && !input.contains(e.target) && !box.contains(e.target)) {
-        box.style.display = 'none';
-      }
-    });
-
-    let previewTimer = null;
-    function triggerQuotePreview(immediate = false) {
-      if (previewTimer) clearTimeout(previewTimer);
-      if (immediate) {
-        fetchQuotePreview();
-      } else {
-        previewTimer = setTimeout(fetchQuotePreview, 250);
-      }
-    }
-
-    function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
-      const safePAmt = isFinite(pAmt) && pAmt >= 0 ? pAmt : 0;
-      const safeSAmt = isFinite(sAmt) && sAmt >= 0 ? sAmt : 0;
-      const safeOverhead = isFinite(overhead) ? overhead : 0;
-      const safeRate = isFinite(activeRate) && activeRate > 0 ? activeRate : 1;
-
-      const usdRate = isFinite(marketUsdKrw) && marketUsdKrw > 0 ? marketUsdKrw : 1312.32;
-      const marketUsdToJpyRate = getRealtimeUsdToJpy();
-      const jpyToKrwRate = marketUsdToJpyRate > 0 ? (usdRate / marketUsdToJpyRate) : 0;
-
-      let pKrw = 0;
-      if (pCurr === 'JPY') {
-        pKrw = (safePAmt / safeRate) * usdRate;
-      } else if (pCurr === 'USD') {
-        pKrw = safePAmt * safeRate * usdRate;
-      } else {
-        pKrw = safePAmt * safeRate;
-      }
-
-      let sKrw = 0;
-      if (sCurr === 'USD') {
-        sKrw = safeSAmt * usdRate;
-      } else if (sCurr === 'JPY') {
-        sKrw = safeSAmt * jpyToKrwRate;
-      } else {
-        sKrw = safeSAmt;
-      }
-
-      const netProfitKrw = sKrw - (pKrw * (1 + safeOverhead / 100));
-      const netProfitUsd = usdRate > 0 ? (netProfitKrw / usdRate) : 0;
-      const marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
-
-      return { pKrw, sKrw, netProfitKrw, netProfitUsd, marginRate };
-    }
-
-    async function fetchQuotePreview() {
-      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
-      const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
-      const pCurr = document.getElementById('qPurchaseCurr').value;
-      const sCurr = document.getElementById('qSalesCurr').value;
-      const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
-      const info = getCurrentRateModeInfo();
-      const activeRate = getActivePurchaseRate();
-      const rtUsdJpy = getRealtimeUsdToJpy();
-
-      document.getElementById('prevAppliedRates').innerText =
-        `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 USD = ${rtUsdJpy.toLocaleString('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3})} JPY)`;
-      document.getElementById('prevRateModeSub').innerText =
-        `적용 환율 · ${info.badgePrefix}: ${activeRate.toFixed(info.decimals)}${isManualRateOverride ? ' (수동수정)' : ' (실시간)'}`;
-
-      if (pAmt <= 0 || sAmt <= 0) {
-        document.getElementById('prevMarginRate').innerText = '0.00%';
-        document.getElementById('prevNetProfit').innerText = '0.00';
-        return;
-      }
-
-      const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
-        pCurr, pAmt, activeRate, sCurr, sAmt, overhead
-      );
-
-      const marginRateElem = document.getElementById('prevMarginRate');
-      const netProfitElem = document.getElementById('prevNetProfit');
-      marginRateElem.innerText = `${marginRate.toFixed(2)}%`;
-      document.getElementById('prevCalcBasis').innerText =
-        `(${info.badgePrefix} ${activeRate.toFixed(info.decimals)} · ${sCurr} 매출 기준)`;
-
-      const isPositive = marginRate >= 0;
-      const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
-      marginRateElem.style.color = color;
-      netProfitElem.style.color = color;
-
-      if (sCurr === 'KRW') {
-        netProfitElem.innerText = `${netProfitKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-        document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
-      } else {
-        netProfitElem.innerText = `$${netProfitUsd.toFixed(6)}`;
-        document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
-      }
-    }
-
-    async function calculateTrade(e) {
-      if (e && e.preventDefault) e.preventDefault();
-      const jpyVal = parseFloat(document.getElementById('tJpyPrice').value);
-      const jpyRateVal = parseFloat(document.getElementById('tJpyRate').value);
-      const usdVal = parseFloat(document.getElementById('tUsdPrice').value);
-      const usdRateVal = parseFloat(document.getElementById('tUsdRate').value);
-      const otherExpRaw = document.getElementById('tOtherExpenses').value;
-      const otherExpVal = otherExpRaw === '' ? 0 : parseFloat(otherExpRaw);
-
-      if (!isFinite(jpyVal) || jpyVal <= 0 || !isFinite(jpyRateVal) || jpyRateVal <= 0 ||
-          !isFinite(usdVal) || usdVal <= 0 || !isFinite(usdRateVal) || usdRateVal <= 0 ||
-          !isFinite(otherExpVal) || otherExpVal < 0) {
-        alert('매입/매출 금액과 적용 환율은 0보다 큰 유효한 숫자로 입력해 주세요. (기타 비용은 0 이상)');
-        return false;
-      }
-
-      const krwPurchase = (jpyVal / 100) * jpyRateVal;
-      const krwSales = usdVal * usdRateVal;
-      const netProfitRaw = krwSales - krwPurchase - otherExpVal;
-      const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
-
-      document.getElementById('resJpyRate').innerText = `${jpyRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resUsdRate').innerText = `${usdRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
-      document.getElementById('resMarginRate').innerText = `${marginRateRaw.toFixed(2)}%`;
-
-      const profitCard = document.getElementById('resProfitCard');
-      const marginCard = document.getElementById('resMarginCard');
-      const cardClass = netProfitRaw >= 0 ? 'card profit-positive' : 'card profit-negative';
-      profitCard.className = cardClass;
-      marginCard.className = cardClass;
-      document.getElementById('tradeResultCards').style.display = 'grid';
-      return false;
-    }
-
-    function sortQuotesDescending(quotes) {
-      return [...quotes].sort((a, b) => {
-        const dateA = String(a.submission_date || '');
-        const dateB = String(b.submission_date || '');
-        if (dateA !== dateB) return dateB.localeCompare(dateA);
-        const seqA = Number(a.created_seq || 0);
-        const seqB = Number(b.created_seq || 0);
-        if (seqA !== seqB) return seqB - seqA;
-        return String(b.id || '').localeCompare(String(a.id || ''));
-      });
-    }
-
-    function saveQuotesToLocalStorage(quotes) {
-      try {
-        const normalized = quotes.map(q => ({
-          ...q,
-          id: String(q.id),
-          applied_rates: formatAppliedRateForQuote(q)
-        }));
-        const sorted = sortQuotesDescending(normalized);
-        localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(sorted));
-      } catch (e) {
-        console.error("Local storage save error:", e);
-      }
-    }
-
-    function getQuotesFromLocalStorage() {
-      const deletedIds = new Set(getDeletedIds());
-      let list = [];
-      const alreadyMigrated = localStorage.getItem(MIGRATION_DONE_KEY) === '1';
-
-      try {
-        const rawCurrent = localStorage.getItem(QUOTES_STORAGE_KEY);
-        if (rawCurrent) {
-          const parsedCurrent = JSON.parse(rawCurrent);
-          if (Array.isArray(parsedCurrent)) list = list.concat(parsedCurrent);
-        }
-      } catch (e) {}
-
-      if (!alreadyMigrated) {
-        for (const key of LEGACY_KEYS) {
-          try {
-            const raw = localStorage.getItem(key);
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed) && parsed.length > 0) list = list.concat(parsed);
-            }
-            localStorage.removeItem(key);
-          } catch (e) {}
-        }
-        try { localStorage.setItem(MIGRATION_DONE_KEY, '1'); } catch (e) {}
-      }
-
-      const uniqueMap = new Map();
-      list.forEach((q, idx) => {
-        if (q && q.id) {
-          const qid = String(q.id);
-          if (!deletedIds.has(qid) && !uniqueMap.has(qid)) {
-            const normalizedItem = {
-              ...q,
-              id: qid,
-              created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
-            };
-            normalizedItem.applied_rates = formatAppliedRateForQuote(normalizedItem);
-            uniqueMap.set(qid, normalizedItem);
-          }
-        }
-      });
-
-      return sortQuotesDescending(Array.from(uniqueMap.values()));
-    }
-
-    async function undoLastDelete() {
-      try {
-        const raw = localStorage.getItem(LAST_DELETED_KEY);
-        if (!raw) return;
-        const deletedItem = JSON.parse(raw);
-        if (!deletedItem || !deletedItem.id) return;
-
-        const qid = String(deletedItem.id);
-        const deletedIds = getDeletedIds().filter(id => id !== qid);
-        saveDeletedIds(deletedIds);
-
-        const payload = {
-          id: qid,
-          submission_date: deletedItem.submission_date,
-          mlcc_type: deletedItem.mlcc_type,
-          vendor: deletedItem.vendor,
-          purchase_currency: deletedItem.purchase_currency,
-          purchase_amount: Number(deletedItem.purchase_amount),
-          purchase_rate: deletedItem.purchase_rate ? Number(deletedItem.purchase_rate) : null,
-          rate_mode: deletedItem.rate_mode || null,
-          sales_currency: deletedItem.sales_currency,
-          sales_amount: Number(deletedItem.sales_amount),
-          overhead_pct: Number(deletedItem.overhead_pct),
-          applied_rates: formatAppliedRateForQuote(deletedItem),
-          created_seq: Number(deletedItem.created_seq || 1001)
-        };
-
-        const res = await fetch('/api/quotes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        localStorage.removeItem(LAST_DELETED_KEY);
-        updateUndoButton();
-        showStatusBanner(
-          res.ok
-            ? `'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 서버 및 로컬에 복구되었습니다.`
-            : `'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 로컬에 복구되었습니다.`
-        );
-        await loadSavedQuotes(true, false);
-      } catch (e) {
-        console.error("Undo delete error:", e);
-      }
-    }
-
-    async function submitQuote(e) {
-      if (e && e.preventDefault) e.preventDefault();
-      if (e && e.stopPropagation) e.stopPropagation();
-      if (isSubmittingQuote) return false;
-
-      const editingId = document.getElementById('editingQuoteId').value.trim();
-      const mlccType = document.getElementById('qMlccType').value.trim();
-      const vendor = document.getElementById('qVendor').value.trim();
-      const pCurr = document.getElementById('qPurchaseCurr').value;
-      const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value);
-      const sCurr = document.getElementById('qSalesCurr').value;
-      const sAmt = parseFloat(document.getElementById('qSalesAmt').value);
-      const overhead = parseFloat(document.getElementById('qOverheadPct').value);
-      const subDate = document.getElementById('qSubmissionDate').value;
-      const rawRateVal = parseFloat(document.getElementById('qPurchaseRate').value);
-
-      if (!mlccType || !vendor || !subDate) {
-        showStatusBanner('제출일자, MLCC 종류, 업체명을 모두 입력해 주세요.', true);
-        return false;
-      }
-      if (!isFinite(pAmt) || pAmt <= 0 || !isFinite(sAmt) || sAmt <= 0) {
-        showStatusBanner('매입 금액과 매출 금액은 0보다 큰 숫자로 입력해 주세요.', true);
-        return false;
-      }
-      if (!isFinite(rawRateVal) || rawRateVal <= 0) {
-        showStatusBanner('매입 환율은 0보다 큰 숫자로 입력해 주세요.', true);
-        return false;
-      }
-      if (!isFinite(overhead) || overhead < 0 || overhead > 1000) {
-        showStatusBanner('부대비 비율(%)은 0 이상의 유효한 숫자로 입력해 주세요.', true);
-        return false;
-      }
-
-      const info = getCurrentRateModeInfo();
-      const purchaseRate = getActivePurchaseRate();
-      const appliedRateLabel = `${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)}`;
-
-      const nowMs = Date.now();
-      const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
-      if (!editingId && signature === lastSubmittedSignature && (nowMs - lastSubmittedAt) < 2500) {
-        return false;
-      }
-
-      isSubmittingQuote = true;
-      const submitBtn = document.getElementById('submitBtn');
-      if (submitBtn) submitBtn.disabled = true;
-
-      try {
-        const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
-          pCurr, pAmt, purchaseRate, sCurr, sAmt, overhead
-        );
-
-        const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
-        const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
-
-        let currentQuotes = getQuotesFromLocalStorage();
-        const maxSeq = currentQuotes.reduce((acc, q) => Math.max(acc, Number(q.created_seq || 0)), 1000);
-        const targetId = editingId || ('quote_' + nowMs + '_' + Math.random().toString(36).slice(2, 6));
-
-        saveDeletedIds(getDeletedIds().filter(id => id !== targetId));
-
-        const localCandidate = {
-          id: targetId,
-          submission_date: subDate,
-          mlcc_type: mlccType,
-          vendor: vendor,
-          purchase_currency: pCurr,
-          purchase_amount: pAmt,
-          purchase_formatted: pFormatted,
-          purchase_rate: purchaseRate,
-          rate_mode: info.badgePrefix,
-          rate_decimals: info.decimals,
-          sales_currency: sCurr,
-          sales_amount: sAmt,
-          sales_formatted: sFormatted,
-          overhead_pct: overhead,
-          applied_rates: appliedRateLabel,
-          net_profit_usd: netProfitUsd.toFixed(6),
-          net_profit_krw: netProfitKrw.toFixed(2),
-          margin_rate: marginRate.toFixed(2),
-          margin_rate_raw: marginRate,
-          calc_basis: sCurr + " 매출 기준",
-          created_seq: editingId
-            ? (currentQuotes.find(q => q.id === editingId)?.created_seq ?? maxSeq + 1)
-            : (maxSeq + 1)
-        };
-
-        currentQuotes = [localCandidate, ...currentQuotes.filter(q => q.id !== targetId)];
-        saveQuotesToLocalStorage(currentQuotes);
-        lastSubmittedSignature = signature;
-        lastSubmittedAt = Date.now();
-
-        let serverSynced = false;
-        let pushedToGithub = false;
-        try {
-          const payload = {
-            id: targetId,
-            submission_date: subDate,
-            mlcc_type: mlccType,
-            vendor: vendor,
-            purchase_currency: pCurr,
-            purchase_amount: pAmt,
-            purchase_rate: purchaseRate,
-            rate_mode: info.badgePrefix,
-            sales_currency: sCurr,
-            sales_amount: sAmt,
-            overhead_pct: overhead,
-            applied_rates: appliedRateLabel,
-            created_seq: localCandidate.created_seq
-          };
-          const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
-          const method = editingId ? 'PUT' : 'POST';
-          const syncRes = await fetch(url, {
-            method: method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (syncRes.ok) {
-            serverSynced = true;
-            const syncJson = await syncRes.json();
-            pushedToGithub = Boolean(syncJson.github_pushed);
-            if (syncJson.quote) {
-              const mergedAfterSave = [
-                { ...syncJson.quote, id: String(syncJson.quote.id) },
-                ...getQuotesFromLocalStorage().filter(q => q.id !== String(syncJson.quote.id))
-              ];
-              saveQuotesToLocalStorage(mergedAfterSave);
-            }
-          }
-        } catch (err) {
-          console.log("Server sync failed, retained in localStorage.");
-        }
-
-        const syncNote = serverSynced
-          ? (pushedToGithub ? '서버 및 GitHub 동기화 완료' : '서버 저장 완료')
-          : '로컬 캐시에만 임시 저장됨 (서버 미연결)';
-
-        showStatusBanner(
-          editingId
-            ? `업체 견적 내역이 수정되었습니다 · ${syncNote} (${appliedRateLabel})`
-            : `새로운 업체 견적서가 저장되었습니다 · ${syncNote} (${appliedRateLabel})`
-        );
-        resetQuoteForm();
-        await loadSavedQuotes(true, false);
-      } finally {
-        isSubmittingQuote = false;
-        if (submitBtn) submitBtn.disabled = false;
-      }
-      return false;
-    }
-
-    function resetQuoteForm() {
-      document.getElementById('editingQuoteId').value = '';
-      document.getElementById('submitBtn').innerText = '견적서 신규 저장';
-      document.getElementById('submitBtn').style.background = '#2563eb';
-      document.getElementById('cancelEditBtn').style.display = 'none';
-      document.getElementById('qMlccType').value = '';
-      document.getElementById('qVendor').value = '';
-      document.getElementById('qPurchaseAmt').value = '';
-      document.getElementById('qSalesAmt').value = '';
-      isManualRateOverride = false;
-      syncPurchaseRateInput(true);
-      triggerQuotePreview(true);
-    }
-
-    async function deleteQuote(quoteId, mlccType) {
-      if (!quoteId) return;
-      const qid = String(quoteId);
-      const label = mlccType || '해당';
-      if (!confirm(`'${label}' 견적 내역을 정말 삭제하시겠습니까?`)) return;
-
-      const currentQuotes = getQuotesFromLocalStorage();
-      const targetQuote = currentQuotes.find(q => q.id === qid);
-
-      if (targetQuote) {
-        try {
-          localStorage.setItem(LAST_DELETED_KEY, JSON.stringify({ ...targetQuote, applied_rates: formatAppliedRateForQuote(targetQuote) }));
-        } catch (e) {}
-      }
-
-      const deletedIds = getDeletedIds();
-      if (!deletedIds.includes(qid)) {
-        deletedIds.push(qid);
-        saveDeletedIds(deletedIds);
-      }
-
-      const remainingQuotes = currentQuotes.filter(q => q.id !== qid);
-      saveQuotesToLocalStorage(remainingQuotes);
-
-      let serverDeleted = false;
-      try {
-        const delRes = await fetch(`/api/quotes/${encodeURIComponent(qid)}`, { method: 'DELETE' });
-        serverDeleted = delRes.ok;
-      } catch (e) {}
-
-      if (document.getElementById('editingQuoteId').value === qid) {
-        resetQuoteForm();
-      }
-
-      updateUndoButton();
-      const delSyncNote = serverDeleted ? '서버 및 로컬 삭제 완료' : '로컬 캐시에서만 삭제됨 (서버 미연결)';
-      showStatusBanner(`'${label}' 견적이 삭제되었습니다 · ${delSyncNote}`);
-      await loadSavedQuotes(true, false);
-    }
-
-    function updateFilterDropdown(quotes, currentSelection) {
-      const select = document.getElementById('filterMlccType');
-      if (!select) return;
-
-      const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
-      let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
-      uniqueTypes.forEach(t => {
-        const isSelected = (t === currentSelection) ? 'selected' : '';
-        html += `<option value="${escapeHtml(t)}" ${isSelected}>${escapeHtml(t)}</option>`;
-      });
-      select.innerHTML = html;
-
-      if (currentSelection && !uniqueTypes.includes(currentSelection)) {
-        select.value = '';
-      }
-    }
-
-    function renderQuotesTable(quotesList, selectedType) {
-      updateFilterDropdown(quotesList, selectedType);
-      const activeFilter = document.getElementById('filterMlccType')?.value || '';
-
-      const filteredQuotes = sortQuotesDescending(
-        activeFilter
-          ? quotesList.filter(q => q.mlcc_type === activeFilter)
-          : quotesList
-      );
-
-      const tbody = document.getElementById('quoteTableBody');
-      if (!filteredQuotes || filteredQuotes.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
-        return;
-      }
-
-      renderedQuotesById.clear();
-      tbody.innerHTML = filteredQuotes.map(q => {
-        const isPositive = parseFloat(q.margin_rate) >= 0;
-        const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
-        const profitDisplay = (q.sales_currency === 'KRW') ? `${escapeHtml(q.net_profit_krw)} 원` : `$${escapeHtml(q.net_profit_usd)}`;
-        const appliedRateDisplay = formatAppliedRateForQuote(q);
-        const quoteIdStr = String(q.id || '');
-        const cleanQuote = { ...q, id: quoteIdStr, applied_rates: appliedRateDisplay };
-        renderedQuotesById.set(quoteIdStr, cleanQuote);
-        const escapedId = escapeHtml(quoteIdStr);
-
-        return `
-          <tr>
-            <td>${escapeHtml(q.submission_date)}</td>
-            <td><strong>${escapeHtml(q.mlcc_type)}</strong></td>
-            <td><span style="color:#fbbf24; font-weight:700;">${escapeHtml(q.vendor)}</span></td>
-            <td style="text-align:center; font-size:0.85rem; font-weight:700; color:#38bdf8;">${escapeHtml(appliedRateDisplay)}</td>
-            <td>${escapeHtml(q.purchase_formatted)} <span class="tag-currency">${escapeHtml(q.purchase_currency)}</span></td>
-            <td>${escapeHtml(q.overhead_pct)}%</td>
-            <td>${escapeHtml(q.sales_formatted)} <span class="tag-currency">${escapeHtml(q.sales_currency)}</span></td>
-            <td style="${profitStyle}">${profitDisplay}</td>
-            <td style="${profitStyle}">${escapeHtml(q.margin_rate)}%<span class="basis-tag">(${escapeHtml(q.calc_basis || 'USD 매출 기준')})</span></td>
-            <td style="text-align:center; white-space:nowrap;">
-              <button type="button" data-quote-id="${escapedId}" onclick="loadQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
-              <button type="button" data-quote-id="${escapedId}" onclick="deleteQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    async function loadSavedQuotes(pullFromServer = true, filterOnly = false) {
-      const selectElem = document.getElementById('filterMlccType');
-      const selectedType = selectElem ? selectElem.value : '';
-      const deletedIds = new Set(getDeletedIds());
-      let quotes = getQuotesFromLocalStorage();
-
-      if (pullFromServer && !filterOnly) {
-        try {
-          const allRes = await fetch('/api/quotes?pull=true');
-          if (allRes.ok) {
-            const allData = await allRes.json();
-            if (Array.isArray(allData.quotes)) {
-              const serverMap = new Map();
-              allData.quotes.forEach((q, idx) => {
-                if (q && q.id) {
-                  const qid = String(q.id);
-                  if (!deletedIds.has(qid)) {
-                    const item = {
-                      ...q,
-                      id: qid,
-                      created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
-                    };
-                    item.applied_rates = formatAppliedRateForQuote(item);
-                    serverMap.set(qid, item);
-                  }
-                }
-              });
-
-              quotes.forEach(q => {
-                if (q && q.id && !deletedIds.has(q.id) && !serverMap.has(q.id) && String(q.id).startsWith('quote_')) {
-                  serverMap.set(q.id, q);
-                }
-              });
-
-              quotes = sortQuotesDescending(Array.from(serverMap.values()));
-              saveQuotesToLocalStorage(quotes);
-            }
-          }
-        } catch (e) {
-          console.log("Server quotes sync offline, displaying local cache.");
-        }
-      }
-
-      renderQuotesTable(quotes, selectedType);
-    }
-
-    function loadQuoteById(quoteId) {
-      const q = renderedQuotesById.get(String(quoteId)) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
-      if (q) loadQuoteIntoForm(q);
-    }
-
-    function deleteQuoteById(quoteId) {
-      const q = renderedQuotesById.get(String(quoteId)) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
-      deleteQuote(quoteId, q ? q.mlcc_type : '');
-    }
-
-    function initDefaultDates() {
-      const todayStr = getTodayLocalIso();
-      ['tPurchaseDate', 'tSalesDate', 'qSubmissionDate'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = todayStr;
-      });
-    }
-
-    function loadQuoteIntoForm(q) {
-      if (!q) return;
-      document.getElementById('editingQuoteId').value = q.id || '';
-      document.getElementById('submitBtn').innerText = '수정 내용 저장';
-      document.getElementById('submitBtn').style.background = '#059669';
-      document.getElementById('cancelEditBtn').style.display = 'inline-block';
-
-      document.getElementById('qSubmissionDate').value = q.submission_date || '';
-      document.getElementById('qMlccType').value = q.mlcc_type || '';
-      document.getElementById('qVendor').value = q.vendor || '';
-      document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'USD';
-      document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
-      document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
-      document.getElementById('qSalesAmt').value = q.sales_amount || 0;
-      document.getElementById('qOverheadPct').value = q.overhead_pct ?? 3.0;
-
-      const info = getCurrentRateModeInfo();
-      document.getElementById('purchaseRateLabel').innerText = info.label;
-      document.getElementById('qPurchaseRate').step = info.step;
-      document.getElementById('qPurchaseRate').min = info.step;
-      if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
-        document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(info.decimals);
-        isManualRateOverride = true;
-      } else {
-        isManualRateOverride = false;
-        syncPurchaseRateInput(true);
-      }
-
-      triggerQuotePreview(true);
-      window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
-    }
-
-    function updateHeaderDateVersion() {
-      const elem = document.getElementById('appVersionDisplay');
-      if (elem) elem.innerText = APP_VERSION;
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        loadSavedQuotes(true, false);
-      }
-    });
-
-    window.addEventListener('pageshow', () => {
-      loadSavedQuotes(true, false);
-    });
-
-    window.onload = () => {
-      initDefaultDates();
-      updateHeaderDateVersion();
-      updateUndoButton();
-      loadDashboardRates(true);
-      loadSavedQuotes(true, false);
-      if (!liveMarketTimer) {
-        liveMarketTimer = setInterval(() => {
-          loadDashboardRates(false);
-        }, 30000);
-      }
-    };
-  </script>
+ <div class="container">
+ <h1>
+ <div class="title-area">
+ <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGYAAABACAYAAADoKgJJAAAJSElEQVR42u1cbXBU1Rl+zrm7G5MQg0Xlo3wIKflALIoE20xVcCxoa8c6TlAGJTKgba0gOnUY+bNZYWgi/SCONeGjxVjG1qRgW7EJlCGpEpAomsZ8spsAEyUJi/nc3ZC995y3P3JvuG6DFo10F88zcyfZu3cyd8+zz/s+73vfE+BrBiJiFRUVDsYYFKKHFM32MqGwsPC+vLy8ZPO1YupSw+12cyJiAJCePmncvn/ue7blxImTXd3dtHv37snWNWqlLiFKSkoslbCSv5Q8ceLEiY/JxMBAqL+srGxiNBLjuJxJqaiocCxcuNBYtmxZ2lNPPVl0882ZC8y3dCmlJoTQBgcHozKExSox1mLS55GycaNn8dKly/48Y0bKWACGlFLjnDs454wICIVCUfkBYy2u8uySEo0xTowxyi4hbaQQZJHywgu/fWDlykf3zpiRMlYKIQA4OOcMAKSUknMuVbD/8imcRyjGaU/ukTll8+bNd7S3nzaISBqGIay8IqUkItKJiNrb28ntdk9QOeZLhS6PvOKKsdPm/+iJZ5PGX3crB+Ig+v7lfb/8JY/Hc8xa2OzsbPnYY8tTHnxwSemECRO5EII0TeMAIISApmkSgKO2pubEW4cOrW9oaPATEWOMKfVcpNflIGKT0787++5Ht7Q//PxReuCX1bRkUzU99Pwx+vEzfxLXfy/7YQDYuvU9JwD2zjuHK4b0IXRLKUIISUQiGAxQ+d69WwBcZRWcKsd8EV6QCzCGWbfc++K1abdPCIaMQX1gQBrhkAwG+sMJ16TylBu//+s5c+aM/clPM/UdO156KDNz/gIABhFzmPmEOOeyq+sTvmNr0Zq77rlnLde0brfb7WCMUTS7myjOKx455zs//OaM21a0OMZMcpEIgxgfvm8JJuK5rgW9B+762x837WtoqG/MyJiVBkAC0IgIjDERCAS07duLfvb0088UEZGTMWZ8lqtTivlsuQx9e+Kvupo0l0uSNL9MdN4tMyLuSpQ9A3FXVr5ZckNKysz0oQg11H5hjAkA2uuv7y62kaJHMynRT4zHKgfPnuZyIKRxjWh4Qck8GON6gNcc3uudlDL7QZfLSYCUjDEIIQgAb2pqOrN8+SNriYjn5uaKmKgLovv2PDK7pESrOVTu72s/fiA+Po4Tc4YlkZBEQoKHE+ITtJ622s7e0+82xyUm3Q2ASUkcADRNEwBYdXX1ywB6AHCPxxMT7ivq7XLpknoiIjZ1avrjcQlXTvnGdZlzdUoAA4eDG1qws7a75cPKnLy8PJdDc2SYwY+ZuYV3d3ejsrJyDwC2ZMkSQoyAxdB90kQg4aaH3I8njpu8ANwhEfYf7fUeeGX//v1tvyoouGnlIyuOjb0yySJFAuAnT578ePr06TMZYwOmNY4ZcmIdGgD2h1deuSNsGEREwqzuDSIin89XDYBFa70Sy5W/pQDnvn1l5eOvnZge1sMSYIxzznT9nDh4cO+8M6fbxjo1DZGKSE5O8pvnNABCETOaDoVzAuBKS8uYO23atOTI9+uOfZDE4+NbwroOl9P5KUMT7A9MMkNhTLVcYqm7TIZuBKWUUgxBSillKBSUriQXr29t7QoGAmbpwsjKn3Hx8VcDcNrPKWJG3QEwzjnn1k8LTucY599fe+1MODzYY7Zghg1DYuKYiXnPPZcGgLndbkXMV6EYsBEcFQEOh8Pp8/kGA4HAyeFOzRAxIikpScuYc8MPGGOUm5vLFTGjnPwBjBkIDYyJNPkEAnRdA4C+vv63bTkJUkoOAKmpaauI6AqrVaCIGSWlmDNg5+JccedGumBwcJAAoK6u5g1d14c/F+ecAxDp6Rnf2r6taANjTBDVOaFGlUZHMSYxCS2+1tPWsxWzVqFQMEjbtr14o3mtq7m52UtEUgghbE8sjbNn/bR+3brlAEBE3HzSGbUExdIwxgWLRE1oVu4JHzlyZGtqaupmzrkAwM1mJh837mr5xJo1xZOnTJnKGNsEQDDGIKXUKisrmd/vp9LSUsyaNYtipZ8WLYpJ9Hl97ZGKCQaD9PvCwjmmEjQAcR/W1taZ1xkRTzAlEVFVVdU7BQUF9wJIVIq5BNi2bRtnjA2WvPrqymueXFs1fsJ4Zk7DcM45k1KAc01kZWXdMm/evL8uWrToVGdn51ttbW3v+v3+5o6Ojp7Ozs4zxcXFJy27rXRxMYoxLqgYK3egsLBwZV9fH400JWPmn+FzRESh0AD19/XT++8fO2r+LWUQ7DCnXdgXDGUcGJorA4CdO3eu7OzsDJtrr5vhLJIg3XbIlpaWOgDQNE2REUFK5O8jKMawEROg7du3f9tOjJ0cj8ezsLGx0WcTh272c+yCIcMwhJSSjjc31wIAV8QMwQpBixfffh2AJHOhHdakflpaWpL3uPe/Qlmgv5/y8zfOjSTGTg6A5IOVlZs6OjrO2riQNqUYhmHoQgjZ1NRQqxQTsYBr1/58rtfb3FtVVfVBZmZm6rAdHlok7vP5OiIdVl9f32B+fv7MSMXZCbc2KeXk5Ew4cPDAuuO+43W9vb00Enxeb5MixqaUVatW3erzeT+xFqi5ublr165dv7jzzjsnAXAUFBQ8HAwGdduDMElE5D/jD+Xk5HzemCuL2LSk5f8mf94b/3hjbfV71S83NDS87fV5m9ra2vyHjxwp/9onfyv0rF69Osvn8/YREem6Luwu6tSpU721tbW+rq4uqyKRVk4gIun1eusBOP+XhbS2+Q11akZsTyVHc21zyRI9Ywxutzu1tbXFGv6OLAgNe5iJSNhhIqLincWbrXx0kV0EXlFR4SAiBxFxrvZknv/2EhFbv379xOrq6rfOmyPjU45JCCEjXZSu64KIRFNjYygrKyuFiNgoTOsz26HIsToQb5aV/S4QCNgtrWHVK9YhhJCGYehERGfP+mnThg1LR3JjCqNCzvnm5JYtW+5rbG78d4RRkmaVPiyZ1taWUF7ephV286DwFbVdbK7JtWvXrkdqamoOfvRRW09Pbw8NnBugru4u8nq9neXl5S/ff//919ualgqXwjrb/zHC7Nmzx2/cuHF+0Y6i29zu9XNh7mlRSvk/qudCeYNo5H2Xl90iRLs5KC0t5QBQX19PHo/HGvFXUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFC4HKHmqBQULkoxe/bsGaeWIfrwH8sx3qIKhSXYAAAAAElFTkSuQmCC" alt="JC 로고" class="header-logo" />
+ <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
+ <span class="version-badge" id="appVersionDisplay">20261210-V2.38</span>
+ </div>
+ <span class="badge">서울 외환시장<br>기준가 적용</span>
+ </h1>
+
+ <div class="top-dashboard">
+ <div class="dash-box highlight-box">
+ <h3>서울 외환시장 환율 <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-10)</span></h3>
+ <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+ <div>
+ <div class="dash-main-val" id="dashUsdKrw">1,312.32 KRW</div>
+ <div class="dash-sub-info" id="dashRateChange"><span class="down">전일비 -7.53원 (-0.57%)</span></div>
+ </div>
+ <div style="text-align:right; border-left:1px solid var(--border-color); padding-left:14px;">
+ <div style="font-size:0.78rem; color:var(--text-sub); font-weight:700; margin-bottom:4px;">실시간 USD/JPY (1달러당)</div>
+ <div style="font-size:1.25rem; font-weight:800; color:#fbbf24; font-variant-numeric:tabular-nums; margin-bottom:4px;" id="dashUsdJpy">160.350 JPY</div>
+ <div class="dash-sub-info" id="dashUsdJpyChange"><span class="up">전일비 +0.420엔 (+0.26%)</span></div>
+ </div>
+ </div>
+ </div>
+ <div class="dash-box">
+ <h3>국제 원유 마감 시세 (전일비 등락폭 · 등락률)</h3>
+ <div class="oil-grid">
+ <div class="oil-item">
+ <div class="oil-name">WTI 선물 마감</div>
+ <div class="oil-val" id="wtiVal">$81.45</div>
+ <div class="oil-change" id="wtiChange"><span class="down">전일비 -2.91 (-3.45%)</span></div>
+ </div>
+ <div class="oil-item">
+ <div class="oil-name">브렌트유 선물 마감</div>
+ <div class="oil-val" id="brentVal">$89.84</div>
+ <div class="oil-change" id="brentChange"><span class="down">전일비 -3.10 (-3.34%)</span></div>
+ </div>
+ </div>
+ </div>
+ </div>
+
+ <div class="tabs">
+ <button class="tab-btn active" id="tabBtnTrade" onclick="openTab('tradeTab', event)">무역 손익 정산기 (엔화 매입 → 달러 매출)</button>
+ <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
+ </div>
+
+ <div id="tradeTab" class="tab-content active">
+ <div class="section-title">무역 정산 계산기 (엔화 매입 → 달러 매출 환산)</div>
+ <form id="tradeForm" onsubmit="return calculateTrade(event);">
+ <div class="form-grid">
+ <label>엔화 총 매입 금액 (JPY)
+ <input type="number" step="any" id="tJpyPrice" class="num-input" placeholder="엔화 총 매입 금액 입력 (소수점 3자리)" required />
+ </label>
+ <label>
+ <span class="label-row">
+ <span>매입 적용 환율 (100 JPY당 KRW)</span>
+ <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('purchase', true)">일자환율 조회</button>
+ </span>
+ <input type="number" step="0.01" id="tJpyRate" class="num-input" value="824.13" placeholder="예: 824.13" required />
+ <span class="date-status-hint" id="tPurchaseDateStatus"></span>
+ </label>
+ <label>매입 일자 (해당 일자 환율 적용)
+ <input type="date" id="tPurchaseDate" value="2026-12-10" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
+ </label>
+ <label>달러 총 매출 금액 (USD)
+ <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
+ </label>
+ <label>
+ <span class="label-row">
+ <span>매출 적용 환율 (1 USD당 KRW)</span>
+ <button type="button" class="mini-reset-btn" onclick="applyDateRateForTrade('sales', true)">일자환율 조회</button>
+ </span>
+ <input type="number" step="0.01" id="tUsdRate" class="num-input" value="1312.32" placeholder="예: 1312.32" required />
+ <span class="date-status-hint" id="tSalesDateStatus"></span>
+ </label>
+ <label>매출 일자 (해당 일자 환율 적용)
+ <input type="date" id="tSalesDate" value="2026-12-10" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
+ </label>
+ <label>기타 발생 비용 (KRW)
+ <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
+ </label>
+ </div>
+ <button type="submit" class="primary-btn">무역 손익 정산 실행 (엔화 매입 → 달러 매출 환산)</button>
+ </form>
+
+ <div class="result-cards" id="tradeResultCards" style="display:none;">
+ <div class="card">
+ <div class="title">적용 엔화 환율 (100엔당)</div>
+ <div class="val" id="resJpyRate">-</div>
+ </div>
+ <div class="card">
+ <div class="title">적용 달러 환율 (1달러당)</div>
+ <div class="val" id="resUsdRate">-</div>
+ </div>
+ <div class="card">
+ <div class="title">매입 원화 환산액 (JPY→KRW)</div>
+ <div class="val" id="resKrwPurchase">-</div>
+ </div>
+ <div class="card">
+ <div class="title">매출 원화 환산액 (USD→KRW)</div>
+ <div class="val" id="resKrwSales">-</div>
+ </div>
+ <div class="card profit-positive" id="resProfitCard">
+ <div class="title">정산 순이익 (KRW)</div>
+ <div class="val" id="resNetProfit">-</div>
+ </div>
+ <div class="card profit-positive" id="resMarginCard">
+ <div class="title">정산 매출이익률 (%)</div>
+ <div class="val" id="resMarginRate">-</div>
+ </div>
+ </div>
+ </div>
+
+ <div id="mlccTab" class="tab-content">
+ <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1USD→JPY · 원화→원화)</div>
+ <form id="quoteForm" onsubmit="return submitQuote(event);">
+ <div class="form-grid">
+ <label>제출 날짜 선택
+ <input type="date" id="qSubmissionDate" value="2026-12-10" required />
+ </label>
+ <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
+ <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
+ <datalist id="mlccPartList">
+ <option value="GRM033R60J225ME15D">0603 / 2.2uF (Murata)</option>
+ <option value="GRM033R60J225ME47D">0603 / 2.2uF (Murata)</option>
+ <option value="GRM155R61A106ME44D">1005 / 10uF (Murata)</option>
+ <option value="CL03A225MQ3NNNC">0603 / 2.2uF (삼성전기 동등품)</option>
+ <option value="CL05A106MP5NNNC">1005 / 10uF (삼성전기)</option>
+ </datalist>
+ <div id="mlccSuggestBox" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50; background:#1e293b; border:1px solid #38bdf8; border-radius:8px; margin-top:4px; max-height:190px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
+ </label>
+ <label>제출 업체명
+ <input type="text" id="qVendor" placeholder="예: 무라타 / 삼성전기 / HB" required />
+ </label>
+ <label>매입 통화 (선택)
+ <select id="qPurchaseCurr" onchange="onCurrencyOrRateContextChange()">
+ <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
+ <option value="JPY">엔화 (1USD→JPY - 소수점 3자리)</option>
+ <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+ </select>
+ </label>
+ <label>매입 금액
+ <input type="number" step="any" id="qPurchaseAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+ </label>
+ <label>
+ <span class="label-row">
+ <span id="purchaseRateLabel">매입 환율 (USD→USD · 수동수정가능)</span>
+ <button type="button" class="mini-reset-btn" onclick="resetPurchaseRateToRealtime()">실시간 적용</button>
+ </span>
+ <input type="number" step="0.000001" min="0.000001" id="qPurchaseRate" class="num-input" value="1.000000" oninput="onManualPurchaseRateInput()" required />
+ </label>
+ <label>매출 통화 (선택)
+ <select id="qSalesCurr" onchange="onCurrencyOrRateContextChange()">
+ <option value="USD" selected>달러 (USD - 소수점 6자리)</option>
+ <option value="KRW">원화 (KRW - 소수점 2자리)</option>
+ <option value="JPY">엔화 (JPY - 소수점 3자리)</option>
+ </select>
+ </label>
+ <label>매출 금액
+ <input type="number" step="any" id="qSalesAmt" class="num-input" placeholder="0" oninput="triggerQuotePreview()" required />
+ </label>
+ <label>부대비 비율 (%)
+ <input type="number" step="any" id="qOverheadPct" class="num-input" value="3.0" placeholder="3.0" oninput="triggerQuotePreview()" required />
+ </label>
+ </div>
+
+ <div class="quote-preview-bar" id="quotePreviewBar">
+ <div class="preview-item">
+ <div class="p-label">예상 매출이익률 (사전확인)</div>
+ <div class="p-val" id="prevMarginRate" style="color:var(--accent-blue);">0.00%</div>
+ <div class="p-sub" id="prevCalcBasis">USD→USD · 1USD→JPY · 원화→원화 기준</div>
+ </div>
+ <div class="preview-item">
+ <div class="p-label">예상 정산 순이익</div>
+ <div class="p-val" id="prevNetProfit" style="color:var(--accent-green);">0.00</div>
+ <div class="p-sub" id="prevProfitCurr">원화 또는 달러 환산 기준</div>
+ </div>
+ <div class="preview-item">
+ <div class="p-label">적용 환율</div>
+ <div class="p-val" id="prevAppliedRates" style="font-size:0.95rem; color:#38bdf8; margin-top:6px;">1 USD = 1,312.32 KRW (1 USD = 160.350 JPY)</div>
+ <div class="p-sub" id="prevRateModeSub">USD→USD · 1USD→JPY · 원화→원화 환산 연동</div>
+ </div>
+ </div>
+
+ <input type="hidden" id="editingQuoteId" value="" />
+ <div class="btn-group">
+ <button type="button" class="preview-btn" onclick="triggerQuotePreview(true)">매출이익률 다시 계산</button>
+ <button type="submit" class="primary-btn" id="submitBtn">견적서 신규 저장</button>
+ <button type="button" id="cancelEditBtn" onclick="resetQuoteForm()" style="display:none; padding:12px 20px; background:#64748b; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:700; font-size:0.95rem;">수정 취소</button>
+ </div>
+ </form>
+
+ <div class="section-title">제출된 MLCC 견적 내역 (최근 제출일 순 · 내림차순 정렬)</div>
+ <div id="quoteStatusBanner" class="status-banner"></div>
+ <div class="filter-bar">
+ <label style="flex-direction:row; align-items:center; gap:8px;">
+ MLCC 종류 선택 조회:
+ <select id="filterMlccType" onchange="loadSavedQuotes(true, true)" style="min-width:280px;">
+ <option value="">전체 품목 보기 (저장된 견적 전체)</option>
+ </select>
+ </label>
+ <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+ <button type="button" onclick="loadSavedQuotes(true, false)" style="padding:8px 14px; font-size:0.82rem; background:#334155; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; cursor:pointer; font-weight:700;">최신 목록 동기화</button>
+ <button type="button" onclick="undoLastDelete()" id="undoDeleteBtn" style="display:none; padding:8px 14px; font-size:0.82rem; background:#059669; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">직전 삭제 복구</button>
+ </div>
+ </div>
+
+ <div class="table-wrap">
+ <table>
+ <thead>
+ <tr>
+ <th>제출일자</th>
+ <th>MLCC 종류</th>
+ <th>업체명</th>
+ <th>적용 환율</th>
+ <th>매입금액</th>
+ <th>부대비(%)</th>
+ <th>매출금액</th>
+ <th>정산 이익금액</th>
+ <th>매출이익률</th>
+ <th style="text-align:center;">관리</th>
+ </tr>
+ </thead>
+ <tbody id="quoteTableBody">
+ <tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역을 불러오는 중입니다...</td></tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+
+ <script>
+ const APP_VERSION = "20261210-V2.38";
+ const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
+ const LEGACY_KEYS = [
+ 'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
+ 'mlcc_quotes_cache_v21', 'mlcc_quotes_cache_v20', 'mlcc_quotes_cache_v19',
+ 'mlcc_quotes_cache_v18', 'mlcc_quotes_cache_v17', 'mlcc_quotes_cache_v16',
+ 'mlcc_quotes_cache_v15', 'mlcc_quotes_cache_v14', 'mlcc_quotes_cache_v13',
+ 'mlcc_quotes_cache_v12', 'mlcc_quotes_cache_v11'
+ ];
+ const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v25';
+ const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v25';
+ const MIGRATION_DONE_KEY = 'mlcc_quotes_migrated_v25';
+
+ let marketUsdKrw = 1312.32;
+ let prevMarketUsdKrw = 1319.85;
+ let marketUsdJpy = 160.350;
+ let prevMarketUsdJpy = 159.930;
+ let marketWti = 81.45;
+ let prevMarketWti = 84.36;
+ let marketBrent = 89.84;
+ let prevMarketBrent = 89.84;
+ let liveMarketTimer = null;
+
+ let isManualRateOverride = false;
+ const historicalRateCache = new Map();
+ const renderedQuotesById = new Map();
+
+ let isSubmittingQuote = false;
+ let lastSubmittedSignature = '';
+ let lastSubmittedAt = 0;
+
+ function escapeHtml(str) {
+ return String(str ?? '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;')
+ .replace(/'/g, '&#39;');
+ }
+
+ function getTodayLocalIso() {
+ const now = new Date();
+ const y = now.getFullYear();
+ const m = String(now.getMonth() + 1).padStart(2, '0');
+ const d = String(now.getDate()).padStart(2, '0');
+ return `${y}-${m}-${d}`;
+ }
+
+ function openTab(tabId, evt) {
+ document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+ document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+ if (evt && evt.target) evt.target.classList.add('active');
+ document.getElementById(tabId).classList.add('active');
+ if (tabId === 'mlccTab') {
+ loadSavedQuotes(true, false);
+ }
+ }
+
+ const MLCC_CATALOG = [
+ { code: "GRM033R60J225ME15D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+ { code: "GRM033R60J225ME47D", desc: "무라타 0603 / 6.3V / 2.2uF" },
+ { code: "GRM155R61A106ME44D", desc: "무라타 1005 / 10V / 10uF" },
+ { code: "CL03A225MQ3NNNC", desc: "삼성전기 0603 / 6.3V / 2.2uF" },
+ { code: "CL05A106MP5NNNC", desc: "삼성전기 1005 / 10V / 10uF" }
+ ];
+
+ function getRealtimeUsdToJpy() {
+ return marketUsdJpy;
+ }
+
+ function getStandardRateText() {
+ const rtUsdJpy = getRealtimeUsdToJpy();
+ return `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 USD = ${rtUsdJpy.toLocaleString('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3})} JPY)`;
+ }
+
+ function formatAppliedRateForQuote(q) {
+ const pCurr = q.purchase_currency || 'USD';
+ const dec = typeof q.rate_decimals === 'number' ? q.rate_decimals : (pCurr === 'JPY' ? 3 : (pCurr === 'USD' ? 6 : 2));
+ const modePrefix = q.rate_mode || (pCurr === 'JPY' ? '1USD→JPY' : (pCurr === 'USD' ? 'USD→USD' : '원화→원화'));
+ const rateNum = parseFloat(q.purchase_rate);
+ if (!isNaN(rateNum) && rateNum > 0) {
+ return `${modePrefix}: ${rateNum.toFixed(dec)}`;
+ }
+ return q.applied_rates || getStandardRateText();
+ }
+
+ function shiftIsoDate(dateStr, days) {
+ const parts = dateStr.split('-').map(Number);
+ const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+ dt.setUTCDate(dt.getUTCDate() + days);
+ return dt.toISOString().slice(0, 10);
+ }
+
+ function parseRateNum(val) {
+ if (typeof val === 'number') return isFinite(val) ? val : NaN;
+ if (!val) return NaN;
+ const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.+-]/g, '');
+ const num = parseFloat(cleaned);
+ return isFinite(num) ? num : NaN;
+ }
+
+ function formatSignedChange(diff, pct, unitLabel, decimals, pctDecimals = 2) {
+ const numDiff = Number(diff);
+ const numPct = Number(pct);
+ if (!isFinite(numDiff)) return '';
+ const sign = numDiff > 0 ? '+' : (numDiff < 0 ? '-' : '');
+ const absDiff = Math.abs(numDiff).toFixed(decimals);
+ const pctPart = isFinite(numPct) ? ` (${sign}${Math.abs(numPct).toFixed(pctDecimals)}%)` : '';
+ const cls = numDiff > 0 ? 'up' : (numDiff < 0 ? 'down' : '');
+ return `<span class="${cls}">전일비 ${sign}${absDiff}${unitLabel}${pctPart}</span>`;
+ }
+
+ function recomputeAndRenderAllMarketMetrics(refreshPreview = false) {
+ const usdRateEl = document.getElementById('dashUsdKrw');
+ const usdChangeEl = document.getElementById('dashRateChange');
+ if (usdRateEl && isFinite(marketUsdKrw) && marketUsdKrw > 0) {
+ usdRateEl.innerText = `${marketUsdKrw.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KRW`;
+ }
+ if (usdChangeEl && isFinite(marketUsdKrw) && isFinite(prevMarketUsdKrw) && prevMarketUsdKrw > 0) {
+ const diffUsd = marketUsdKrw - prevMarketUsdKrw;
+ const pctUsd = (diffUsd / prevMarketUsdKrw) * 100;
+ usdChangeEl.innerHTML = formatSignedChange(diffUsd, pctUsd, '원', 2, 2);
+ }
+
+ const jpyRateEl = document.getElementById('dashUsdJpy');
+ const jpyChangeEl = document.getElementById('dashUsdJpyChange');
+ if (jpyRateEl && isFinite(marketUsdJpy) && marketUsdJpy > 0) {
+ jpyRateEl.innerText = `${marketUsdJpy.toLocaleString('ko-KR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} JPY`;
+ }
+ if (jpyChangeEl && isFinite(marketUsdJpy) && isFinite(prevMarketUsdJpy) && prevMarketUsdJpy > 0) {
+ const diffJpy = marketUsdJpy - prevMarketUsdJpy;
+ const pctJpy = (diffJpy / prevMarketUsdJpy) * 100;
+ jpyChangeEl.innerHTML = formatSignedChange(diffJpy, pctJpy, '엔', 3, 2);
+ }
+
+ const wtiValEl = document.getElementById('wtiVal');
+ const wtiChangeEl = document.getElementById('wtiChange');
+ if (wtiValEl && isFinite(marketWti) && marketWti > 0) {
+ wtiValEl.innerText = `$${marketWti.toFixed(2)}`;
+ }
+ if (wtiChangeEl && isFinite(marketWti) && isFinite(prevMarketWti) && prevMarketWti > 0) {
+ const diffWti = marketWti - prevMarketWti;
+ const pctWti = (diffWti / prevMarketWti) * 100;
+ wtiChangeEl.innerHTML = formatSignedChange(diffWti, pctWti, '', 2, 2);
+ }
+
+ const brentValEl = document.getElementById('brentVal');
+ const brentChangeEl = document.getElementById('brentChange');
+ if (brentValEl && isFinite(marketBrent) && marketBrent > 0) {
+ brentValEl.innerText = `$${marketBrent.toFixed(2)}`;
+ }
+ if (brentChangeEl && isFinite(marketBrent) && isFinite(prevMarketBrent) && prevMarketBrent > 0) {
+ const diffBrent = marketBrent - prevMarketBrent;
+ const pctBrent = (diffBrent / prevMarketBrent) * 100;
+ brentChangeEl.innerHTML = formatSignedChange(diffBrent, pctBrent, '', 2, 2);
+ }
+
+ syncPurchaseRateInput(false);
+ if (refreshPreview) {
+ fetchQuotePreview();
+ }
+ }
+
+ async function fetchExternalLiveQuotes() {
+ try {
+ const [usdKrwRes, usdJpyRes, wtiRes, brentRes] = await Promise.all([
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d'),
+ fetch('https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d')
+ ]);
+
+ if (usdKrwRes.ok) {
+ const j = await usdKrwRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketUsdKrw = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketUsdKrw = Number(prev.toFixed(2));
+ }
+ }
+
+ if (usdJpyRes.ok) {
+ const j = await usdJpyRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketUsdJpy = Number(p.toFixed(3));
+ if (isFinite(prev) && prev > 0) prevMarketUsdJpy = Number(prev.toFixed(3));
+ }
+ }
+
+ if (wtiRes.ok) {
+ const j = await wtiRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketWti = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketWti = Number(prev.toFixed(2));
+ }
+ }
+
+ if (brentRes.ok) {
+ const j = await brentRes.json();
+ const meta = j?.chart?.result?.[0]?.meta;
+ const p = parseRateNum(meta?.regularMarketPrice);
+ const prev = parseRateNum(meta?.chartPreviousClose ?? meta?.previousClose);
+ if (isFinite(p) && p > 0) {
+ marketBrent = Number(p.toFixed(2));
+ if (isFinite(prev) && prev > 0) prevMarketBrent = Number(prev.toFixed(2));
+ }
+ }
+ } catch (e) {}
+ }
+
+ async function loadDashboardRates(refreshPreview = false) {
+ try {
+ const res = await fetch('/api/rates');
+ if (res.ok) {
+ const data = await res.json();
+ if (data.usd_summary) {
+ const u = data.usd_summary;
+ const displayDate = data.reference_date || u.today_date || getTodayLocalIso();
+ document.getElementById('dashRateDate').innerText = `(${displayDate})`;
+ const parsedUsd = parseRateNum(u.d1_rate);
+ if (isFinite(parsedUsd) && parsedUsd > 0) {
+ marketUsdKrw = Number(parsedUsd.toFixed(2));
+ const diffVal = parseRateNum(u.change_val);
+ if (isFinite(diffVal)) {
+ prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
+ }
+ }
+ }
+
+ const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
+ if (rawJpyObj && typeof rawJpyObj === 'object') {
+ const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
+ if (isFinite(jpyVal) && jpyVal > 0) {
+ marketUsdJpy = Number(jpyVal.toFixed(3));
+ const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
+ if (isFinite(jDiff)) {
+ prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
+ } else {
+ const jPrev = parseRateNum(rawJpyObj.prev_rate ?? rawJpyObj.previousClose);
+ if (isFinite(jPrev) && jPrev > 0) prevMarketUsdJpy = Number(jPrev.toFixed(3));
+ }
+ }
+ } else if (data.usd_jpy_rate || data.usdjpy) {
+ const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
+ if (isFinite(parsedJpy) && parsedJpy > 0) {
+ marketUsdJpy = Number(parsedJpy.toFixed(3));
+ }
+ }
+
+ if (data.oil_summary) {
+ const wti = data.oil_summary.wti || {};
+ const brent = data.oil_summary.brent || {};
+
+ const wtiClose = parseRateNum(wti.close);
+ if (isFinite(wtiClose) && wtiClose > 0) {
+ marketWti = Number(wtiClose.toFixed(2));
+ const wDiff = parseRateNum(wti.change_val);
+ if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
+ }
+
+ const brentClose = parseRateNum(brent.close);
+ if (isFinite(brentClose) && brentClose > 0) {
+ marketBrent = Number(brentClose.toFixed(2));
+ const bDiff = parseRateNum(brent.change_val);
+ if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
+ }
+ }
+ }
+ } catch (e) {
+ console.error(e);
+ }
+
+ await fetchExternalLiveQuotes();
+ recomputeAndRenderAllMarketMetrics(refreshPreview);
+ }
+
+ async function fetchRatesForDate(targetDate) {
+ if (historicalRateCache.has(targetDate)) {
+ return historicalRateCache.get(targetDate);
+ }
+
+ try {
+ const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW`);
+ if (res.ok) {
+ const data = await res.json();
+ let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
+ let usdKrw = parseRateNum(data.usd_krw_rate ?? data.usd_rate);
+ let resolvedDate = targetDate;
+
+ if ((!isFinite(jpy100) || !isFinite(usdKrw)) && Array.isArray(data.rows) && data.rows.length > 0) {
+ const matchedRow = data.rows.find(r => r.date <= targetDate) || data.rows[0];
+ if (matchedRow) {
+ if (!isFinite(jpy100)) jpy100 = parseRateNum(matchedRow.jpy100_krw);
+ if ((!isFinite(jpy100) || jpy100 <= 0) && parseRateNum(matchedRow.jpy_krw) > 0) {
+ jpy100 = parseRateNum(matchedRow.jpy_krw) * 100;
+ }
+ if (!isFinite(usdKrw)) usdKrw = parseRateNum(matchedRow.usd_krw);
+ if (matchedRow.date) resolvedDate = matchedRow.date;
+ }
+ }
+
+ if (isFinite(jpy100) && jpy100 > 0 && isFinite(usdKrw) && usdKrw > 0) {
+ const result = {
+ jpy100Rate: Number(jpy100.toFixed(2)),
+ usdRate: Number(usdKrw.toFixed(2)),
+ effectiveDate: resolvedDate,
+ source: '서버 기준가'
+ };
+ historicalRateCache.set(targetDate, result);
+ return result;
+ }
+ }
+ } catch (e) {}
+
+ const startDate = shiftIsoDate(targetDate, -10);
+ const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=KRW&to=USD,JPY`;
+ const ffRes = await fetch(ffUrl);
+ if (!ffRes.ok) throw new Error('환율 조회 실패');
+ const ffJson = await ffRes.json();
+ const ratesMap = ffJson && ffJson.rates ? ffJson.rates : {};
+ const validDates = Object.keys(ratesMap).filter(d => d <= targetDate).sort();
+ if (validDates.length === 0) throw new Error('해당 일자 환율 데이터 없음');
+
+ const bestDate = validDates[validDates.length - 1];
+ const dayRates = ratesMap[bestDate] || {};
+ const usdPerKrw = parseRateNum(dayRates.USD);
+ const jpyPerKrw = parseRateNum(dayRates.JPY);
+ if (!usdPerKrw || !jpyPerKrw) throw new Error('통화 환율 값 누락');
+
+ const result = {
+ jpy100Rate: Number(((1 / jpyPerKrw) * 100).toFixed(2)),
+ usdRate: Number((1 / usdPerKrw).toFixed(2)),
+ effectiveDate: bestDate,
+ source: bestDate === targetDate ? '해당일 환율' : `직전 영업일(${bestDate}) 환율`
+ };
+ historicalRateCache.set(targetDate, result);
+ return result;
+ }
+
+ async function applyDateRateForTrade(type, showFeedback = false) {
+ const isPurchase = type === 'purchase';
+ const dateInput = document.getElementById(isPurchase ? 'tPurchaseDate' : 'tSalesDate');
+ const rateInput = document.getElementById(isPurchase ? 'tJpyRate' : 'tUsdRate');
+ const statusEl = document.getElementById(isPurchase ? 'tPurchaseDateStatus' : 'tSalesDateStatus');
+ const targetDate = dateInput ? dateInput.value : '';
+ if (!targetDate) return;
+
+ if (statusEl) {
+ statusEl.style.color = '#38bdf8';
+ statusEl.innerText = `${targetDate} 환율 조회 중...`;
+ }
+
+ try {
+ const rateData = await fetchRatesForDate(targetDate);
+ rateInput.value = isPurchase ? rateData.jpy100Rate.toFixed(2) : rateData.usdRate.toFixed(2);
+ if (statusEl) {
+ statusEl.style.color = '#4ade80';
+ statusEl.innerText = `적용 기준일: ${rateData.effectiveDate} (${isPurchase ? rateData.jpy100Rate.toFixed(2) + ' KRW/100JPY' : rateData.usdRate.toFixed(2) + ' KRW/USD'})`;
+ }
+ if (showFeedback) {
+ showStatusBanner(`${isPurchase ? '매입' : '매출'} 일자(${targetDate}) 기준 환율(${rateData.effectiveDate})이 적용되었습니다.`);
+ }
+ if (document.getElementById('tradeResultCards')?.style.display === 'grid') {
+ calculateTrade();
+ }
+ } catch (e) {
+ if (statusEl) {
+ statusEl.style.color = '#fbbf24';
+ statusEl.innerText = `${targetDate} 자동 조회 불가 · 기존/수동 입력 환율 유지`;
+ }
+ }
+ }
+
+ async function onTradeDateChange(type) {
+ await applyDateRateForTrade(type, false);
+ }
+
+ function getCurrentRateModeInfo() {
+ const pCurr = document.getElementById('qPurchaseCurr').value;
+ const realtimeUsdToJpy = getRealtimeUsdToJpy();
+
+ if (pCurr === 'JPY') {
+ return {
+ mode: '1USD_TO_JPY',
+ label: '매입 환율 (1USD→JPY · 수동수정가능)',
+ defaultRate: realtimeUsdToJpy,
+ decimals: 3,
+ step: '0.001',
+ badgePrefix: '1USD→JPY'
+ };
+ }
+ if (pCurr === 'USD') {
+ return {
+ mode: 'USD_TO_USD',
+ label: '매입 환율 (USD→USD · 수동수정가능)',
+ defaultRate: 1.000000,
+ decimals: 6,
+ step: '0.000001',
+ badgePrefix: 'USD→USD'
+ };
+ }
+ return {
+ mode: 'KRW_TO_KRW',
+ label: '매입 환율 (원화→원화 · 수동수정가능)',
+ defaultRate: 1.00,
+ decimals: 2,
+ step: '0.01',
+ badgePrefix: '원화→원화'
+ };
+ }
+
+ function getActivePurchaseRate() {
+ const info = getCurrentRateModeInfo();
+ const rateInput = document.getElementById('qPurchaseRate');
+ const parsed = rateInput ? parseFloat(rateInput.value) : NaN;
+ if (!isNaN(parsed) && parsed > 0) return parsed;
+ return Number(info.defaultRate.toFixed(info.decimals));
+ }
+
+ function syncPurchaseRateInput(forceOverwrite = false) {
+ const info = getCurrentRateModeInfo();
+ const rateInput = document.getElementById('qPurchaseRate');
+ const labelEl = document.getElementById('purchaseRateLabel');
+ const rtVal = Number(info.defaultRate.toFixed(info.decimals)).toFixed(info.decimals);
+
+ if (labelEl) labelEl.innerText = info.label;
+ if (rateInput) {
+ rateInput.step = info.step;
+ rateInput.min = info.step;
+ if (forceOverwrite || !isManualRateOverride) {
+ rateInput.value = rtVal;
+ isManualRateOverride = false;
+ }
+ }
+ }
+
+ function onManualPurchaseRateInput() {
+ isManualRateOverride = true;
+ triggerQuotePreview();
+ }
+
+ function resetPurchaseRateToRealtime() {
+ isManualRateOverride = false;
+ syncPurchaseRateInput(true);
+ loadDashboardRates(true);
+ }
+
+ function onCurrencyOrRateContextChange() {
+ isManualRateOverride = false;
+ syncPurchaseRateInput(true);
+ triggerQuotePreview(true);
+ }
+
+ function showStatusBanner(msg, isError = false) {
+ const banner = document.getElementById('quoteStatusBanner');
+ if (!banner) return;
+ banner.style.display = 'block';
+ banner.style.borderColor = isError ? '#f87171' : '#4ade80';
+ banner.style.color = isError ? '#fecaca' : '#bbf7d0';
+ banner.innerText = msg;
+ }
+
+ function getDeletedIds() {
+ try {
+ const raw = localStorage.getItem(DELETED_IDS_KEY);
+ const parsed = raw ? JSON.parse(raw) : [];
+ return Array.isArray(parsed) ? parsed.map(String) : [];
+ } catch (e) {
+ return [];
+ }
+ }
+
+ function saveDeletedIds(ids) {
+ try {
+ localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(new Set(ids.map(String)))));
+ } catch (e) {}
+ }
+
+ function updateUndoButton() {
+ const btn = document.getElementById('undoDeleteBtn');
+ if (!btn) return;
+ try {
+ const raw = localStorage.getItem(LAST_DELETED_KEY);
+ btn.style.display = raw ? 'inline-block' : 'none';
+ } catch (e) {
+ btn.style.display = 'none';
+ }
+ }
+
+ function renderMlccSuggestions(query) {
+ const box = document.getElementById('mlccSuggestBox');
+ const rawQuery = (query || '').trim();
+ const q = rawQuery.toLowerCase();
+ const filtered = MLCC_CATALOG.filter(item =>
+ !q || item.code.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
+ );
+
+ if (filtered.length === 0) {
+ box.innerHTML = `<div style="padding:10px 12px; font-size:0.85rem; color:#94a3b8;">입력하신 품명 "<strong>${escapeHtml(rawQuery)}</strong>" 그대로 사용 가능</div>`;
+ box.style.display = 'block';
+ return;
+ }
+
+ box.innerHTML = filtered.map(item => `
+ <div data-mlcc-code="${escapeHtml(item.code)}" onclick="selectMlccPart(this.dataset.mlccCode)" style="padding:10px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
+ <span style="font-weight:700; color:#38bdf8;">${escapeHtml(item.code)}</span>
+ <span style="font-size:0.78rem; color:#94a3b8;">${escapeHtml(item.desc)}</span>
+ </div>
+ `).join('');
+ box.style.display = 'block';
+ }
+
+ function showMlccDropdown() {
+ renderMlccSuggestions(document.getElementById('qMlccType').value);
+ }
+
+ function handleMlccTyping() {
+ renderMlccSuggestions(document.getElementById('qMlccType').value);
+ }
+
+ function selectMlccPart(code) {
+ document.getElementById('qMlccType').value = code;
+ document.getElementById('mlccSuggestBox').style.display = 'none';
+ }
+
+ document.addEventListener('click', function(e) {
+ const input = document.getElementById('qMlccType');
+ const box = document.getElementById('mlccSuggestBox');
+ if (input && box && !input.contains(e.target) && !box.contains(e.target)) {
+ box.style.display = 'none';
+ }
+ });
+
+ let previewTimer = null;
+ function triggerQuotePreview(immediate = false) {
+ if (previewTimer) clearTimeout(previewTimer);
+ if (immediate) {
+ fetchQuotePreview();
+ } else {
+ previewTimer = setTimeout(fetchQuotePreview, 250);
+ }
+ }
+
+ function computeQuoteMetrics(pCurr, pAmt, activeRate, sCurr, sAmt, overhead) {
+ const safePAmt = isFinite(pAmt) && pAmt >= 0 ? pAmt : 0;
+ const safeSAmt = isFinite(sAmt) && sAmt >= 0 ? sAmt : 0;
+ const safeOverhead = isFinite(overhead) ? overhead : 0;
+ const safeRate = isFinite(activeRate) && activeRate > 0 ? activeRate : 1;
+
+ const usdRate = isFinite(marketUsdKrw) && marketUsdKrw > 0 ? marketUsdKrw : 1312.32;
+ const marketUsdToJpyRate = getRealtimeUsdToJpy();
+ const jpyToKrwRate = marketUsdToJpyRate > 0 ? (usdRate / marketUsdToJpyRate) : 0;
+
+ let pKrw = 0;
+ if (pCurr === 'JPY') {
+ pKrw = (safePAmt / safeRate) * usdRate;
+ } else if (pCurr === 'USD') {
+ pKrw = safePAmt * safeRate * usdRate;
+ } else {
+ pKrw = safePAmt * safeRate;
+ }
+
+ let sKrw = 0;
+ if (sCurr === 'USD') {
+ sKrw = safeSAmt * usdRate;
+ } else if (sCurr === 'JPY') {
+ sKrw = safeSAmt * jpyToKrwRate;
+ } else {
+ sKrw = safeSAmt;
+ }
+
+ const netProfitKrw = sKrw - (pKrw * (1 + safeOverhead / 100));
+ const netProfitUsd = usdRate > 0 ? (netProfitKrw / usdRate) : 0;
+ const marginRate = sKrw > 0 ? (netProfitKrw / sKrw) * 100 : 0;
+
+ return { pKrw, sKrw, netProfitKrw, netProfitUsd, marginRate };
+ }
+
+ async function fetchQuotePreview() {
+ const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value || 0);
+ const sAmt = parseFloat(document.getElementById('qSalesAmt').value || 0);
+ const pCurr = document.getElementById('qPurchaseCurr').value;
+ const sCurr = document.getElementById('qSalesCurr').value;
+ const overhead = parseFloat(document.getElementById('qOverheadPct').value || 0);
+ const info = getCurrentRateModeInfo();
+ const activeRate = getActivePurchaseRate();
+ const rtUsdJpy = getRealtimeUsdToJpy();
+
+ document.getElementById('prevAppliedRates').innerText =
+ `1 USD = ${marketUsdKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} KRW (1 USD = ${rtUsdJpy.toLocaleString('ko-KR', {minimumFractionDigits: 3, maximumFractionDigits: 3})} JPY)`;
+ document.getElementById('prevRateModeSub').innerText =
+ `적용 환율 · ${info.badgePrefix}: ${activeRate.toFixed(info.decimals)}${isManualRateOverride ? ' (수동수정)' : ' (실시간)'}`;
+
+ if (pAmt <= 0 || sAmt <= 0) {
+ document.getElementById('prevMarginRate').innerText = '0.00%';
+ document.getElementById('prevNetProfit').innerText = '0.00';
+ return;
+ }
+
+ const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+ pCurr, pAmt, activeRate, sCurr, sAmt, overhead
+ );
+
+ const marginRateElem = document.getElementById('prevMarginRate');
+ const netProfitElem = document.getElementById('prevNetProfit');
+ marginRateElem.innerText = `${marginRate.toFixed(2)}%`;
+ document.getElementById('prevCalcBasis').innerText =
+ `(${info.badgePrefix} ${activeRate.toFixed(info.decimals)} · ${sCurr} 매출 기준)`;
+
+ const isPositive = marginRate >= 0;
+ const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+ marginRateElem.style.color = color;
+ netProfitElem.style.color = color;
+
+ if (sCurr === 'KRW') {
+ netProfitElem.innerText = `${netProfitKrw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('prevProfitCurr').innerText = '원화 기준 정산 이익';
+ } else {
+ netProfitElem.innerText = `$${netProfitUsd.toFixed(6)}`;
+ document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
+ }
+ }
+
+ async function calculateTrade(e) {
+ if (e && e.preventDefault) e.preventDefault();
+ const jpyVal = parseFloat(document.getElementById('tJpyPrice').value);
+ const jpyRateVal = parseFloat(document.getElementById('tJpyRate').value);
+ const usdVal = parseFloat(document.getElementById('tUsdPrice').value);
+ const usdRateVal = parseFloat(document.getElementById('tUsdRate').value);
+ const otherExpRaw = document.getElementById('tOtherExpenses').value;
+ const otherExpVal = otherExpRaw === '' ? 0 : parseFloat(otherExpRaw);
+
+ if (!isFinite(jpyVal) || jpyVal <= 0 || !isFinite(jpyRateVal) || jpyRateVal <= 0 ||
+ !isFinite(usdVal) || usdVal <= 0 || !isFinite(usdRateVal) || usdRateVal <= 0 ||
+ !isFinite(otherExpVal) || otherExpVal < 0) {
+ alert('매입/매출 금액과 적용 환율은 0보다 큰 유효한 숫자로 입력해 주세요. (기타 비용은 0 이상)');
+ return false;
+ }
+
+ const krwPurchase = (jpyVal / 100) * jpyRateVal;
+ const krwSales = usdVal * usdRateVal;
+ const netProfitRaw = krwSales - krwPurchase - otherExpVal;
+ const marginRateRaw = krwSales > 0 ? (netProfitRaw / krwSales) * 100 : 0;
+
+ document.getElementById('resJpyRate').innerText = `${jpyRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('resUsdRate').innerText = `${usdRateVal.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('resKrwPurchase').innerText = `${krwPurchase.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('resKrwSales').innerText = `${krwSales.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('resNetProfit').innerText = `${netProfitRaw.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} 원`;
+ document.getElementById('resMarginRate').innerText = `${marginRateRaw.toFixed(2)}%`;
+
+ const profitCard = document.getElementById('resProfitCard');
+ const marginCard = document.getElementById('resMarginCard');
+ const cardClass = netProfitRaw >= 0 ? 'card profit-positive' : 'card profit-negative';
+ profitCard.className = cardClass;
+ marginCard.className = cardClass;
+ document.getElementById('tradeResultCards').style.display = 'grid';
+ return false;
+ }
+
+ function sortQuotesDescending(quotes) {
+ return [...quotes].sort((a, b) => {
+ const dateA = String(a.submission_date || '');
+ const dateB = String(b.submission_date || '');
+ if (dateA !== dateB) return dateB.localeCompare(dateA);
+ const seqA = Number(a.created_seq || 0);
+ const seqB = Number(b.created_seq || 0);
+ if (seqA !== seqB) return seqB - seqA;
+ return String(b.id || '').localeCompare(String(a.id || ''));
+ });
+ }
+
+ function saveQuotesToLocalStorage(quotes) {
+ try {
+ const normalized = quotes.map(q => ({
+ ...q,
+ id: String(q.id),
+ applied_rates: formatAppliedRateForQuote(q)
+ }));
+ const sorted = sortQuotesDescending(normalized);
+ localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(sorted));
+ } catch (e) {
+ console.error("Local storage save error:", e);
+ }
+ }
+
+ function getQuotesFromLocalStorage() {
+ const deletedIds = new Set(getDeletedIds());
+ let list = [];
+ const alreadyMigrated = localStorage.getItem(MIGRATION_DONE_KEY) === '1';
+
+ try {
+ const rawCurrent = localStorage.getItem(QUOTES_STORAGE_KEY);
+ if (rawCurrent) {
+ const parsedCurrent = JSON.parse(rawCurrent);
+ if (Array.isArray(parsedCurrent)) list = list.concat(parsedCurrent);
+ }
+ } catch (e) {}
+
+ if (!alreadyMigrated) {
+ for (const key of LEGACY_KEYS) {
+ try {
+ const raw = localStorage.getItem(key);
+ if (raw) {
+ const parsed = JSON.parse(raw);
+ if (Array.isArray(parsed) && parsed.length > 0) list = list.concat(parsed);
+ }
+ localStorage.removeItem(key);
+ } catch (e) {}
+ }
+ try { localStorage.setItem(MIGRATION_DONE_KEY, '1'); } catch (e) {}
+ }
+
+ const uniqueMap = new Map();
+ list.forEach((q, idx) => {
+ if (q && q.id) {
+ const qid = String(q.id);
+ if (!deletedIds.has(qid) && !uniqueMap.has(qid)) {
+ const normalizedItem = {
+ ...q,
+ id: qid,
+ created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
+ };
+ normalizedItem.applied_rates = formatAppliedRateForQuote(normalizedItem);
+ uniqueMap.set(qid, normalizedItem);
+ }
+ }
+ });
+
+ return sortQuotesDescending(Array.from(uniqueMap.values()));
+ }
+
+ async function undoLastDelete() {
+ try {
+ const raw = localStorage.getItem(LAST_DELETED_KEY);
+ if (!raw) return;
+ const deletedItem = JSON.parse(raw);
+ if (!deletedItem || !deletedItem.id) return;
+
+ const qid = String(deletedItem.id);
+ const deletedIds = getDeletedIds().filter(id => id !== qid);
+ saveDeletedIds(deletedIds);
+
+ const payload = {
+ id: qid,
+ submission_date: deletedItem.submission_date,
+ mlcc_type: deletedItem.mlcc_type,
+ vendor: deletedItem.vendor,
+ purchase_currency: deletedItem.purchase_currency,
+ purchase_amount: Number(deletedItem.purchase_amount),
+ purchase_rate: deletedItem.purchase_rate ? Number(deletedItem.purchase_rate) : null,
+ rate_mode: deletedItem.rate_mode || null,
+ sales_currency: deletedItem.sales_currency,
+ sales_amount: Number(deletedItem.sales_amount),
+ overhead_pct: Number(deletedItem.overhead_pct),
+ applied_rates: formatAppliedRateForQuote(deletedItem),
+ created_seq: Number(deletedItem.created_seq || 1001)
+ };
+
+ const res = await fetch('/api/quotes', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify(payload)
+ });
+
+ localStorage.removeItem(LAST_DELETED_KEY);
+ updateUndoButton();
+ showStatusBanner(
+ res.ok
+ ? `'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 서버 및 로컬에 복구되었습니다.`
+ : `'${deletedItem.mlcc_type}' (${deletedItem.vendor}) 견적이 로컬에 복구되었습니다.`
+ );
+ await loadSavedQuotes(true, false);
+ } catch (e) {
+ console.error("Undo delete error:", e);
+ }
+ }
+
+ async function submitQuote(e) {
+ if (e && e.preventDefault) e.preventDefault();
+ if (e && e.stopPropagation) e.stopPropagation();
+ if (isSubmittingQuote) return false;
+
+ const editingId = document.getElementById('editingQuoteId').value.trim();
+ const mlccType = document.getElementById('qMlccType').value.trim();
+ const vendor = document.getElementById('qVendor').value.trim();
+ const pCurr = document.getElementById('qPurchaseCurr').value;
+ const pAmt = parseFloat(document.getElementById('qPurchaseAmt').value);
+ const sCurr = document.getElementById('qSalesCurr').value;
+ const sAmt = parseFloat(document.getElementById('qSalesAmt').value);
+ const overhead = parseFloat(document.getElementById('qOverheadPct').value);
+ const subDate = document.getElementById('qSubmissionDate').value;
+ const rawRateVal = parseFloat(document.getElementById('qPurchaseRate').value);
+
+ if (!mlccType || !vendor || !subDate) {
+ showStatusBanner('제출일자, MLCC 종류, 업체명을 모두 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(pAmt) || pAmt <= 0 || !isFinite(sAmt) || sAmt <= 0) {
+ showStatusBanner('매입 금액과 매출 금액은 0보다 큰 숫자로 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(rawRateVal) || rawRateVal <= 0) {
+ showStatusBanner('매입 환율은 0보다 큰 숫자로 입력해 주세요.', true);
+ return false;
+ }
+ if (!isFinite(overhead) || overhead < 0 || overhead > 1000) {
+ showStatusBanner('부대비 비율(%)은 0 이상의 유효한 숫자로 입력해 주세요.', true);
+ return false;
+ }
+
+ const info = getCurrentRateModeInfo();
+ const purchaseRate = getActivePurchaseRate();
+ const appliedRateLabel = `${info.badgePrefix}: ${purchaseRate.toFixed(info.decimals)}`;
+
+ const nowMs = Date.now();
+ const signature = `${editingId || 'NEW'}|${subDate}|${mlccType}|${vendor}|${pCurr}|${pAmt}|${purchaseRate}|${sCurr}|${sAmt}|${overhead}`;
+ if (!editingId && signature === lastSubmittedSignature && (nowMs - lastSubmittedAt) < 2500) {
+ return false;
+ }
+
+ isSubmittingQuote = true;
+ const submitBtn = document.getElementById('submitBtn');
+ if (submitBtn) submitBtn.disabled = true;
+
+ try {
+ const { netProfitKrw, netProfitUsd, marginRate } = computeQuoteMetrics(
+ pCurr, pAmt, purchaseRate, sCurr, sAmt, overhead
+ );
+
+ const pFormatted = pCurr === 'JPY' ? pAmt.toFixed(3) : (pCurr === 'USD' ? pAmt.toFixed(6) : pAmt.toFixed(2));
+ const sFormatted = sCurr === 'USD' ? sAmt.toFixed(6) : (sCurr === 'JPY' ? sAmt.toFixed(3) : sAmt.toFixed(2));
+
+ let currentQuotes = getQuotesFromLocalStorage();
+ const maxSeq = currentQuotes.reduce((acc, q) => Math.max(acc, Number(q.created_seq || 0)), 1000);
+ const targetId = editingId || ('quote_' + nowMs + '_' + Math.random().toString(36).slice(2, 6));
+
+ saveDeletedIds(getDeletedIds().filter(id => id !== targetId));
+
+ const localCandidate = {
+ id: targetId,
+ submission_date: subDate,
+ mlcc_type: mlccType,
+ vendor: vendor,
+ purchase_currency: pCurr,
+ purchase_amount: pAmt,
+ purchase_formatted: pFormatted,
+ purchase_rate: purchaseRate,
+ rate_mode: info.badgePrefix,
+ rate_decimals: info.decimals,
+ sales_currency: sCurr,
+ sales_amount: sAmt,
+ sales_formatted: sFormatted,
+ overhead_pct: overhead,
+ applied_rates: appliedRateLabel,
+ net_profit_usd: netProfitUsd.toFixed(6),
+ net_profit_krw: netProfitKrw.toFixed(2),
+ margin_rate: marginRate.toFixed(2),
+ margin_rate_raw: marginRate,
+ calc_basis: sCurr + " 매출 기준",
+ created_seq: editingId
+ ? (currentQuotes.find(q => q.id === editingId)?.created_seq ?? maxSeq + 1)
+ : (maxSeq + 1)
+ };
+
+ currentQuotes = [localCandidate, ...currentQuotes.filter(q => q.id !== targetId)];
+ saveQuotesToLocalStorage(currentQuotes);
+ lastSubmittedSignature = signature;
+ lastSubmittedAt = Date.now();
+
+ let serverSynced = false;
+ let pushedToGithub = false;
+ try {
+ const payload = {
+ id: targetId,
+ submission_date: subDate,
+ mlcc_type: mlccType,
+ vendor: vendor,
+ purchase_currency: pCurr,
+ purchase_amount: pAmt,
+ purchase_rate: purchaseRate,
+ rate_mode: info.badgePrefix,
+ sales_currency: sCurr,
+ sales_amount: sAmt,
+ overhead_pct: overhead,
+ applied_rates: appliedRateLabel,
+ created_seq: localCandidate.created_seq
+ };
+ const url = editingId ? `/api/quotes/${encodeURIComponent(editingId)}` : '/api/quotes';
+ const method = editingId ? 'PUT' : 'POST';
+ const syncRes = await fetch(url, {
+ method: method,
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify(payload)
+ });
+ if (syncRes.ok) {
+ serverSynced = true;
+ const syncJson = await syncRes.json();
+ pushedToGithub = Boolean(syncJson.github_pushed);
+ if (syncJson.quote) {
+ const mergedAfterSave = [
+ { ...syncJson.quote, id: String(syncJson.quote.id) },
+ ...getQuotesFromLocalStorage().filter(q => q.id !== String(syncJson.quote.id))
+ ];
+ saveQuotesToLocalStorage(mergedAfterSave);
+ }
+ }
+ } catch (err) {
+ console.log("Server sync failed, retained in localStorage.");
+ }
+
+ const syncNote = serverSynced
+ ? (pushedToGithub ? '서버 및 GitHub 동기화 완료' : '서버 저장 완료')
+ : '로컬 캐시에만 임시 저장됨 (서버 미연결)';
+
+ showStatusBanner(
+ editingId
+ ? `업체 견적 내역이 수정되었습니다 · ${syncNote} (${appliedRateLabel})`
+ : `새로운 업체 견적서가 저장되었습니다 · ${syncNote} (${appliedRateLabel})`
+ );
+ resetQuoteForm();
+ await loadSavedQuotes(true, false);
+ } finally {
+ isSubmittingQuote = false;
+ if (submitBtn) submitBtn.disabled = false;
+ }
+ return false;
+ }
+
+ function resetQuoteForm() {
+ document.getElementById('editingQuoteId').value = '';
+ document.getElementById('submitBtn').innerText = '견적서 신규 저장';
+ document.getElementById('submitBtn').style.background = '#2563eb';
+ document.getElementById('cancelEditBtn').style.display = 'none';
+ document.getElementById('qMlccType').value = '';
+ document.getElementById('qVendor').value = '';
+ document.getElementById('qPurchaseAmt').value = '';
+ document.getElementById('qSalesAmt').value = '';
+ isManualRateOverride = false;
+ syncPurchaseRateInput(true);
+ triggerQuotePreview(true);
+ }
+
+ async function deleteQuote(quoteId, mlccType) {
+ if (!quoteId) return;
+ const qid = String(quoteId);
+ const label = mlccType || '해당';
+ if (!confirm(`'${label}' 견적 내역을 정말 삭제하시겠습니까?`)) return;
+
+ const currentQuotes = getQuotesFromLocalStorage();
+ const targetQuote = currentQuotes.find(q => q.id === qid);
+
+ if (targetQuote) {
+ try {
+ localStorage.setItem(LAST_DELETED_KEY, JSON.stringify({ ...targetQuote, applied_rates: formatAppliedRateForQuote(targetQuote) }));
+ } catch (e) {}
+ }
+
+ const deletedIds = getDeletedIds();
+ if (!deletedIds.includes(qid)) {
+ deletedIds.push(qid);
+ saveDeletedIds(deletedIds);
+ }
+
+ const remainingQuotes = currentQuotes.filter(q => q.id !== qid);
+ saveQuotesToLocalStorage(remainingQuotes);
+
+ let serverDeleted = false;
+ try {
+ const delRes = await fetch(`/api/quotes/${encodeURIComponent(qid)}`, { method: 'DELETE' });
+ serverDeleted = delRes.ok;
+ } catch (e) {}
+
+ if (document.getElementById('editingQuoteId').value === qid) {
+ resetQuoteForm();
+ }
+
+ updateUndoButton();
+ const delSyncNote = serverDeleted ? '서버 및 로컬 삭제 완료' : '로컬 캐시에서만 삭제됨 (서버 미연결)';
+ showStatusBanner(`'${label}' 견적이 삭제되었습니다 · ${delSyncNote}`);
+ await loadSavedQuotes(true, false);
+ }
+
+ function updateFilterDropdown(quotes, currentSelection) {
+ const select = document.getElementById('filterMlccType');
+ if (!select) return;
+
+ const uniqueTypes = Array.from(new Set(quotes.map(q => q.mlcc_type).filter(Boolean))).sort();
+ let html = '<option value="">전체 품목 보기 (저장된 견적 전체)</option>';
+ uniqueTypes.forEach(t => {
+ const isSelected = (t === currentSelection) ? 'selected' : '';
+ html += `<option value="${escapeHtml(t)}" ${isSelected}>${escapeHtml(t)}</option>`;
+ });
+ select.innerHTML = html;
+
+ if (currentSelection && !uniqueTypes.includes(currentSelection)) {
+ select.value = '';
+ }
+ }
+
+ function renderQuotesTable(quotesList, selectedType) {
+ updateFilterDropdown(quotesList, selectedType);
+ const activeFilter = document.getElementById('filterMlccType')?.value || '';
+
+ const filteredQuotes = sortQuotesDescending(
+ activeFilter
+ ? quotesList.filter(q => q.mlcc_type === activeFilter)
+ : quotesList
+ );
+
+ const tbody = document.getElementById('quoteTableBody');
+ if (!filteredQuotes || filteredQuotes.length === 0) {
+ tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#94a3b8;">제출된 견적 내역이 없습니다.</td></tr>';
+ return;
+ }
+
+ renderedQuotesById.clear();
+ tbody.innerHTML = filteredQuotes.map(q => {
+ const isPositive = parseFloat(q.margin_rate) >= 0;
+ const profitStyle = isPositive ? 'color:var(--accent-green); font-weight:700;' : 'color:var(--accent-red); font-weight:700;';
+ const profitDisplay = (q.sales_currency === 'KRW') ? `${escapeHtml(q.net_profit_krw)} 원` : `$${escapeHtml(q.net_profit_usd)}`;
+ const appliedRateDisplay = formatAppliedRateForQuote(q);
+ const quoteIdStr = String(q.id || '');
+ const cleanQuote = { ...q, id: quoteIdStr, applied_rates: appliedRateDisplay };
+ renderedQuotesById.set(quoteIdStr, cleanQuote);
+ const escapedId = escapeHtml(quoteIdStr);
+
+ return `
+ <tr>
+ <td>${escapeHtml(q.submission_date)}</td>
+ <td><strong>${escapeHtml(q.mlcc_type)}</strong></td>
+ <td><span style="color:#fbbf24; font-weight:700;">${escapeHtml(q.vendor)}</span></td>
+ <td style="text-align:center; font-size:0.85rem; font-weight:700; color:#38bdf8;">${escapeHtml(appliedRateDisplay)}</td>
+ <td>${escapeHtml(q.purchase_formatted)} <span class="tag-currency">${escapeHtml(q.purchase_currency)}</span></td>
+ <td>${escapeHtml(q.overhead_pct)}%</td>
+ <td>${escapeHtml(q.sales_formatted)} <span class="tag-currency">${escapeHtml(q.sales_currency)}</span></td>
+ <td style="${profitStyle}">${profitDisplay}</td>
+ <td style="${profitStyle}">${escapeHtml(q.margin_rate)}%<span class="basis-tag">(${escapeHtml(q.calc_basis || 'USD 매출 기준')})</span></td>
+ <td style="text-align:center; white-space:nowrap;">
+ <button type="button" data-quote-id="${escapedId}" onclick="loadQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#0284c7; color:#fff; border:none; border-radius:5px; cursor:pointer; margin-right:4px;">수정/불러오기</button>
+ <button type="button" data-quote-id="${escapedId}" onclick="deleteQuoteById(this.dataset.quoteId)" style="padding:4px 8px; font-size:0.78rem; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer;">삭제</button>
+ </td>
+ </tr>
+ `;
+ }).join('');
+ }
+
+ async function loadSavedQuotes(pullFromServer = true, filterOnly = false) {
+ const selectElem = document.getElementById('filterMlccType');
+ const selectedType = selectElem ? selectElem.value : '';
+ const deletedIds = new Set(getDeletedIds());
+ let quotes = getQuotesFromLocalStorage();
+
+ if (pullFromServer && !filterOnly) {
+ try {
+ const allRes = await fetch('/api/quotes?pull=true');
+ if (allRes.ok) {
+ const allData = await allRes.json();
+ if (Array.isArray(allData.quotes)) {
+ const serverMap = new Map();
+ allData.quotes.forEach((q, idx) => {
+ if (q && q.id) {
+ const qid = String(q.id);
+ if (!deletedIds.has(qid)) {
+ const item = {
+ ...q,
+ id: qid,
+ created_seq: typeof q.created_seq === 'number' ? q.created_seq : (1000 - idx)
+ };
+ item.applied_rates = formatAppliedRateForQuote(item);
+ serverMap.set(qid, item);
+ }
+ }
+ });
+
+ quotes.forEach(q => {
+ if (q && q.id && !deletedIds.has(q.id) && !serverMap.has(q.id) && String(q.id).startsWith('quote_')) {
+ serverMap.set(q.id, q);
+ }
+ });
+
+ quotes = sortQuotesDescending(Array.from(serverMap.values()));
+ saveQuotesToLocalStorage(quotes);
+ }
+ }
+ } catch (e) {
+ console.log("Server quotes sync offline, displaying local cache.");
+ }
+ }
+
+ renderQuotesTable(quotes, selectedType);
+ }
+
+ function loadQuoteById(quoteId) {
+ const q = renderedQuotesById.get(String(quoteId)) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
+ if (q) loadQuoteIntoForm(q);
+ }
+
+ function deleteQuoteById(quoteId) {
+ const q = renderedQuotesById.get(String(quoteId)) || getQuotesFromLocalStorage().find(item => String(item.id) === String(quoteId));
+ deleteQuote(quoteId, q ? q.mlcc_type : '');
+ }
+
+ function initDefaultDates() {
+ const todayStr = getTodayLocalIso();
+ const dashDateEl = document.getElementById('dashRateDate');
+ if (dashDateEl) dashDateEl.innerText = `(${todayStr})`;
+ ['tPurchaseDate', 'tSalesDate', 'qSubmissionDate'].forEach(id => {
+ const el = document.getElementById(id);
+ if (el) el.value = todayStr;
+ });
+ }
+
+ function loadQuoteIntoForm(q) {
+ if (!q) return;
+ document.getElementById('editingQuoteId').value = q.id || '';
+ document.getElementById('submitBtn').innerText = '수정 내용 저장';
+ document.getElementById('submitBtn').style.background = '#059669';
+ document.getElementById('cancelEditBtn').style.display = 'inline-block';
+
+ document.getElementById('qSubmissionDate').value = q.submission_date || '';
+ document.getElementById('qMlccType').value = q.mlcc_type || '';
+ document.getElementById('qVendor').value = q.vendor || '';
+ document.getElementById('qPurchaseCurr').value = q.purchase_currency || 'USD';
+ document.getElementById('qPurchaseAmt').value = q.purchase_amount || 0;
+ document.getElementById('qSalesCurr').value = q.sales_currency || 'USD';
+ document.getElementById('qSalesAmt').value = q.sales_amount || 0;
+ document.getElementById('qOverheadPct').value = q.overhead_pct ?? 3.0;
+
+ const info = getCurrentRateModeInfo();
+ document.getElementById('purchaseRateLabel').innerText = info.label;
+ document.getElementById('qPurchaseRate').step = info.step;
+ document.getElementById('qPurchaseRate').min = info.step;
+ if (typeof q.purchase_rate === 'number' && !isNaN(q.purchase_rate) && q.purchase_rate > 0) {
+ document.getElementById('qPurchaseRate').value = q.purchase_rate.toFixed(info.decimals);
+ isManualRateOverride = true;
+ } else {
+ isManualRateOverride = false;
+ syncPurchaseRateInput(true);
+ }
+
+ triggerQuotePreview(true);
+ window.scrollTo({ top: document.getElementById('quoteForm').offsetTop - 20, behavior: 'smooth' });
+ }
+
+ function updateHeaderDateVersion() {
+ const elem = document.getElementById('appVersionDisplay');
+ if (elem) elem.innerText = APP_VERSION;
+ }
+
+ document.addEventListener('visibilitychange', () => {
+ if (document.visibilityState === 'visible') {
+ loadSavedQuotes(true, false);
+ }
+ });
+
+ window.addEventListener('pageshow', () => {
+ loadSavedQuotes(true, false);
+ });
+
+ window.onload = () => {
+ initDefaultDates();
+ updateHeaderDateVersion();
+ updateUndoButton();
+ loadDashboardRates(true);
+ loadSavedQuotes(true, false);
+ if (!liveMarketTimer) {
+ liveMarketTimer = setInterval(() => {
+ loadDashboardRates(false);
+ }, 30000);
+ }
+ };
+ </script>
 </body>
 </html>
