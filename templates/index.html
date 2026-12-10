@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무역 손익 정산 &amp; MLCC 견적 관리 대시보드 (20261209-V2.36)</title>
+  <title>무역 손익 정산 & MLCC 견적 관리 대시보드 (20261210-V2.37)</title>
   <style>
     :root {
       --bg-main: #0f172a;
@@ -378,15 +378,15 @@
   <div class="container">
     <h1>
       <div class="title-area">
-        <span>무역 손익 정산 &amp; MLCC 견적 관리 대시보드</span>
-        <span class="version-badge" id="appVersionDisplay">20261209-V2.36</span>
+        <span>무역 손익 정산 & MLCC 견적 관리 대시보드</span>
+        <span class="version-badge" id="appVersionDisplay">20261210-V2.37</span>
       </div>
       <span class="badge">서울 외환시장<br>기준가 적용</span>
     </h1>
 
     <div class="top-dashboard">
       <div class="dash-box highlight-box">
-        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-07)</span></h3>
+        <h3>서울 외환시장 환율 (D-1) <span id="dashRateDate" style="font-size:0.75rem;">(2026-12-09)</span></h3>
         <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <div>
             <div class="dash-main-val" id="dashUsdKrw">1,312.32 KRW</div>
@@ -421,7 +421,6 @@
       <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
     </div>
 
-    <!-- 탭 1: 무역 손익 정산기 -->
     <div id="tradeTab" class="tab-content active">
       <div class="section-title">무역 정산 계산기 (엔화 매입 → 달러 매출 환산)</div>
       <form id="tradeForm" onsubmit="return calculateTrade(event);">
@@ -438,7 +437,7 @@
             <span class="date-status-hint" id="tPurchaseDateStatus"></span>
           </label>
           <label>매입 일자 (해당 일자 환율 적용)
-            <input type="date" id="tPurchaseDate" value="2026-12-07" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
+            <input type="date" id="tPurchaseDate" value="2026-12-09" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
           </label>
           <label>달러 총 매출 금액 (USD)
             <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
@@ -452,7 +451,7 @@
             <span class="date-status-hint" id="tSalesDateStatus"></span>
           </label>
           <label>매출 일자 (해당 일자 환율 적용)
-            <input type="date" id="tSalesDate" value="2026-12-07" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
+            <input type="date" id="tSalesDate" value="2026-12-09" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
           </label>
           <label>기타 발생 비용 (KRW)
             <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
@@ -489,13 +488,12 @@
       </div>
     </div>
 
-    <!-- 탭 2: MLCC 견적 작성 및 실시간 이익률 -->
     <div id="mlccTab" class="tab-content">
       <div class="section-title">MLCC 견적 작성 및 실시간 이익률 (USD→USD · 1USD→JPY · 원화→원화)</div>
       <form id="quoteForm" onsubmit="return submitQuote(event);">
         <div class="form-grid">
           <label>제출 날짜 선택
-            <input type="date" id="qSubmissionDate" value="2026-12-07" required />
+            <input type="date" id="qSubmissionDate" value="2026-12-09" required />
           </label>
           <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
             <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 후보 표시 (예: GRM033, CL03A)" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
@@ -609,7 +607,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "20261209-V2.36";
+    const APP_VERSION = "20261210-V2.37";
     const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
     const LEGACY_KEYS = [
       'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -825,6 +823,73 @@
           }
         }
       } catch (e) {}
+    }
+
+    async function loadDashboardRates(refreshPreview = false) {
+      try {
+        const res = await fetch('/api/rates');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.usd_summary) {
+            const u = data.usd_summary;
+            if (u.d1_date) {
+              document.getElementById('dashRateDate').innerText = `(${u.d1_date})`;
+            }
+            const parsedUsd = parseRateNum(u.d1_rate);
+            if (isFinite(parsedUsd) && parsedUsd > 0) {
+              marketUsdKrw = Number(parsedUsd.toFixed(2));
+              const diffVal = parseRateNum(u.change_val);
+              if (isFinite(diffVal)) {
+                prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
+              }
+            }
+          }
+
+          const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
+          if (rawJpyObj && typeof rawJpyObj === 'object') {
+            const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
+            if (isFinite(jpyVal) && jpyVal > 0) {
+              marketUsdJpy = Number(jpyVal.toFixed(3));
+              const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
+              if (isFinite(jDiff)) {
+                prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
+              } else {
+                const jPrev = parseRateNum(rawJpyObj.prev_rate ?? rawJpyObj.previousClose);
+                if (isFinite(jPrev) && jPrev > 0) prevMarketUsdJpy = Number(jPrev.toFixed(3));
+              }
+            }
+          } else if (data.usd_jpy_rate || data.usdjpy) {
+            const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
+            if (isFinite(parsedJpy) && parsedJpy > 0) {
+              marketUsdJpy = Number(parsedJpy.toFixed(3));
+            }
+          }
+
+          if (data.oil_summary) {
+            const wti = data.oil_summary.wti || {};
+            const brent = data.oil_summary.brent || {};
+
+            const wtiClose = parseRateNum(wti.close);
+            if (isFinite(wtiClose) && wtiClose > 0) {
+              marketWti = Number(wtiClose.toFixed(2));
+              const wDiff = parseRateNum(wti.change_val);
+              if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
+            }
+
+            const brentClose = parseRateNum(brent.close);
+            if (isFinite(brentClose) && brentClose > 0) {
+              marketBrent = Number(brentClose.toFixed(2));
+              const bDiff = parseRateNum(brent.change_val);
+              if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
+            }
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+
+      await fetchExternalLiveQuotes();
+      recomputeAndRenderAllMarketMetrics(refreshPreview);
     }
 
     async function fetchRatesForDate(targetDate) {
@@ -1172,68 +1237,6 @@
         netProfitElem.innerText = `$${netProfitUsd.toFixed(6)}`;
         document.getElementById('prevProfitCurr').innerText = '달러(USD) 환산 정산 이익';
       }
-    }
-
-    async function loadDashboardRates(refreshPreview = false) {
-      try {
-        const res = await fetch('/api/rates');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.usd_summary) {
-            const u = data.usd_summary;
-            document.getElementById('dashRateDate').innerText = `(${u.d1_date || '2026-12-07'})`;
-            const parsedUsd = parseRateNum(u.d1_rate);
-            if (isFinite(parsedUsd) && parsedUsd > 0) {
-              marketUsdKrw = Number(parsedUsd.toFixed(2));
-              const diffVal = parseRateNum(u.change_val);
-              if (isFinite(diffVal)) {
-                prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
-              }
-            }
-          }
-
-          const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
-          if (rawJpyObj && typeof rawJpyObj === 'object') {
-            const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
-            if (isFinite(jpyVal) && jpyVal > 0) {
-              marketUsdJpy = Number(jpyVal.toFixed(3));
-              const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
-              if (isFinite(jDiff)) {
-                prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
-              }
-            }
-          } else if (data.usd_jpy_rate || data.usdjpy) {
-            const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
-            if (isFinite(parsedJpy) && parsedJpy > 0) {
-              marketUsdJpy = Number(parsedJpy.toFixed(3));
-            }
-          }
-
-          if (data.oil_summary) {
-            const wti = data.oil_summary.wti || {};
-            const brent = data.oil_summary.brent || {};
-
-            const wtiClose = parseRateNum(wti.close);
-            if (isFinite(wtiClose) && wtiClose > 0) {
-              marketWti = Number(wtiClose.toFixed(2));
-              const wDiff = parseRateNum(wti.change_val);
-              if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
-            }
-
-            const brentClose = parseRateNum(brent.close);
-            if (isFinite(brentClose) && brentClose > 0) {
-              marketBrent = Number(brentClose.toFixed(2));
-              const bDiff = parseRateNum(brent.change_val);
-              if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
-            }
-          }
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      await fetchExternalLiveQuotes();
-      recomputeAndRenderAllMarketMetrics(refreshPreview);
     }
 
     async function calculateTrade(e) {
@@ -1688,7 +1691,6 @@
                 }
               });
 
-              // 서버 목록에 없는 로컬 신규 항목만 보완 (서버 삭제/수정 우선)
               quotes.forEach(q => {
                 if (q && q.id && !deletedIds.has(q.id) && !serverMap.has(q.id) && String(q.id).startsWith('quote_')) {
                   serverMap.set(q.id, q);
