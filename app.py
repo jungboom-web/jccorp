@@ -558,7 +558,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
         if s_curr == "KRW":
             profit_val = _to_float_safe(q.get("net_profit_krw"))
-            profit_fmt = "#,##0.00\" 원\""
+            profit_fmt = "#,##0.00" 원""
         else:
             profit_val = _to_float_safe(q.get("net_profit_usd"))
             profit_fmt = "$#,##0.000000"
@@ -591,11 +591,11 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
         ws.cell(row=r, column=7).number_format = p_fmt
         ws.cell(row=r, column=8).number_format = "#,##0.00"
-        ws.cell(row=r, column=9).number_format = "0.00\"%\""
+        ws.cell(row=r, column=9).number_format = "0.00"%""
         ws.cell(row=r, column=11).number_format = s_fmt
         ws.cell(row=r, column=12).number_format = "#,##0.00"
         ws.cell(row=r, column=13).number_format = profit_fmt
-        ws.cell(row=r, column=14).number_format = "0.00\"%\""
+        ws.cell(row=r, column=14).number_format = "0.00"%""
 
         sign_font = plus_font if margin_rate >= 0 else minus_font
         ws.cell(row=r, column=13).font = sign_font
@@ -618,13 +618,13 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         ws.cell(row=total_row, column=8, value=f"=SUM(H{start_data_row}:H{end_data_row})").number_format = "#,##0.00"
         ws.cell(row=total_row, column=8).alignment = Alignment(horizontal="right", vertical="center")
 
-        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = "0.00\"%\""
+        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = "0.00"%""
         ws.cell(row=total_row, column=9).alignment = Alignment(horizontal="right", vertical="center")
 
         ws.cell(row=total_row, column=12, value=f"=SUM(L{start_data_row}:L{end_data_row})").number_format = "#,##0.00"
         ws.cell(row=total_row, column=12).alignment = Alignment(horizontal="right", vertical="center")
 
-        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = "0.00\"%\""
+        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = "0.00"%""
         ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
 
     col_widths = {
@@ -1022,9 +1022,6 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
 
 
 def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -> dict:
-    """
-    주봉 6개 이동평균선(5주·10주·20주·60주·120주·200주선) 정배열·역배열·그랜드골든크로스 구조 분석
-    """
     periods = [5, 10, 20, 60, 120, 200]
     if not weekly_candles:
         return {
@@ -1231,7 +1228,6 @@ def compute_weekly_trend_channel(
     else:
         signal_text = "채널 중단부 추이 관찰 구간"
 
-    # 전체 주봉(최대 5년)에서 계산한 정확한 5·10·20·60·120·200주 이동평균선을 display_candles 구간으로 슬라이싱
     weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
     sliced_ma_series = {
         p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
@@ -2121,7 +2117,7 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
                 x for x in wl
                 if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
             ]
-        return {"status": "ok", "results": hits[:15]}
+    return {"status": "ok", "results": hits[:15]}
 
 
 @app.get("/api/stocks/watchlist")
@@ -2404,13 +2400,13 @@ async def on_startup():
             if len(merged) != len(remote_quotes):
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
 
-        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-        if isinstance(remote_wl, list):
-            save_stock_watchlist(remote_wl[:MAX_WATCHLIST_STOCKS])
+    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+    if isinstance(remote_wl, list):
+        save_stock_watchlist(remote_wl[:MAX_WATCHLIST_STOCKS])
 
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-            save_stock_learning(remote_learn)
+    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+    if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+        save_stock_learning(remote_learn)
 
 
 if __name__ == "__main__":
