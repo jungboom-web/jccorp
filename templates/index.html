@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드 (20261214-V3.12)</title>
+<title>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드 (20261214-V3.13)</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
@@ -668,7 +668,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   margin-top: 18px;
 }
 
-/* 듀얼 주봉 차트 그리드: 주봉 추세추종 채널 차트 + 주봉 6개 이동평균선 차트 동시 표시 */
 .dual-weekly-charts-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -795,7 +794,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   <div class="title-area">
     <img src="data:image/png;base64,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" alt="JC 로고" class="header-logo" />
     <span>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드</span>
-    <span class="version-badge" id="appVersionDisplay">20261214-V3.12</span>
+    <span class="version-badge" id="appVersionDisplay">20261214-V3.13</span>
   </div>
   <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -1044,7 +1043,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 
   <div id="stockStatusBanner" class="status-banner"></div>
 
-  <!-- 지정 10종목 집중 보드 -->
   <div class="focus10-header-box">
     <div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
@@ -1062,7 +1060,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 
   <div class="focus10-grid" id="focus10CardsGrid"></div>
 
-  <!-- 지정 10종목 슬롯 교체 및 즉시 개별 분석 패널 -->
   <div class="stock-control-panel">
     <div style="font-size:0.82rem; color:#38bdf8; font-weight:700; margin-bottom:10px;">
       📌 지정 10종목 슬롯 교체 또는 개별 종목 즉시 분석 (야후 파이낸스 .KS / .KQ 실시간 연동)
@@ -1086,7 +1083,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
     </div>
   </div>
 
-  <!-- 일봉 MA 스캔 분류 결과 (지정 10종목 전용) -->
   <div class="scan-category-tabs">
     <button type="button" class="scan-cat-btn active" id="catBtnAll" onclick="switchScanCategory('all')">📋 지정 10종목 전체 현황 <span id="cntAll">(10)</span></button>
     <button type="button" class="scan-cat-btn" id="catBtnBull" onclick="switchScanCategory('bull')">🔥 일봉 완전 정배열 <span id="cntBull">(0)</span></button>
@@ -1118,7 +1114,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
     </table>
   </div>
 
-  <!-- 2단계: 선택 종목 실시간 일봉 MA + 듀얼 주봉 차트 (추세 채널 차트 + 주봉 6개 이평선 차트) -->
   <div id="stockAnalysisWorkspace" class="chart-workspace" style="display:none;">
     <div class="section-title" style="margin-top:0;">
       <span id="selectedStockTitle">종목 상세 분석</span>
@@ -1128,18 +1123,15 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
       </div>
     </div>
 
-    <!-- 일봉 6개 이동평균선 요약 스트립 -->
     <div style="font-size:0.82rem; color:#94a3b8; font-weight:700; margin-bottom:4px;">일봉 이동평균선 배열 현황 (5일 · 10일 · 20일 · 60일 · 120일 · 200일선)</div>
     <div class="ma-strip" id="selectedDailyMaStrip"></div>
 
-    <!-- 주봉 6개 이동평균선 요약 스트립 -->
     <div style="font-size:0.82rem; color:#fbbf24; font-weight:700; margin-top:14px; margin-bottom:4px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
       <span>주봉 이동평균선 배열 현황 (5주 · 10주 · 20주 · 60주 · 120주 · 200주선)</span>
       <span id="selectedWeeklyMaDetailText" style="color:#c084fc;"></span>
     </div>
     <div class="ma-strip" id="selectedWeeklyMaStrip"></div>
 
-    <!-- 주봉 채널 지표 카드 -->
     <div class="result-cards" style="margin-top:16px; margin-bottom:16px;">
       <div class="card">
         <div class="title">현재 주가 (실시간)</div>
@@ -1167,9 +1159,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
       </div>
     </div>
 
-    <!-- 듀얼 주봉 차트 영역: 좌측(주봉 추세추종 채널 차트) + 우측(주봉 6개 이평선 정배열·역배열 차트) -->
     <div class="dual-weekly-charts-grid">
-      <!-- 차트 1: 주봉 추세추종 채널 차트 -->
       <div class="chart-panel-card">
         <div class="chart-panel-header">
           <div class="chart-panel-title">① 주봉 추세추종 채널 차트 (상한선 · 중심선 · 하한선)</div>
@@ -1181,7 +1171,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
         </div>
       </div>
 
-      <!-- 차트 2: 주봉 6개 이동평균선(5·10·20·60·120·200주선) 차트 -->
       <div class="chart-panel-card">
         <div class="chart-panel-header">
           <div class="chart-panel-title">② 주봉 이동평균선 차트 (5 · 10 · 20 · 60 · 120 · 200주선)</div>
@@ -1196,7 +1185,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 
     <div id="wkSignalBanner" style="margin-top:14px; padding:10px 14px; border-radius:8px; background:#1e293b; border-left:4px solid #fbbf24; font-size:0.88rem; font-weight:700; color:#fde68a;"></div>
 
-    <!-- 하이브리드 학습 제어 패널 (자동 회귀 + 사용자 피벗 가중치 누적 학습) -->
     <div class="section-title" style="margin-top:22px; font-size:1.02rem;">
       <span>🧠 주봉 상한선·하한선 하이브리드 학습 컨트롤 (자동 회귀 + 사용자 피벗 보정 누적 저장)</span>
       <span id="learningCountTag" style="font-size:0.8rem; color:#4ade80;">누적 학습 0회</span>
@@ -1239,7 +1227,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 </div>
 
 <script>
-const APP_VERSION = "20261214-V3.12";
+const APP_VERSION = "20261214-V3.13";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
   'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -1251,7 +1239,7 @@ const LEGACY_KEYS = [
 const DELETED_IDS_KEY = 'mlcc_deleted_quote_ids_v25';
 const LAST_DELETED_KEY = 'mlcc_last_deleted_quote_v25';
 const MIGRATION_DONE_KEY = 'mlcc_quotes_migrated_v25';
-const FOCUS10_STORAGE_KEY = 'kr_stock_focus10_list_v312';
+const FOCUS10_STORAGE_KEY = 'kr_stock_focus10_list_v313';
 
 const DEFAULT_FOCUS10_STOCKS = [
   { code: '005930', symbol: '005930.KS', name: '삼성전자', market: 'KOSPI', sector: '반도체' },
@@ -1289,7 +1277,6 @@ let isSubmittingQuote = false;
 let lastSubmittedSignature = '';
 let lastSubmittedAt = 0;
 
-// 한국주식 지정 10종목 집중 모드 상태 변수
 let focus10Stocks = [];
 let focus10ScanMap = new Map();
 let currentScanCategory = 'all';
@@ -1354,7 +1341,9 @@ function openTab(tabId, evt) {
   if (tabId === 'mlccTab') {
     loadSavedQuotes(true, false);
   } else if (tabId === 'stockTab') {
-    initStockTabIfNeeded();
+    requestAnimationFrame(() => {
+      initStockTabIfNeeded();
+    });
   }
 }
 
@@ -1566,9 +1555,11 @@ async function fetchExternalLiveQuotes() {
 }
 
 async function loadDashboardRates(refreshPreview = false) {
+  let loadedFromServer = false;
   try {
     const res = await fetch('/api/rates');
     if (res.ok) {
+      loadedFromServer = true;
       const data = await res.json();
       if (data.usd_summary) {
         const u = data.usd_summary;
@@ -1627,7 +1618,9 @@ async function loadDashboardRates(refreshPreview = false) {
     console.error(e);
   }
 
-  await fetchExternalLiveQuotes();
+  if (!loadedFromServer) {
+    await fetchExternalLiveQuotes();
+  }
   recomputeAndRenderAllMarketMetrics(refreshPreview);
 }
 
@@ -2967,6 +2960,9 @@ async function initStockTabIfNeeded() {
   }
   if (!currentStockDetail && focus10Stocks.length > 0) {
     await quickAnalyzeStock(focus10Stocks[0].symbol, focus10Stocks[0].name);
+  } else if (currentStockDetail && currentStockDetail.weekly) {
+    drawWeeklyTrendCanvas(currentStockDetail.weekly);
+    drawWeeklyMaCanvas(currentStockDetail.weekly);
   }
 }
 
@@ -3196,7 +3192,7 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
   ws.style.display = 'block';
 
   const stock = data.stock;
-  const daily = data.daily;
+  const daily = data.daily || {};
   const weekly = data.weekly;
   const summary = weekly.summary;
   const params = weekly.params;
@@ -3227,7 +3223,6 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
     }
   }
 
-  // 일봉 6개 이동평균선 스트립 렌더링
   const maColors = { '5': '#f472b6', '10': '#38bdf8', '20': '#fbbf24', '60': '#4ade80', '120': '#a78bfa', '200': '#f87171' };
   const periods = ['5', '10', '20', '60', '120', '200'];
   const maStrip = document.getElementById('selectedDailyMaStrip');
@@ -3243,7 +3238,6 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
     `;
   }).join('');
 
-  // 주봉 6개 이동평균선 스트립 렌더링 (5주·10주·20주·60주·120주·200주선)
   const wMaMap = wMaAnalysis.ma || {};
   const wDetailEl = document.getElementById('selectedWeeklyMaDetailText');
   if (wDetailEl) {
@@ -3267,7 +3261,6 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
     }).join('');
   }
 
-  // 주봉 요약 카드
   document.getElementById('wkCurrPrice').innerText = `${Number(summary.current_price).toLocaleString('ko-KR')}원`;
   document.getElementById('wkUpperPrice').innerText = `${Number(summary.upper_price).toLocaleString('ko-KR')}원`;
   document.getElementById('wkMidPrice').innerText = `${Number(summary.mid_price).toLocaleString('ko-KR')}원`;
@@ -3279,9 +3272,10 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
   slopeEl.innerText = `${sPct > 0 ? '+' : ''}${sPct.toFixed(2)}% / 주`;
   slopeEl.style.color = sPct > 0 ? '#f87171' : (sPct < 0 ? '#38bdf8' : '#e2e8f0');
 
-  document.getElementById('wkSignalBanner').innerText = `📌 주봉 추세추종 & 이평선 진단: ${summary.signal_text} · [${wMaAnalysis.status_label || '주봉 이평선'}] (상한 저항선 대비 ${(((summary.upper_price - summary.current_price) / summary.current_price) * 100).toFixed(1)}% 여력 / 하한 지지선 대비 +${(((summary.current_price - summary.lower_price) / summary.lower_price) * 100).toFixed(1)}% 이격)`;
+  const upperGapPct = summary.current_price > 0 ? (((summary.upper_price - summary.current_price) / summary.current_price) * 100).toFixed(1) : '0.0';
+  const lowerGapPct = summary.lower_price > 0 ? (((summary.current_price - summary.lower_price) / summary.lower_price) * 100).toFixed(1) : '0.0';
+  document.getElementById('wkSignalBanner').innerText = `📌 주봉 추세추종 & 이평선 진단: ${summary.signal_text} · [${wMaAnalysis.status_label || '주봉 이평선'}] (상한 저항선 대비 ${upperGapPct}% 여력 / 하한 지지선 대비 +${lowerGapPct}% 이격)`;
 
-  // 학습 슬라이더 동기화
   if (!preserveSliders) {
     document.getElementById('rngLookback').value = params.lookback_weeks;
     document.getElementById('rngUpperMult').value = params.upper_mult;
@@ -3305,9 +3299,10 @@ function renderStockAnalysisWorkspace(data, preserveSliders = false) {
     histBox.innerHTML = '아직 저장된 사용자 피드백 학습 이력이 없습니다. 슬라이더나 차트 피벗 클릭으로 상·하한선을 조정한 뒤 [학습 저장]을 눌러주세요.';
   }
 
-  // 두 개의 주봉 차트를 동시에 렌더링
-  drawWeeklyTrendCanvas(weekly);
-  drawWeeklyMaCanvas(weekly);
+  requestAnimationFrame(() => {
+    drawWeeklyTrendCanvas(weekly);
+    drawWeeklyMaCanvas(weekly);
+  });
 }
 
 function updateSliderLabels() {
@@ -3373,7 +3368,6 @@ async function commitChannelLearning() {
   }
 }
 
-// ① 차트 1: 주봉 추세추종 채널 차트 (상한선 · 중심선 · 하한선)
 function drawWeeklyTrendCanvas(weekly) {
   const canvas = document.getElementById('weeklyTrendCanvas');
   if (!canvas || !weekly || !weekly.candles || weekly.candles.length === 0) return;
@@ -3419,7 +3413,6 @@ function drawWeeklyTrendCanvas(weekly) {
   const stepX = plotW / Math.max(1, n);
   const candleW = Math.max(2.2, Math.min(9.5, stepX * 0.62));
 
-  // 배경 격자 및 우측 가격 눈금
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 1;
   ctx.font = '10.5px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -3437,7 +3430,6 @@ function drawWeeklyTrendCanvas(weekly) {
     ctx.fillText(Math.round(pVal).toLocaleString('ko-KR'), width - padRight + 5, y + 4);
   }
 
-  // 상·하한 채널 반투명 영역 채우기
   ctx.save();
   ctx.beginPath();
   let started = false;
@@ -3463,7 +3455,6 @@ function drawWeeklyTrendCanvas(weekly) {
   ctx.fill();
   ctx.restore();
 
-  // 주봉 캔들 그리기 + 히트박스 기록
   weeklyChartHitBoxes = [];
   for (let i = 0; i < n; i++) {
     const c = candles[i];
@@ -3505,7 +3496,6 @@ function drawWeeklyTrendCanvas(weekly) {
     }
   }
 
-  // 상한선(적색 점선), 중심 추세선(황색 실선), 하한선(녹색 점선)
   const drawChannelLine = (arr, color, dash, lw) => {
     ctx.save();
     ctx.strokeStyle = color;
@@ -3529,14 +3519,12 @@ function drawWeeklyTrendCanvas(weekly) {
   drawChannelLine(mid, '#fbbf24', [], 2.0);
   drawChannelLine(lower, '#4ade80', [6, 4], 2.0);
 
-  // 좌측 상단 범례
   ctx.fillStyle = '#e2e8f0';
   ctx.textAlign = 'left';
   ctx.font = 'bold 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText('― 중심 추세선(황)  --- 상한선(적)  --- 하한선(녹)', padLeft + 2, 15);
+  ctx.fillText('― 중심 추세선(황) --- 상한선(적) --- 하한선(녹)', padLeft + 2, 15);
 }
 
-// ② 차트 2: 주봉 6개 이동평균선(5·10·20·60·120·200주선) 전용 차트
 function drawWeeklyMaCanvas(weekly) {
   const canvas = document.getElementById('weeklyMaCanvas');
   if (!canvas || !weekly || !weekly.candles || weekly.candles.length === 0) return;
@@ -3554,10 +3542,10 @@ function drawWeeklyMaCanvas(weekly) {
 
   const candles = weekly.candles;
   const maSpecs = [
-    { key: 'w_ma5',   label: '5주',   color: '#f472b6', lw: 1.4 },
-    { key: 'w_ma10',  label: '10주',  color: '#38bdf8', lw: 1.4 },
-    { key: 'w_ma20',  label: '20주',  color: '#fbbf24', lw: 1.8 },
-    { key: 'w_ma60',  label: '60주',  color: '#4ade80', lw: 1.6 },
+    { key: 'w_ma5', label: '5주', color: '#f472b6', lw: 1.4 },
+    { key: 'w_ma10', label: '10주', color: '#38bdf8', lw: 1.4 },
+    { key: 'w_ma20', label: '20주', color: '#fbbf24', lw: 1.8 },
+    { key: 'w_ma60', label: '60주', color: '#4ade80', lw: 1.6 },
     { key: 'w_ma120', label: '120주', color: '#a78bfa', lw: 1.6 },
     { key: 'w_ma200', label: '200주', color: '#f87171', lw: 2.0 },
   ];
@@ -3593,7 +3581,6 @@ function drawWeeklyMaCanvas(weekly) {
   const stepX = plotW / Math.max(1, n);
   const candleW = Math.max(2.2, Math.min(9.5, stepX * 0.60));
 
-  // 배경 격자 및 우측 가격 눈금
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 1;
   ctx.font = '10.5px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -3611,7 +3598,6 @@ function drawWeeklyMaCanvas(weekly) {
     ctx.fillText(Math.round(pVal).toLocaleString('ko-KR'), width - padRight + 5, y + 4);
   }
 
-  // 주봉 캔들 (이평선 시인성을 위해 약간 반투명 처리)
   weeklyMaChartHitBoxes = [];
   for (let i = 0; i < n; i++) {
     const c = candles[i];
@@ -3656,7 +3642,6 @@ function drawWeeklyMaCanvas(weekly) {
     }
   }
 
-  // 주봉 6개 이동평균선 (200주선 -> 5주선 순으로 겹침 시 단기선이 위에 오도록 렌더링)
   [...maSpecs].reverse().forEach(spec => {
     const arr = weekly[spec.key] || [];
     ctx.save();
@@ -3676,7 +3661,6 @@ function drawWeeklyMaCanvas(weekly) {
     ctx.restore();
   });
 
-  // 상단 색상별 이평선 범례
   ctx.font = 'bold 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.textAlign = 'left';
   let legendX = padLeft + 2;
@@ -3688,7 +3672,6 @@ function drawWeeklyMaCanvas(weekly) {
   });
 }
 
-// 차트 1 & 차트 2 마우스 호버 및 클릭 피벗 학습 연동
 (function bindWeeklyCanvasEvents() {
   const trendCanvas = document.getElementById('weeklyTrendCanvas');
   if (trendCanvas) {
