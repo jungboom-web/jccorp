@@ -803,68 +803,71 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
     if not q:
         raise HTTPException(status_code=400, detail="종목명 또는 종목코드를 입력해 주세요.")
 
-        watchlist = load_stock_watchlist()
-        q_upper = q.upper()
-        for item in watchlist:
-            if (
-                item["symbol"].upper() == q_upper
-                or item["code"] == q_upper
-                or item["name"].upper() == q_upper
-            ):
-                return item
+    watchlist = load_stock_watchlist()
+    q_upper = q.upper()
+    for item in watchlist:
+        if (
+            item["symbol"].upper() == q_upper
+            or item["code"] == q_upper
+            or item["name"].upper() == q_upper
+        ):
+            return item
 
-                naver_hits = await search_naver_kr_stocks(q, client)
-                if naver_hits:
-                    exact = next(
-                        (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
-                        naver_hits[0],
+    naver_hits = await search_naver_kr_stocks(q, client)
+    if naver_hits:
+        exact = next(
+            (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
+            naver_hits[0],
+        )
+        return exact
+
+    for item in watchlist:
+        if q_upper in item["name"].upper():
+            return item
+
+    digits = "".join(ch for ch in q if ch.isdigit())
+    if len(digits) == 6:
+        for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
+            sym = f"{digits}{suffix}"
+            naver_chk = await fetch_naver_candles_fallback(sym, "1d", client)
+            if naver_chk and naver_chk.get("candles"):
+                return {"symbol": sym, "code": digits, "name": digits, "market": mkt, "sector": "지정종목"}
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                try:
+                    resp = await client.get(
+                        f"https://{host}/v8/finance/chart/{sym}",
+                        params={"interval": "1d", "range": "5d"},
                     )
-                    return exact
+                    if resp.status_code == 200:
+                        res_list = (resp.json().get("chart") or {}).get("result") or []
+                        if res_list:
+                            meta = res_list[0].get("meta") or {}
+                            name = meta.get("shortName") or meta.get("longName") or digits
+                            return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
+                except Exception:
+                    continue
 
-                    for item in watchlist:
-                        if q_upper in item["name"].upper():
-                            return item
+    try:
+        s_resp = await client.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": q, "quotesCount": 10, "newsCount": 0},
+        )
+        if s_resp.status_code == 200:
+            quotes = s_resp.json().get("quotes") or []
+            for item in quotes:
+                sym = str(item.get("symbol") or "").upper()
+                if sym.endswith(".KS") or sym.endswith(".KQ"):
+                    return {
+                        "symbol": sym,
+                        "code": sym.split(".")[0],
+                        "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
+                        "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                        "sector": item.get("sectorDisp") or "지정종목",
+                    }
+    except Exception:
+        pass
 
-                            digits = "".join(ch for ch in q if ch.isdigit())
-                            if len(digits) == 6:
-                                for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
-                                    sym = f"{digits}{suffix}"
-                                    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-                                        try:
-                                            resp = await client.get(
-                                                f"https://{host}/v8/finance/chart/{sym}",
-                                                params={"interval": "1d", "range": "5d"},
-                                            )
-                                            if resp.status_code == 200:
-                                                res_list = (resp.json().get("chart") or {}).get("result") or []
-                                                if res_list:
-                                                    meta = res_list[0].get("meta") or {}
-                                                    name = meta.get("shortName") or meta.get("longName") or digits
-                                                    return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
-                                        except Exception:
-                                            continue
-
-                                            try:
-                                                s_resp = await client.get(
-                                                    "https://query2.finance.yahoo.com/v1/finance/search",
-                                                    params={"q": q, "quotesCount": 10, "newsCount": 0},
-                                                )
-                                                if s_resp.status_code == 200:
-                                                    quotes = s_resp.json().get("quotes") or []
-                                                    for item in quotes:
-                                                        sym = str(item.get("symbol") or "").upper()
-                                                        if sym.endswith(".KS") or sym.endswith(".KQ"):
-                                                            return {
-                                                                "symbol": sym,
-                                                                "code": sym.split(".")[0],
-                                                                "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
-                                                                "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                                                                "sector": item.get("sectorDisp") or "지정종목",
-                                                            }
-                                            except Exception:
-                                                pass
-
-                                                raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
+    raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
 
 
 async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx.AsyncClient) -> Optional[dict]:
@@ -872,63 +875,88 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
     code = symbol.split(".")[0].strip()
     if len(code) != 6 or not code.isdigit():
         return None
-        timeframe = "week" if interval == "1wk" else "day"
-        count = 260 if interval == "1wk" else 520
-        try:
-            resp = await client.get(
-                "https://api.finance.naver.com/siseJson.naver",
-                params={
+
+    timeframe = "week" if interval == "1wk" else "day"
+    count = 260 if interval == "1wk" else 520
+    try:
+        resp = await client.get(
+            "https://api.finance.naver.com/siseJson.naver",
+            params={
                 "symbol": code,
                 "requestType": "1",
                 "startTime": (datetime.now(KST).date() - timedelta(days=2000 if interval == "1wk" else 800)).strftime("%Y%m%d"),
                 "endTime": datetime.now(KST).strftime("%Y%m%d"),
                 "timeframe": timeframe,
             },
+            headers=NAVER_HEADERS,
+        )
+        if resp.status_code != 200:
+            return None
+
+        raw_text = resp.text.strip()
+        rows = ast.literal_eval(raw_text)
+        if not isinstance(rows, list) or len(rows) < 2:
+            return None
+
+        candles = []
+        for row in rows[1:]:
+            if not isinstance(row, list) or len(row) < 6:
+                continue
+            d_raw = str(row[0]).strip()
+            if len(d_raw) == 8 and d_raw.isdigit():
+                dt_str = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
+            else:
+                continue
+
+            o, h, l, c, v = float(row[1]), float(row[2]), float(row[3]), float(row[4]), int(float(row[5] or 0))
+            if c <= 0 or o <= 0 or h <= 0 or l <= 0:
+                continue
+            candles.append({
+                "date": dt_str,
+                "open": round(o, 2),
+                "high": round(h, 2),
+                "low": round(l, 2),
+                "close": round(c, 2),
+                "volume": v,
+            })
+
+        if not candles:
+            return None
+
+        candles = candles[-count:]
+        last_c = candles[-1]["close"]
+        prev_c = candles[-2]["close"] if len(candles) >= 2 else last_c
+
+        try:
+            rt_resp = await client.get(
+                f"https://polling.finance.naver.com/api/realtime/domestic/stock/{code}",
                 headers=NAVER_HEADERS,
             )
-            if resp.status_code != 200:
-                return None
-                raw_text = resp.text.strip()
-                # siseJson.naver returns Python-literal / single-quoted pseudo-JSON list
-                rows = ast.literal_eval(raw_text)
-                if not isinstance(rows, list) or len(rows) < 2:
-                    return None
-                    candles = []
-                    for row in rows[1:]:
-                        if not isinstance(row, list) or len(row) < 6:
-                            continue
-                            d_raw = str(row[0]).strip()
-                            if len(d_raw) == 8 and d_raw.isdigit():
-                                dt_str = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
-                            else:
-                                continue
-                                o, h, l, c, v = float(row[1]), float(row[2]), float(row[3]), float(row[4]), int(float(row[5] or 0))
-                                if c <= 0 or o <= 0 or h <= 0 or l <= 0:
-                                    continue
-                                    candles.append({
-                                        "date": dt_str,
-                                        "open": round(o, 2),
-                                        "high": round(h, 2),
-                                        "low": round(l, 2),
-                                        "close": round(c, 2),
-                                        "volume": v,
-                                    })
-                                    if not candles:
-                                        return None
-                                        candles = candles[-count:]
-                                        last_c = candles[-1]["close"]
-                                        prev_c = candles[-2]["close"] if len(candles) >= 2 else last_c
-                                        return {
-                                            "meta": {
-                                            "regularMarketPrice": last_c,
-                                            "previousClose": prev_c,
-                                            "source": "naver_fallback",
-                                        },
-                                            "candles": candles,
-                                        }
-        except Exception as e:
-            print(f"Naver fallback chart error ({symbol}, {interval}): {e}")
-            return None
+            if rt_resp.status_code == 200:
+                rt_data = (rt_resp.json().get("datas") or [{}])[0]
+                rt_close = float(str(rt_data.get("closePrice") or "0").replace(",", ""))
+                rt_prev = float(str(rt_data.get("compareToPreviousClosePrice") or "0").replace(",", ""))
+                if rt_close > 0:
+                    last_c = rt_close
+                    candles[-1]["close"] = round(rt_close, 2)
+                    candles[-1]["high"] = max(candles[-1]["high"], round(rt_close, 2))
+                    candles[-1]["low"] = min(candles[-1]["low"], round(rt_close, 2))
+                if rt_prev != 0 and rt_close > 0:
+                    prev_c = rt_close - rt_prev
+        except Exception:
+            pass
+
+        return {
+            "meta": {
+                "regularMarketPrice": last_c,
+                "previousClose": prev_c,
+                "source": "naver_fallback",
+            },
+            "candles": candles,
+        }
+    except Exception as e:
+        print(f"Naver fallback chart error ({symbol}, {interval}): {e}")
+        return None
 
 
 async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client: httpx.AsyncClient) -> dict:
@@ -946,63 +974,64 @@ async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client
         except Exception:
             continue
 
-            if payload is None:
-                naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-                if naver_data and naver_data.get("candles"):
-                    return naver_data
-                    raise HTTPException(status_code=502, detail=f"시세 데이터 조회 실패 ({symbol}, HTTP {last_status})")
+    if payload is None:
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
+        raise HTTPException(status_code=502, detail=f"시세 데이터 조회 실패 ({symbol}, HTTP {last_status})")
 
-                    chart = payload.get("chart") or {}
-                    if chart.get("error"):
-                        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-                        if naver_data and naver_data.get("candles"):
-                            return naver_data
-                            raise HTTPException(status_code=404, detail=f"차트 데이터 오류 ({symbol}): {chart['error']}")
+    chart = payload.get("chart") or {}
+    if chart.get("error"):
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
+        raise HTTPException(status_code=404, detail=f"차트 데이터 오류 ({symbol}): {chart['error']}")
 
-                            results = chart.get("result") or []
-                            if not results:
-                                naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-                                if naver_data and naver_data.get("candles"):
-                                    return naver_data
-                                    raise HTTPException(status_code=404, detail=f"차트 데이터가 비어 있습니다 ({symbol}).")
+    results = chart.get("result") or []
+    if not results:
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
+        raise HTTPException(status_code=404, detail=f"차트 데이터가 비어 있습니다 ({symbol}).")
 
-                                    res0 = results[0]
-                                    meta = res0.get("meta") or {}
-                                    timestamps = res0.get("timestamp") or []
-                                    quote = ((res0.get("indicators") or {}).get("quote") or [{}])[0]
-                                    opens = quote.get("open") or []
-                                    highs = quote.get("high") or []
-                                    lows = quote.get("low") or []
-                                    closes = quote.get("close") or []
-                                    volumes = quote.get("volume") or []
+    res0 = results[0]
+    meta = res0.get("meta") or {}
+    timestamps = res0.get("timestamp") or []
+    quote = ((res0.get("indicators") or {}).get("quote") or [{}])[0]
+    opens = quote.get("open") or []
+    highs = quote.get("high") or []
+    lows = quote.get("low") or []
+    closes = quote.get("close") or []
+    volumes = quote.get("volume") or []
 
-                                    candles = []
-                                    for i, ts in enumerate(timestamps):
-                                        if i >= len(closes):
-                                            break
-                                            c = closes[i]
-                                            o = opens[i] if i < len(opens) else c
-                                            h = highs[i] if i < len(highs) else c
-                                            l = lows[i] if i < len(lows) else c
-                                            v = volumes[i] if i < len(volumes) else 0
-                                            if c is None or o is None or h is None or l is None:
-                                                continue
-                                                dt_str = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
-                                                candles.append({
-                                                    "date": dt_str,
-                                                    "open": round(float(o), 2),
-                                                    "high": round(float(h), 2),
-                                                    "low": round(float(l), 2),
-                                                    "close": round(float(c), 2),
-                                                    "volume": int(v or 0),
-                                                })
+    candles = []
+    for i, ts in enumerate(timestamps):
+        if i >= len(closes):
+            break
+        c = closes[i]
+        o = opens[i] if i < len(opens) else c
+        h = highs[i] if i < len(highs) else c
+        l = lows[i] if i < len(lows) else c
+        v = volumes[i] if i < len(volumes) else 0
+        if c is None or o is None or h is None or l is None:
+            continue
+        dt_str = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
+        candles.append({
+            "date": dt_str,
+            "open": round(float(o), 2),
+            "high": round(float(h), 2),
+            "low": round(float(l), 2),
+            "close": round(float(c), 2),
+            "volume": int(v or 0),
+        })
 
-                                                if not candles:
-                                                    naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-                                                    if naver_data and naver_data.get("candles"):
-                                                        return naver_data
+    if not candles:
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
+        raise HTTPException(status_code=404, detail=f"유효한 캔들 데이터가 없습니다 ({symbol}).")
 
-                                                        return {"meta": meta, "candles": candles}
+    return {"meta": meta, "candles": candles}
 
 
 def _calc_sma_series(closes: List[float], period: int) -> List[Optional[float]]:
