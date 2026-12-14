@@ -3073,7 +3073,8 @@ async function resolveStockClientFallback(query) {
 }
 
 async function fetchYahooCandlesClient(symbol, interval, rangeStr) {
- // 1. Try backend candles endpoint (uses Yahoo + Naver Finance fallback with ast.literal_eval)
+ // 1. Try backend candles endpoint (uses Yahoo + Naver Finance fallback)
+ let serverErrMsg = '';
  try {
  const apiRes = await fetch(`/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&range_str=${encodeURIComponent(rangeStr)}`);
  if (apiRes.ok) {
@@ -3081,14 +3082,24 @@ async function fetchYahooCandlesClient(symbol, interval, rangeStr) {
  if (Array.isArray(apiJson.candles) && apiJson.candles.length > 0) {
  return { meta: apiJson.meta || {}, candles: apiJson.candles };
  }
+ } else {
+ const errBody = await apiRes.json().catch(() => ({}));
+ serverErrMsg = errBody.detail || `HTTP ${apiRes.status}`;
  }
- } catch (e) {}
+ } catch (e) {
+ serverErrMsg = e.message || '서버 연결 실패';
+ }
 
- // 2. Direct browser fallback to Yahoo Finance
- const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
- for (const host of hosts) {
+ // 2. CORS proxy + Direct browser fallback to Yahoo Finance
+ const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=${interval}&range=${rangeStr}&includePrePost=false`;
+ const targetUrls = [
+ `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`,
+ yahooUrl,
+ `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?interval=${interval}&range=${rangeStr}&includePrePost=false`
+ ];
+ for (const targetUrl of targetUrls) {
  try {
- const res = await fetch(`https://${host}/v8/finance/chart/${symbol}?interval=${interval}&range=${rangeStr}&includePrePost=false`);
+ const res = await fetch(targetUrl);
  if (!res.ok) continue;
  const j = await res.json();
  const res0 = j?.chart?.result?.[0];
@@ -3117,7 +3128,7 @@ async function fetchYahooCandlesClient(symbol, interval, rangeStr) {
  if (candles.length > 0) return { meta, candles };
  } catch (e) {}
  }
- throw new Error(`시세 데이터 조회 실패 (${symbol})`);
+ throw new Error(`시세 데이터 조회 실패 (${symbol}${serverErrMsg ? ' · ' + serverErrMsg : ''})`);
 }
 
 function buildClientStockAnalysis(info, dailyData, weeklyData, overrides = {}) {
