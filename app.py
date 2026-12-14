@@ -431,8 +431,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-            if vendor:
-                entry["latest_vendor"] = vendor
+                if vendor:
+                    entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -646,19 +646,33 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
 # ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
 
+DEFAULT_FOCUS10_LIST = [
+    {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
+    {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
+    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
+    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
+    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
+    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
+    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
+    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
+    {"code": "067080", "symbol": "067080.KQ", "name": "대화제약", "market": "KOSDAQ", "sector": "제약", "custom": True},
+]
+
+
 def load_stock_watchlist() -> List[dict]:
-    """
-    기본 대표종목 자동 주입 없이, 사용자가 직접 지정한 최대 10개 종목만 로드합니다.
-    """
     items = []
     if os.path.exists(STOCK_WATCHLIST_FILE):
         try:
             with open(STOCK_WATCHLIST_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
+                if isinstance(data, list) and data:
                     items = data
         except Exception:
             pass
+
+    if not items:
+        items = [dict(x) for x in DEFAULT_FOCUS10_LIST]
 
     dedup: Dict[str, dict] = {}
     for s in items:
@@ -726,10 +740,6 @@ def normalize_kr_symbol(raw_input: str) -> str:
 
 
 async def search_naver_kr_stocks(query: str, client: httpx.AsyncClient) -> List[dict]:
-    """
-    네이버 금융 자동완성 API로 한글 종목명 또는 6자리 코드를 조회해
-    정확한 6자리 종목코드와 KOSPI(.KS)/KOSDAQ(.KQ) 심볼 목록을 반환
-    """
     results: List[dict] = []
     try:
         resp = await client.get(
@@ -784,7 +794,6 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
         ):
             return item
 
-    # 1순위: 네이버 금융 자동완성 API로 한글 종목명/코드 전체 검색
     naver_hits = await search_naver_kr_stocks(q, client)
     if naver_hits:
         exact = next(
@@ -793,12 +802,10 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
         )
         return exact
 
-    # 부분 일치 로컬 지정종목 확인
     for item in watchlist:
         if q_upper in item["name"].upper():
             return item
 
-    # 2순위: 6자리 숫자 코드 직접 조회 (.KS / .KQ)
     digits = "".join(ch for ch in q if ch.isdigit())
     if len(digits) == 6:
         for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
@@ -818,7 +825,6 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
                 except Exception:
                     continue
 
-    # 3순위: 야후 파이낸스 검색 API
     try:
         s_resp = await client.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
@@ -1015,6 +1021,91 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
     }
 
 
+def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -> dict:
+    """
+    주봉 6개 이동평균선(5주·10주·20주·60주·120주·200주선) 정배열·역배열·그랜드골든크로스 구조 분석
+    """
+    periods = [5, 10, 20, 60, 120, 200]
+    if not weekly_candles:
+        return {
+            "ma": {str(p): None for p in periods},
+            "ma_series": {str(p): [] for p in periods},
+            "is_full_bullish": False,
+            "is_full_bearish": False,
+            "is_grand_golden_cross": False,
+            "ggc_detail": "",
+            "gap_200_pct": None,
+            "tags": [],
+            "status_label": "데이터 부족",
+        }
+
+    closes = [c["close"] for c in weekly_candles]
+    ma_series = {p: _calc_sma_series(closes, p) for p in periods}
+    latest_ma = {p: ma_series[p][-1] for p in periods}
+
+    avail_periods = [p for p in periods if latest_ma[p] is not None]
+    is_full_bullish = False
+    is_full_bearish = False
+    is_grand_golden_cross = False
+    ggc_detail = ""
+
+    if len(avail_periods) >= 4:
+        ordered_vals = [curr_price] + [latest_ma[p] for p in avail_periods]
+        is_full_bullish = all(ordered_vals[i] > ordered_vals[i + 1] for i in range(len(ordered_vals) - 1))
+        is_full_bearish = all(ordered_vals[i] < ordered_vals[i + 1] for i in range(len(ordered_vals) - 1))
+
+    if latest_ma[5] and latest_ma[10] and latest_ma[20] and latest_ma[60]:
+        long_ref_1 = latest_ma[120] or latest_ma[60]
+        long_ref_2 = latest_ma[200] or latest_ma[120] or latest_ma[60]
+        short_above_long_now = (
+            latest_ma[5] > latest_ma[60]
+            and latest_ma[10] > long_ref_1
+            and latest_ma[20] > long_ref_2
+            and curr_price > latest_ma[20]
+        )
+        lookback = min(8, len(weekly_candles) - 1)
+        idx_now = len(weekly_candles) - 1
+        idx_past = idx_now - lookback
+        was_below_recently = False
+        for k in range(idx_past, idx_now):
+            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+            m60 = ma_series[60][k]
+            m120 = ma_series[120][k] or m60
+            m200 = ma_series[200][k] or m120
+            if None not in (m5, m10, m20, m60):
+                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                    was_below_recently = True
+                    break
+        if short_above_long_now and was_below_recently:
+            is_grand_golden_cross = True
+            ggc_detail = "주봉 단기(5·10·20주) → 장기(60·120·200주) 그랜드 골든크로스 돌파"
+
+    ma200 = latest_ma[200]
+    gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
+
+    tags = []
+    if is_full_bullish:
+        tags.append("주봉완전정배열")
+    if is_full_bearish:
+        tags.append("주봉완전역배열")
+    if is_grand_golden_cross:
+        tags.append("주봉그랜드골든크로스")
+
+    status_label = " · ".join(tags) if tags else "주봉 이평선 수렴/혼조 구간"
+
+    return {
+        "ma": {str(p): (round(latest_ma[p], 0) if latest_ma[p] is not None else None) for p in periods},
+        "ma_series": ma_series,
+        "is_full_bullish": is_full_bullish,
+        "is_full_bearish": is_full_bearish,
+        "is_grand_golden_cross": is_grand_golden_cross,
+        "ggc_detail": ggc_detail,
+        "gap_200_pct": gap_200_pct,
+        "tags": tags,
+        "status_label": status_label,
+    }
+
+
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
@@ -1056,7 +1147,8 @@ def compute_weekly_trend_channel(
         else sym_p.get("anchor_shift_pct", 0.0)
     )
 
-    display_candles = weekly_candles[-max(lookback, 60):]
+    display_len = max(lookback, 75)
+    display_candles = weekly_candles[-display_len:]
     n_total = len(display_candles)
     fit_len = min(lookback, n_total)
     fit_start_idx = n_total - fit_len
@@ -1139,11 +1231,12 @@ def compute_weekly_trend_channel(
     else:
         signal_text = "채널 중단부 추이 관찰 구간"
 
-    w_closes = [c["close"] for c in display_candles]
-    w_ma5 = _calc_sma_series(w_closes, 5)
-    w_ma10 = _calc_sma_series(w_closes, 10)
-    w_ma20 = _calc_sma_series(w_closes, 20)
-    w_ma60 = _calc_sma_series(w_closes, 60)
+    # 전체 주봉(최대 5년)에서 계산한 정확한 5·10·20·60·120·200주 이동평균선을 display_candles 구간으로 슬라이싱
+    weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
+    sliced_ma_series = {
+        p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
+        for p_str, series in weekly_ma_full["ma_series"].items()
+    }
 
     return {
         "candles": display_candles,
@@ -1151,10 +1244,22 @@ def compute_weekly_trend_channel(
         "mid_line": mid_line,
         "upper_line": upper_line,
         "lower_line": lower_line,
-        "w_ma5": w_ma5,
-        "w_ma10": w_ma10,
-        "w_ma20": w_ma20,
-        "w_ma60": w_ma60,
+        "w_ma5": sliced_ma_series["5"],
+        "w_ma10": sliced_ma_series["10"],
+        "w_ma20": sliced_ma_series["20"],
+        "w_ma60": sliced_ma_series["60"],
+        "w_ma120": sliced_ma_series["120"],
+        "w_ma200": sliced_ma_series["200"],
+        "weekly_ma_analysis": {
+            "ma": weekly_ma_full["ma"],
+            "is_full_bullish": weekly_ma_full["is_full_bullish"],
+            "is_full_bearish": weekly_ma_full["is_full_bearish"],
+            "is_grand_golden_cross": weekly_ma_full["is_grand_golden_cross"],
+            "ggc_detail": weekly_ma_full["ggc_detail"],
+            "gap_200_pct": weekly_ma_full["gap_200_pct"],
+            "tags": weekly_ma_full["tags"],
+            "status_label": weekly_ma_full["status_label"],
+        },
         "pivot_highs": pivot_highs[-8:],
         "pivot_lows": pivot_lows[-8:],
         "params": {
@@ -1583,8 +1688,8 @@ async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None
         quotes = req.quotes
     else:
         quotes = load_quotes()
-        if req and req.mlcc_type:
-            quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
+    if req and req.mlcc_type:
+        quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
     filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
     xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
     today_tag = datetime.now(KST).strftime("%Y%m%d")
@@ -2003,7 +2108,7 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중) ====================
+# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중 · 일봉+주봉 MA 듀얼 분석) ====================
 
 @app.get("/api/stocks/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
@@ -2016,7 +2121,7 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
                 x for x in wl
                 if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
             ]
-    return {"status": "ok", "results": hits[:15]}
+        return {"status": "ok", "results": hits[:15]}
 
 
 @app.get("/api/stocks/watchlist")
@@ -2035,31 +2140,31 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
     wl = load_stock_watchlist()
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
         info = await resolve_korean_stock(req.query, client)
-    info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
-    info["custom"] = True
+        info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
+        info["custom"] = True
 
-    exists = any(x["symbol"] == info["symbol"] for x in wl)
-    if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+        exists = any(x["symbol"] == info["symbol"] for x in wl)
+        if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+            )
+
+        updated = [x for x in wl if x["symbol"] != info["symbol"]]
+        updated.append(info)
+        save_stock_watchlist(updated)
+        await github_push_json_file(
+            GITHUB_STOCK_WATCHLIST_PATH,
+            updated,
+            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
         )
-
-    updated = [x for x in wl if x["symbol"] != info["symbol"]]
-    updated.append(info)
-    save_stock_watchlist(updated)
-    await github_push_json_file(
-        GITHUB_STOCK_WATCHLIST_PATH,
-        updated,
-        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
-    )
-    return {
-        "status": "success",
-        "stock": info,
-        "count": len(updated),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": updated,
-    }
+        return {
+            "status": "success",
+            "stock": info,
+            "count": len(updated),
+            "max_limit": MAX_WATCHLIST_STOCKS,
+            "watchlist": updated,
+        }
 
 
 @app.delete("/api/stocks/watchlist/{symbol}")
@@ -2081,8 +2186,25 @@ async def remove_stock_from_watchlist(symbol: str):
 
 
 @app.get("/api/stocks/scan")
-async def scan_korean_stocks_daily_ma():
+async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=None)):
     watchlist = load_stock_watchlist()
+    if symbols:
+        target_syms = [normalize_kr_symbol(s) for s in symbols.split(",") if s.strip()]
+        wl_map = {x["symbol"]: x for x in watchlist}
+        resolved_list = []
+        for sym in target_syms[:MAX_WATCHLIST_STOCKS]:
+            if sym in wl_map:
+                resolved_list.append(wl_map[sym])
+            else:
+                resolved_list.append({
+                    "symbol": sym,
+                    "code": sym.split(".")[0],
+                    "name": sym.split(".")[0],
+                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                    "sector": "지정종목",
+                })
+        watchlist = resolved_list
+
     if not watchlist:
         return {
             "status": "success",
@@ -2102,12 +2224,20 @@ async def scan_korean_stocks_daily_ma():
     async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
         async with sem:
             try:
-                daily_data = await fetch_yahoo_candles(item["symbol"], "1d", "2y", client)
-                return analyze_daily_ma_structure(item, daily_data)
+                daily_task = fetch_yahoo_candles(item["symbol"], "1d", "2y", client)
+                weekly_task = fetch_yahoo_candles(item["symbol"], "1wk", "5y", client)
+                daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
+                res = analyze_daily_ma_structure(item, daily_data)
+                if res:
+                    wk_ma = analyze_weekly_ma_structure(weekly_data.get("candles") or [], res["price"])
+                    res["weekly_ma"] = wk_ma["ma"]
+                    res["weekly_tags"] = wk_ma["tags"]
+                    res["weekly_status_label"] = wk_ma["status_label"]
+                return res
             except Exception:
                 return None
 
-    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as client:
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
         tasks = [_scan_one(item, client) for item in watchlist]
         raw_results = await asyncio.gather(*tasks)
 
@@ -2143,10 +2273,10 @@ async def analyze_korean_stock_detail(
     slope_bias: Optional[float] = Query(default=None),
     anchor_shift_pct: Optional[float] = Query(default=None),
 ):
-    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as client:
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
         info = await resolve_korean_stock(query, client)
         daily_task = fetch_yahoo_candles(info["symbol"], "1d", "2y", client)
-        weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "3y", client)
+        weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "5y", client)
         daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
     daily_analysis = analyze_daily_ma_structure(info, daily_data)
