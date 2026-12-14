@@ -22,7 +22,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드")
+app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,6 +37,8 @@ FRANKFURTER_BASE = "https://api.frankfurter.app"
 RATE_LABEL = "서울 외환시장 기준가"
 LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAAHO0lEQVR42sVYbYicVxU+5973nf3KbKZJcbOwAU3aFQzbsLb1kzb9UUL8LEgTqfWHFYsWtWxRNAgyWekfDQq1iqZUKTGCTlBpIVsIyISqP5RuGdOJ0DWhm2zc7GxnZ3Y+3nk/7sfxx953cnc6szu7zWYPvAzz3nvnPHM+nnPuAbjNQkRIRE78vVQqjQVB8Bvf98+YdQbbJZlMhlvA7gmC4HdKqToRkZTyvAHItwVcbLV8Pr8jDMOTUsqIVkSt4JOvbhvAGFylUvm4ECJPN0UqpSQRURRF2wMwBler1R6XUoYGmCAiHYM0AKfaAXQ2oRIPpS/wh8y3/xx4h84eO6Y6gUNE6Xne0/39/c8BAAGAaqNXmbX3Jul0mnUwEwIQtoDjAAD1ev0Jy1KaVosmoshY8Nx7smA6nWaTk5P6yJEjg+/75PcecxI77ndAe1wUz/8K8ZzZhis6iCOiqlarh/r6+l40FmJm3bYaBwBXCPFKGIY/ICIEAG3rxY2Ae/zbL3ys//33nuZ37LtbkQOMEBj5ENWuvVq99MqXMy+eKJ89e5YdPXqUZmdnB0dGRi46jrPXKGWt4JRSC77vTySTyT920u10Be7ECfriYnJv/977zmFqdJdXbwjEEAEIiJAG7xz7FI5GLyHi518nYogogiD4kQEnW/QoAOBSyulisfjo8PDwrHErIaJu1d8Faz/EAJF6h8cn3Ds/uCv0GhFHchHAQUCHIbm1alm6gyOf+9azf/7IfYjixo2lA67rPmUsZ8eUBgAeRdG/8vn8wwacg4iqHbhuAWoAAHJ33hsqIgaSEyjrOAIRAbkpAr7nYQCAnTsHJhhjjgGEFjiUUl67evXqZ8fHx5dNrMq1tHdd94jBikub+sjoXPlEBIhEKIiIcYd/AQBAa81b67DneU+Ojo6+E1tuPb1dALzAAAC4qrzZwxA1oQZAA5MAgACRA5c1/G/+jfMA8ImE6+wCAM0YQyvuWBiGU6lU6nzMj90YphuAGoBQFN5+XlTeDtyePldpFHqlhipNPBoY2OFESzNvZDPf+XcQRY9Y5l3FFmEY/txQSdekvC7AyclJnU4D/v65r70lipeOucH/KskdfW6iN8l7+wb54ABPyFI+7xfffAwQAQEOGkB2LDCl1OL169f/gYit4NcU7J6oiU1Oov7m8edH8Y6DT2rWN4aoa64uXtiz9PKZ4z9+oQIAIIS46DjOmMV9Ma285rruIVqhIQ3bITMzMz1SylmrjYobA4qi6IzdPHQrXW2O/3W5XP6w4ySOAWPAgDENGpE0IoKuVConc7lcdd++fX0mg5GxmxGEiLUtb5kajcZx6iD1ev0gAICUcq6DBU9vxoIb6v8ZY74pXYH5bD5EFGdmpUOc77EI+9a6uFlElWLWmVVnE4kENxZasrK3CRAR92YyGd4NOW/agpx37sZ9348BXm4HkDF21+HDhz+w0ZvbLbviua5LxsrTbVwsGWOO67qf3qhetkEXr5VI2iTJa1rr1i6GmTB4Kp1OO6apxVuexZ7nPWNnZrssJiImhJg27by0b3Bm3w/NvsRtdXGcxYiopZS/jdv/Fl2qt7f3RKlU+gwiRkTkrBePbAs4k83Pz59RShXM72srFhnnHJPJ5J/K5fJXEFEioiYins1mHSJim3J97OIgCDq6uFar3WO7zvO8b5ilqM1NjoiIgiD4w8LCwli7P0lEvGtStwBOrAcwk8lw8+MYRdFfO+zXcaWRUkZhGL5cqVSeWFxcvPvUqVPuhrsZ6wL+TH9//8/aXISgXq8fTCaTF62YomKxOJxKpf7pOM5IuzPW1RMMA0gAuKa1niOigpSyuBUuZvbn0tLSASHEfAd3k5Xtsl2NZ+38fyuSJQ7+3bt3XyqVSg9GUfQ6ALgmaVSLF7l5yFqXSqkaa9dWmSEjboSohRDtQCoi4kNDQ5enp6cfDMPwFyazYzCyzdUgXndWhURsuXK5PB6/y2azDgCg4StcJ0kOdPKA/a5arT4QhuGU1rrVzcI8koiUUkpLKb3WSvG0lFI3Go1fZ7PZXktBT4cY1CYT5fLy8l1rhYjxSjMhlpeX7w/D8JdSyqudekwppbTBTbTM63KlUumRGOjU1FSPEOLv9h4LYH1hYWFozQnYao5r7snlcgPVavWBRqPx3SAITgsh/iaEeEsIMR9F0ZWYIr7fMiJrZpQQ4nIYhn+JoijfSrRKKUVEWghxcaNVICbjTvOgXC43kMvlBsD3/ZMd5nfKatvfVQVsVzcajeObaedt15s4f1dtdhDxo83JjtZgXXTYzdeazJSAtQyCmFKqVigUXjLWU5ugI2o91+oJ9Dzvpy1W0bS2qJh0q9Xq17d0+B2jrdVqXxJC3GjjYm09yo5Pz/OevR2T+Wb6X7lyZcj3/Z8IIRbXMp8QYq5er3/1toCzh97xjWtubm4klUo9mkgkDiPihwAghYgNrfWMEOJcoVA4vX///oJ9Zqvk/5W7hITrwfT7AAAAAElFTkSuQmCC"
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
+
+MAX_WATCHLIST_STOCKS = 10
 
 DEFAULT_USD_JPY = 160.350
 DEFAULT_PREV_USD_JPY = 159.930
@@ -100,39 +102,6 @@ DEFAULT_SEED_QUOTES = [
         "applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
         "notes": ""
     }
-]
-
-DEFAULT_KR_STOCK_POOL = [
-    {"symbol": "005930.KS", "code": "005930", "name": "삼성전자", "market": "KOSPI", "sector": "반도체"},
-    {"symbol": "000660.KS", "code": "000660", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체"},
-    {"symbol": "009150.KS", "code": "009150", "name": "삼성전기", "market": "KOSPI", "sector": "MLCC/전자부품"},
-    {"symbol": "042700.KS", "code": "042700", "name": "한미반도체", "market": "KOSPI", "sector": "반도체장비"},
-    {"symbol": "373220.KS", "code": "373220", "name": "LG에너지솔루션", "market": "KOSPI", "sector": "2차전지"},
-    {"symbol": "006400.KS", "code": "006400", "name": "삼성SDI", "market": "KOSPI", "sector": "2차전지"},
-    {"symbol": "003670.KS", "code": "003670", "name": "포스코퓨처엠", "market": "KOSPI", "sector": "2차전지소재"},
-    {"symbol": "247540.KQ", "code": "247540", "name": "에코프로비엠", "market": "KOSDAQ", "sector": "2차전지소재"},
-    {"symbol": "086520.KQ", "code": "086520", "name": "에코프로", "market": "KOSDAQ", "sector": "2차전지"},
-    {"symbol": "207940.KS", "code": "207940", "name": "삼성바이오로직스", "market": "KOSPI", "sector": "바이오"},
-    {"symbol": "068270.KS", "code": "068270", "name": "셀트리온", "market": "KOSPI", "sector": "바이오"},
-    {"symbol": "196170.KQ", "code": "196170", "name": "알테오젠", "market": "KOSDAQ", "sector": "바이오"},
-    {"symbol": "028300.KQ", "code": "028300", "name": "HLB", "market": "KOSDAQ", "sector": "바이오"},
-    {"symbol": "005380.KS", "code": "005380", "name": "현대차", "market": "KOSPI", "sector": "자동차"},
-    {"symbol": "000270.KS", "code": "000270", "name": "기아", "market": "KOSPI", "sector": "자동차"},
-    {"symbol": "035420.KS", "code": "035420", "name": "NAVER", "market": "KOSPI", "sector": "IT/플랫폼"},
-    {"symbol": "035720.KS", "code": "035720", "name": "카카오", "market": "KOSPI", "sector": "IT/플랫폼"},
-    {"symbol": "105560.KS", "code": "105560", "name": "KB금융", "market": "KOSPI", "sector": "금융"},
-    {"symbol": "055550.KS", "code": "055550", "name": "신한지주", "market": "KOSPI", "sector": "금융"},
-    {"symbol": "012450.KS", "code": "012450", "name": "한화에어로스페이스", "market": "KOSPI", "sector": "방산/우주"},
-    {"symbol": "042660.KS", "code": "042660", "name": "한화오션", "market": "KOSPI", "sector": "조선"},
-    {"symbol": "329180.KS", "code": "329180", "name": "HD현대중공업", "market": "KOSPI", "sector": "조선"},
-    {"symbol": "267260.KS", "code": "267260", "name": "HD현대일렉트릭", "market": "KOSPI", "sector": "전력기기"},
-    {"symbol": "034020.KS", "code": "034020", "name": "두산에너빌리티", "market": "KOSPI", "sector": "원전/에너지"},
-    {"symbol": "058470.KQ", "code": "058470", "name": "리노공업", "market": "KOSDAQ", "sector": "반도체부품"},
-    {"symbol": "403870.KQ", "code": "403870", "name": "HPSP", "market": "KOSDAQ", "sector": "반도체장비"},
-    {"symbol": "039030.KQ", "code": "039030", "name": "이오테크닉스", "market": "KOSDAQ", "sector": "반도체장비"},
-    {"symbol": "277810.KQ", "code": "277810", "name": "레인보우로보틱스", "market": "KOSDAQ", "sector": "로봇"},
-    {"symbol": "005490.KS", "code": "005490", "name": "POSCO홀딩스", "market": "KOSPI", "sector": "철강/소재"},
-    {"symbol": "066570.KS", "code": "066570", "name": "LG전자", "market": "KOSPI", "sector": "전기전자"},
 ]
 
 DEFAULT_LEARNING_MODEL = {
@@ -675,9 +644,12 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     return buf.getvalue()
 
 
-# ==================== 한국 주식시장 (네이버 자동완성 + 야후 파이낸스 HTTP 엔진) ====================
+# ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
 
 def load_stock_watchlist() -> List[dict]:
+    """
+    기본 대표종목 자동 주입 없이, 사용자가 직접 지정한 최대 10개 종목만 로드합니다.
+    """
     items = []
     if os.path.exists(STOCK_WATCHLIST_FILE):
         try:
@@ -687,28 +659,29 @@ def load_stock_watchlist() -> List[dict]:
                     items = data
         except Exception:
             pass
-    merged: Dict[str, dict] = {}
-    for s in DEFAULT_KR_STOCK_POOL:
-        merged[s["symbol"]] = dict(s)
+
+    dedup: Dict[str, dict] = {}
     for s in items:
         if isinstance(s, dict) and s.get("symbol"):
             sym = str(s["symbol"]).strip().upper()
-            merged[sym] = {
-                "symbol": sym,
-                "code": sym.split(".")[0],
-                "name": str(s.get("name") or sym.split(".")[0]).strip(),
-                "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                "sector": str(s.get("sector") or "관심종목").strip(),
-                "custom": bool(s.get("custom", True)),
-            }
-    return list(merged.values())
+            if sym not in dedup and len(dedup) < MAX_WATCHLIST_STOCKS:
+                dedup[sym] = {
+                    "symbol": sym,
+                    "code": sym.split(".")[0],
+                    "name": str(s.get("name") or sym.split(".")[0]).strip(),
+                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                    "sector": str(s.get("sector") or "지정종목").strip(),
+                    "custom": True,
+                }
+    return list(dedup.values())
 
 
 def save_stock_watchlist(watchlist: List[dict]) -> None:
+    trimmed = watchlist[:MAX_WATCHLIST_STOCKS]
     try:
         os.makedirs(os.path.dirname(STOCK_WATCHLIST_FILE), exist_ok=True)
         with open(STOCK_WATCHLIST_FILE, "w", encoding="utf-8") as f:
-            json.dump(watchlist, f, ensure_ascii=False, indent=2)
+            json.dump(trimmed, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"Stock watchlist save warning: {e}")
 
@@ -754,8 +727,8 @@ def normalize_kr_symbol(raw_input: str) -> str:
 
 async def search_naver_kr_stocks(query: str, client: httpx.AsyncClient) -> List[dict]:
     """
-    네이버 금융 자동완성 API를 이용해 한글 종목명 / 6자리 코드를
-    정확한 6자리 종목코드 + KOSPI(.KS)/KOSDAQ(.KQ) 심볼로 변환
+    네이버 금융 자동완성 API로 한글 종목명 또는 6자리 코드를 조회해
+    정확한 6자리 종목코드와 KOSPI(.KS)/KOSDAQ(.KQ) 심볼 목록을 반환
     """
     results: List[dict] = []
     try:
@@ -820,12 +793,12 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
         )
         return exact
 
-    # 부분 일치 로컬 관심종목 풀 확인
+    # 부분 일치 로컬 지정종목 확인
     for item in watchlist:
         if q_upper in item["name"].upper():
             return item
 
-    # 2순위: 6자리 숫자 코드인 경우 .KS / .KQ 순으로 야후 차트 프로빙
+    # 2순위: 6자리 숫자 코드 직접 조회 (.KS / .KQ)
     digits = "".join(ch for ch in q if ch.isdigit())
     if len(digits) == 6:
         for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
@@ -841,11 +814,11 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
                         if res_list:
                             meta = res_list[0].get("meta") or {}
                             name = meta.get("shortName") or meta.get("longName") or digits
-                            return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "검색종목"}
+                            return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
                 except Exception:
                     continue
 
-    # 3순위: 야후 파이낸스 검색 API (영문/티커 검색용)
+    # 3순위: 야후 파이낸스 검색 API
     try:
         s_resp = await client.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
@@ -861,7 +834,7 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
                         "code": sym.split(".")[0],
                         "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
                         "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                        "sector": item.get("sectorDisp") or "검색종목",
+                        "sector": item.get("sectorDisp") or "지정종목",
                     }
     except Exception:
         pass
@@ -1255,7 +1228,7 @@ class QuoteExcelExportRequest(BaseModel):
 
 class WatchlistAddRequest(BaseModel):
     query: str
-    sector: Optional[str] = "관심종목"
+    sector: Optional[str] = "지정종목"
 
 
 class TrendFeedbackRequest(BaseModel):
@@ -2030,7 +2003,7 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== 한국주식 추세추종 API 엔드포인트 ====================
+# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중) ====================
 
 @app.get("/api/stocks/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
@@ -2049,17 +2022,29 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
 @app.get("/api/stocks/watchlist")
 async def get_stocks_watchlist():
     wl = load_stock_watchlist()
-    return {"status": "ok", "count": len(wl), "watchlist": wl}
+    return {
+        "status": "ok",
+        "count": len(wl),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": wl,
+    }
 
 
 @app.post("/api/stocks/watchlist")
 async def add_stock_to_watchlist(req: WatchlistAddRequest):
+    wl = load_stock_watchlist()
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
         info = await resolve_korean_stock(req.query, client)
-    info["sector"] = (req.sector or info.get("sector") or "관심종목").strip()
+    info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
     info["custom"] = True
 
-    wl = load_stock_watchlist()
+    exists = any(x["symbol"] == info["symbol"] for x in wl)
+    if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+        )
+
     updated = [x for x in wl if x["symbol"] != info["symbol"]]
     updated.append(info)
     save_stock_watchlist(updated)
@@ -2068,15 +2053,18 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         updated,
         f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
     )
-    return {"status": "success", "stock": info, "watchlist": updated}
+    return {
+        "status": "success",
+        "stock": info,
+        "count": len(updated),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": updated,
+    }
 
 
 @app.delete("/api/stocks/watchlist/{symbol}")
 async def remove_stock_from_watchlist(symbol: str):
     sym = normalize_kr_symbol(symbol)
-    default_syms = {s["symbol"] for s in DEFAULT_KR_STOCK_POOL}
-    if sym in default_syms:
-        raise HTTPException(status_code=400, detail="기본 대표종목 풀 항목은 삭제할 수 없습니다.")
     wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
     save_stock_watchlist(wl)
     await github_push_json_file(
@@ -2084,13 +2072,32 @@ async def remove_stock_from_watchlist(symbol: str):
         wl,
         f"chore(stocks): remove watchlist {sym}",
     )
-    return {"status": "success", "watchlist": wl}
+    return {
+        "status": "success",
+        "count": len(wl),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": wl,
+    }
 
 
 @app.get("/api/stocks/scan")
 async def scan_korean_stocks_daily_ma():
     watchlist = load_stock_watchlist()
-    sem = asyncio.Semaphore(8)
+    if not watchlist:
+        return {
+            "status": "success",
+            "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+            "total_pool": 0,
+            "max_limit": MAX_WATCHLIST_STOCKS,
+            "scanned_count": 0,
+            "counts": {"full_bullish": 0, "full_bearish": 0, "grand_golden_cross": 0},
+            "full_bullish": [],
+            "full_bearish": [],
+            "grand_golden_cross": [],
+            "all_stocks": [],
+        }
+
+    sem = asyncio.Semaphore(10)
 
     async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
         async with sem:
@@ -2113,6 +2120,7 @@ async def scan_korean_stocks_daily_ma():
         "status": "success",
         "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
         "total_pool": len(watchlist),
+        "max_limit": MAX_WATCHLIST_STOCKS,
         "scanned_count": len(valid_items),
         "counts": {
             "full_bullish": len(full_bullish),
@@ -2267,8 +2275,8 @@ async def on_startup():
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
 
         remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-        if isinstance(remote_wl, list) and remote_wl:
-            save_stock_watchlist(remote_wl)
+        if isinstance(remote_wl, list):
+            save_stock_watchlist(remote_wl[:MAX_WATCHLIST_STOCKS])
 
         remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
         if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
