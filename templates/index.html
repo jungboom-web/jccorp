@@ -1666,6 +1666,7 @@ async function loadDashboardRates(refreshPreview = false) {
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
+        if (!isHttpOrigin()) throw new Error('local-file');
         const res = await fetch(`/api/rates?_=${Date.now()}`, {
             cache: 'no-store',
             signal: controller.signal
@@ -1763,13 +1764,18 @@ async function manualRefreshDashboardRates() {
  }
 }
 
+function isHttpOrigin() {
+ return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+}
+
 async function fetchRatesForDate(targetDate) {
  if (historicalRateCache.has(targetDate)) {
  return historicalRateCache.get(targetDate);
  }
 
+ if (isHttpOrigin()) {
  try {
- const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW&_=${Date.now()}`, { cache: 'no-store' });
+ const res = await fetch(`/api/rates?date=${encodeURIComponent(targetDate)}&end_date=${encodeURIComponent(targetDate)}&base=KRW&_=${Date.now()}`, { cache: 'no-store' });
  if (res.ok) {
  const data = await res.json();
  let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
@@ -1800,6 +1806,7 @@ async function fetchRatesForDate(targetDate) {
  }
  }
  } catch (e) {}
+ }
 
  // 2순위: Frankfurter USD 기준 교차 환산 (base=KRW 미지원 대응)
  try {
@@ -2430,6 +2437,7 @@ async function syncWithServerQuotes(forcePull = false) {
  const deletedIds = getDeletedIds();
 
  try {
+ if (!isHttpOrigin()) return localQuotes;
  const res = await fetch(`/api/quotes?pull=${forcePull ? 'true' : 'false'}`);
  if (!res.ok) return localQuotes;
  const data = await res.json();
@@ -3526,6 +3534,7 @@ async function runKoreanStockScan() {
 
  let loadedFromApi = false;
  try {
+ if (!isHttpOrigin()) throw new Error('local-file');
  const res = await fetch(`/api/stocks/scan?symbols=${encodeURIComponent(symsParam)}`);
  if (res.ok) {
  const data = await res.json();
@@ -3592,12 +3601,16 @@ async function runKoreanStockScan() {
 
 function updateScanCategoryCounts() {
  const items = focus10Stocks.map(st => focus10ScanMap.get(st.symbol)).filter(Boolean);
- document.getElementById('cntAll').innerText = `(${items.length})`;
- document.getElementById('cntRebound').innerText = `(${items.filter(x => x.is_lower_rebound || x.trend_channel_summary?.is_lower_rebound).length})`;
- document.getElementById('cntBreakout').innerText = `(${items.filter(x => x.is_upper_breakout || x.trend_channel_summary?.is_upper_breakout).length})`;
- document.getElementById('cntBull').innerText = `(${items.filter(x => x.is_full_bullish).length})`;
- document.getElementById('cntGgc').innerText = `(${items.filter(x => x.is_grand_golden_cross).length})`;
- document.getElementById('cntBear').innerText = `(${items.filter(x => x.is_full_bearish).length})`;
+ const setCnt = (id, count) => {
+ const el = document.getElementById(id);
+ if (el) el.innerText = `(${count})`;
+ };
+ setCnt('cntAll', items.length);
+ setCnt('cntRebound', items.filter(x => x.is_lower_rebound || x.trend_channel_summary?.is_lower_rebound).length);
+ setCnt('cntBreakout', items.filter(x => x.is_upper_breakout || x.trend_channel_summary?.is_upper_breakout).length);
+ setCnt('cntBull', items.filter(x => x.is_full_bullish).length);
+ setCnt('cntGgc', items.filter(x => x.is_grand_golden_cross).length);
+ setCnt('cntBear', items.filter(x => x.is_full_bearish).length);
 }
 
 function switchScanCategory(cat) {
@@ -3710,6 +3723,7 @@ async function analyzeSelectedStock(queryOverride = null, overrides = null) {
  }
 
  try {
+ if (!isHttpOrigin()) throw new Error('local-file');
  const res = await fetch(`/api/stocks/analyze?${params.toString()}`);
  if (res.ok) {
  data = await res.json();
