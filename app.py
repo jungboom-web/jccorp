@@ -465,7 +465,7 @@ def _to_float_safe(val, default: float = 0.0) -> float:
         return default
     if isinstance(val, (int, float)):
         return float(val)
-    cleaned = str(val).replace(",", "").replace("$", "").replace("원", "").replace("%", "").strip()
+    cleaned = str(val).replace(",", "").replace("$", "").replace("원", "").replace("엔", "").replace("%", "").strip()
     try:
         return float(cleaned)
     except Exception:
@@ -558,7 +558,13 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
         if s_curr == "KRW":
             profit_val = _to_float_safe(q.get("net_profit_krw"))
-            profit_fmt = "#,##0.00" 원""
+            profit_fmt = '#,##0.00" 원"'
+        elif s_curr == "JPY":
+            if q.get("net_profit_jpy") is not None:
+                profit_val = _to_float_safe(q.get("net_profit_jpy"))
+            else:
+                profit_val = (s_amt - (s_amt * (1.0 - margin_rate / 100.0))) if s_amt else 0.0
+            profit_fmt = '#,##0.000" 엔"'
         else:
             profit_val = _to_float_safe(q.get("net_profit_usd"))
             profit_fmt = "$#,##0.000000"
@@ -591,11 +597,11 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 
         ws.cell(row=r, column=7).number_format = p_fmt
         ws.cell(row=r, column=8).number_format = "#,##0.00"
-        ws.cell(row=r, column=9).number_format = "0.00"%""
+        ws.cell(row=r, column=9).number_format = '0.00"%"'
         ws.cell(row=r, column=11).number_format = s_fmt
         ws.cell(row=r, column=12).number_format = "#,##0.00"
         ws.cell(row=r, column=13).number_format = profit_fmt
-        ws.cell(row=r, column=14).number_format = "0.00"%""
+        ws.cell(row=r, column=14).number_format = '0.00"%"'
 
         sign_font = plus_font if margin_rate >= 0 else minus_font
         ws.cell(row=r, column=13).font = sign_font
@@ -618,13 +624,13 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         ws.cell(row=total_row, column=8, value=f"=SUM(H{start_data_row}:H{end_data_row})").number_format = "#,##0.00"
         ws.cell(row=total_row, column=8).alignment = Alignment(horizontal="right", vertical="center")
 
-        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = "0.00"%""
+        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = '0.00"%"'
         ws.cell(row=total_row, column=9).alignment = Alignment(horizontal="right", vertical="center")
 
         ws.cell(row=total_row, column=12, value=f"=SUM(L{start_data_row}:L{end_data_row})").number_format = "#,##0.00"
         ws.cell(row=total_row, column=12).alignment = Alignment(horizontal="right", vertical="center")
 
-        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = "0.00"%""
+        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = '0.00"%"'
         ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
 
     col_widths = {
@@ -660,20 +666,7 @@ DEFAULT_FOCUS10_LIST = [
 ]
 
 
-def load_stock_watchlist() -> List[dict]:
-    items = []
-    if os.path.exists(STOCK_WATCHLIST_FILE):
-        try:
-            with open(STOCK_WATCHLIST_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list) and data:
-                    items = data
-        except Exception:
-            pass
-
-    if not items:
-        items = [dict(x) for x in DEFAULT_FOCUS10_LIST]
-
+def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
     dedup: Dict[str, dict] = {}
     for s in items:
         if isinstance(s, dict) and s.get("symbol"):
@@ -690,10 +683,29 @@ def load_stock_watchlist() -> List[dict]:
     return list(dedup.values())
 
 
+def load_stock_watchlist() -> List[dict]:
+    items = []
+    if os.path.exists(STOCK_WATCHLIST_FILE):
+        try:
+            with open(STOCK_WATCHLIST_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list) and data:
+                    items = data
+        except Exception:
+            pass
+
+    if not items:
+        items = [dict(x) for x in DEFAULT_FOCUS10_LIST]
+
+    return _normalize_watchlist_items(items)
+
+
 def save_stock_watchlist(watchlist: List[dict]) -> None:
-    trimmed = watchlist[:MAX_WATCHLIST_STOCKS]
+    trimmed = _normalize_watchlist_items(watchlist)
     try:
-        os.makedirs(os.path.dirname(STOCK_WATCHLIST_FILE), exist_ok=True)
+        parent = os.path.dirname(STOCK_WATCHLIST_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         with open(STOCK_WATCHLIST_FILE, "w", encoding="utf-8") as f:
             json.dump(trimmed, f, ensure_ascii=False, indent=2)
     except Exception as e:
@@ -719,7 +731,9 @@ def load_stock_learning() -> dict:
 
 def save_stock_learning(model: dict) -> None:
     try:
-        os.makedirs(os.path.dirname(STOCK_LEARNING_FILE), exist_ok=True)
+        parent = os.path.dirname(STOCK_LEARNING_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         with open(STOCK_LEARNING_FILE, "w", encoding="utf-8") as f:
             json.dump(model, f, ensure_ascii=False, indent=2)
     except Exception as e:
@@ -1382,15 +1396,20 @@ async def fetch_realtime_usd_jpy() -> dict:
     }
     try:
         async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
-            resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=1d&range=5d")
+            resp = await client.get(
+                "https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X",
+                params={"interval": "1d", "range": "5d"},
+            )
             if resp.status_code == 200:
-                meta = (resp.json().get("chart") or {}).get("result", [{}])[0].get("meta", {})
-                live_p = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
-                live_prev = meta.get("chartPreviousClose") or meta.get("previousClose")
-                if live_p and float(live_p) > 0:
-                    price = round(float(live_p), 3)
-                if live_prev and float(live_prev) > 0:
-                    prev_close = round(float(live_prev), 3)
+                res_list = (resp.json().get("chart") or {}).get("result") or []
+                if res_list:
+                    meta = res_list[0].get("meta") or {}
+                    live_p = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
+                    live_prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+                    if live_p and float(live_p) > 0:
+                        price = round(float(live_p), 3)
+                    if live_prev and float(live_prev) > 0:
+                        prev_close = round(float(live_prev), 3)
     except Exception as e:
         print(f"USD/JPY live fetch fallback: {e}")
 
@@ -1421,39 +1440,29 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
     }
     try:
         async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
-            wti_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/CL=F?interval=1d&range=5d")
-            brent_resp = await client.get("https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?interval=1d&range=5d")
-
-            if wti_resp.status_code == 200:
-                meta = wti_resp.json()["chart"]["result"][0]["meta"]
-                price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
-                prev_close = meta.get("previousClose") or meta.get("chartPreviousClose")
-                if price and prev_close:
-                    diff = price - prev_close
-                    rate = (diff / prev_close) * 100
-                    sign = "+" if diff > 0 else ""
-                    oil_result["wti"] = {
-                        "close": fmt_num(price, 2),
-                        "change_val": f"{sign}{fmt_num(diff, 2)}",
-                        "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                        "is_up": diff > 0,
-                        "is_down": diff < 0
-                    }
-            if brent_resp.status_code == 200:
-                meta = brent_resp.json()["chart"]["result"][0]["meta"]
-                price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
-                prev_close = meta.get("previousClose") or meta.get("chartPreviousClose")
-                if price and prev_close:
-                    diff = price - prev_close
-                    rate = (diff / prev_close) * 100
-                    sign = "+" if diff > 0 else ""
-                    oil_result["brent"] = {
-                        "close": fmt_num(price, 2),
-                        "change_val": f"{sign}{fmt_num(diff, 2)}",
-                        "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                        "is_up": diff > 0,
-                        "is_down": diff < 0
-                    }
+            for key, ticker in (("wti", "CL=F"), ("brent", "BZ=F")):
+                resp = await client.get(
+                    f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
+                    params={"interval": "1d", "range": "5d"},
+                )
+                if resp.status_code == 200:
+                    res_list = (resp.json().get("chart") or {}).get("result") or []
+                    if not res_list:
+                        continue
+                    meta = res_list[0].get("meta") or {}
+                    price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
+                    prev_close = meta.get("previousClose") or meta.get("chartPreviousClose")
+                    if price and prev_close:
+                        diff = price - prev_close
+                        rate = (diff / prev_close) * 100
+                        sign = "+" if diff > 0 else ""
+                        oil_result[key] = {
+                            "close": fmt_num(price, 2),
+                            "change_val": f"{sign}{fmt_num(diff, 2)}",
+                            "change_rate": f"{sign}{fmt_num(rate, 2)}%",
+                            "is_up": diff > 0,
+                            "is_down": diff < 0,
+                        }
     except Exception as e:
         print(f"Oil price fetch error: {e}")
     return oil_result
@@ -1537,8 +1546,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-        if DELETED_QUOTE_IDS:
-            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+    if DELETED_QUOTE_IDS:
+        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -1728,11 +1737,13 @@ async def calculate_quote_metrics(
         purchase_krw = purchase_amt * active_rate
         purchase_usd = purchase_krw / usd_krw if usd_krw else 0.0
 
+    jpy_per_krw_unit = (jpy100_krw / 100.0) if jpy100_krw else (usd_krw / market_usd_jpy if market_usd_jpy else 9.0)
+
     if s_curr == "USD":
         sales_usd = sales_amt
         sales_krw = sales_amt * usd_krw
     elif s_curr == "JPY":
-        sales_krw = sales_amt * (jpy100_krw / 100.0)
+        sales_krw = sales_amt * jpy_per_krw_unit
         sales_usd = sales_krw / usd_krw if usd_krw else 0.0
     else:
         sales_krw = sales_amt
@@ -1744,10 +1755,17 @@ async def calculate_quote_metrics(
     overhead_usd = purchase_usd * (overhead_pct / 100.0)
     total_cost_usd = purchase_usd + overhead_usd
 
+    total_cost_jpy = (total_cost_krw / jpy_per_krw_unit) if jpy_per_krw_unit else 0.0
+    net_profit_jpy_val = (sales_amt - total_cost_jpy) if s_curr == "JPY" else ((sales_krw - total_cost_krw) / jpy_per_krw_unit if jpy_per_krw_unit else 0.0)
+
     if s_curr == "KRW":
         net_profit_main = sales_krw - total_cost_krw
         margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
         calc_basis = "원화(KRW) 기준"
+    elif s_curr == "JPY":
+        net_profit_main = net_profit_jpy_val
+        margin_rate = (net_profit_main / sales_amt * 100.0) if sales_amt > 0 else 0.0
+        calc_basis = "엔화(JPY) 매출 기준"
     else:
         net_profit_main = sales_usd - total_cost_usd
         margin_rate = (net_profit_main / sales_usd * 100.0) if sales_usd > 0 else 0.0
@@ -1771,6 +1789,7 @@ async def calculate_quote_metrics(
         "sales_usd": fmt_num(sales_usd, 6),
         "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
         "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
+        "net_profit_jpy": fmt_num(net_profit_jpy_val, 3),
         "net_profit_main_raw": net_profit_main,
         "margin_rate": fmt_num(margin_rate, 2),
         "margin_rate_raw": round(margin_rate, 2),
@@ -1833,8 +1852,9 @@ async def create_quote(req: QuoteRequest):
         "overhead_pct": fmt_num(req.overhead_pct, 2),
         "net_profit_krw": metrics["net_profit_krw"],
         "net_profit_usd": metrics["net_profit_usd"],
+        "net_profit_jpy": metrics["net_profit_jpy"],
         "margin_rate": metrics["margin_rate"],
-        "calc_basis": req.sales_currency.upper() + " 매출 기준",
+        "calc_basis": metrics["calc_basis"],
         "applied_rates": req.applied_rates or metrics["applied_rates"],
         "created_seq": req.created_seq,
         "notes": req.notes or ""
@@ -1909,8 +1929,9 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
         "overhead_pct": fmt_num(req.overhead_pct, 2),
         "net_profit_krw": metrics["net_profit_krw"],
         "net_profit_usd": metrics["net_profit_usd"],
+        "net_profit_jpy": metrics["net_profit_jpy"],
         "margin_rate": metrics["margin_rate"],
-        "calc_basis": sales_curr + " 매출 기준",
+        "calc_basis": metrics["calc_basis"],
         "applied_rates": req.applied_rates or metrics["applied_rates"],
         "notes": req.notes or "",
         "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
@@ -2139,28 +2160,28 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
         info["custom"] = True
 
-        exists = any(x["symbol"] == info["symbol"] for x in wl)
-        if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
-            )
-
-        updated = [x for x in wl if x["symbol"] != info["symbol"]]
-        updated.append(info)
-        save_stock_watchlist(updated)
-        await github_push_json_file(
-            GITHUB_STOCK_WATCHLIST_PATH,
-            updated,
-            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+    exists = any(x["symbol"] == info["symbol"] for x in wl)
+    if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
         )
-        return {
-            "status": "success",
-            "stock": info,
-            "count": len(updated),
-            "max_limit": MAX_WATCHLIST_STOCKS,
-            "watchlist": updated,
-        }
+
+    updated = [x for x in wl if x["symbol"] != info["symbol"]]
+    updated.append(info)
+    save_stock_watchlist(updated)
+    await github_push_json_file(
+        GITHUB_STOCK_WATCHLIST_PATH,
+        updated,
+        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+    )
+    return {
+        "status": "success",
+        "stock": info,
+        "count": len(updated),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": updated,
+    }
 
 
 @app.delete("/api/stocks/watchlist/{symbol}")
@@ -2229,7 +2250,8 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                     res["weekly_ma"] = wk_ma["ma"]
                     res["weekly_tags"] = wk_ma["tags"]
                     res["weekly_status_label"] = wk_ma["status_label"]
-                return res
+                    return res
+                return None
             except Exception:
                 return None
 
@@ -2400,13 +2422,18 @@ async def on_startup():
             if len(merged) != len(remote_quotes):
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
 
-    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-    if isinstance(remote_wl, list):
-        save_stock_watchlist(remote_wl[:MAX_WATCHLIST_STOCKS])
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            if os.path.exists(STOCK_WATCHLIST_FILE):
+                local_wl = load_stock_watchlist()
+                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
+            else:
+                merged_wl = _normalize_watchlist_items(remote_wl)
+            save_stock_watchlist(merged_wl)
 
-    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-    if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-        save_stock_learning(remote_learn)
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+            save_stock_learning(remote_learn)
 
 
 if __name__ == "__main__":
