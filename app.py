@@ -1522,45 +1522,88 @@ def load_index_html(default_date: str) -> str:
                 return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
-async def fetch_realtime_usd_jpy() -> dict:
-    price = DEFAULT_USD_JPY
-    prev_close = DEFAULT_PREV_USD_JPY
+async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, default_val: float, default_prev: float) -> tuple[float, float]:
+    price = default_val
+    prev_close = default_prev
+    fetched = False
+    ts_now = int(datetime.now(KST).timestamp())
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
     }
-    try:
-        async with httpx.AsyncClient(headers=headers, timeout=5.0, follow_redirects=True) as client:
-            resp = await client.get(
-                "https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X",
-                params={"interval": "1d", "range": "5d"},
-            )
-            if resp.status_code == 200:
-                res_list = (resp.json().get("chart") or {}).get("result") or []
-                if res_list:
-                    meta = res_list[0].get("meta") or {}
-                    live_p = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
-                    live_prev = meta.get("chartPreviousClose") or meta.get("previousClose")
-                    if live_p and float(live_p) > 0:
-                        price = round(float(live_p), 3)
-                        if live_prev and float(live_prev) > 0:
-                            prev_close = round(float(live_prev), 3)
-    except Exception as e:
-        print(f"USD/JPY live fetch fallback: {e}")
+    async with httpx.AsyncClient(headers=headers, timeout=6.0, follow_redirects=True) as client:
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+            if fetched:
+                break
+            for interval, rng in (("1m", "1d"), ("1d", "5d")):
+                try:
+                    resp = await client.get(
+                        f"https://{host}/v8/finance/chart/{ticker}",
+                        params={"interval": interval, "range": rng, "_": str(ts_now)},
+                    )
+                    if resp.status_code == 200:
+                        res_list = (resp.json().get("chart") or {}).get("result") or []
+                        if res_list:
+                            meta = res_list[0].get("meta") or {}
+                            closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+                            valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
+                            live_p = meta.get("regularMarketPrice") or (valid_closes[-1] if valid_closes else None) or meta.get("chartPreviousClose")
+                            live_prev = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
+                            if live_p and float(live_p) > 0:
+                                price = round(float(live_p), decimals)
+                                if live_prev and float(live_prev) > 0:
+                                    prev_close = round(float(live_prev), decimals)
+                                fetched = True
+                                break
+                except Exception:
+                    continue
 
-        diff = round(price - prev_close, 3)
-        rate = (diff / prev_close * 100.0) if prev_close else 0.0
-        sign = "+" if diff > 0 else ""
-        return {
-            "rate": f"{price:,.3f}",
-            "d1_rate": f"{price:,.3f}",
-            "prev_rate": f"{prev_close:,.3f}",
-            "change_val": f"{sign}{diff:,.3f}",
-            "change_rate": f"{sign}{rate:.2f}%",
-            "display_val": f"{price:,.3f} JPY",
-            "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
-            "is_up": diff > 0,
-            "is_down": diff < 0,
-        }
+        if not fetched and naver_code:
+            try:
+                n_resp = await client.get(
+                    "https://m.stock.naver.com/front-api/marketIndex/productDetail",
+                    params={"category": "exchange", "reutersCode": naver_code},
+                    headers={
+                        "User-Agent": headers["User-Agent"],
+                        "Referer": "https://m.stock.naver.com/",
+                    },
+                )
+                if n_resp.status_code == 200:
+                    res_obj = (n_resp.json().get("result") or {})
+                    raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
+                    raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
+                    if raw_p:
+                        p_val = float(raw_p)
+                        if p_val > 0:
+                            price = round(p_val, decimals)
+                            if raw_fluct:
+                                prev_close = round(p_val - float(raw_fluct), decimals)
+                            fetched = True
+            except Exception:
+                pass
+
+    return price, prev_close
+
+
+async def fetch_realtime_usd_jpy() -> dict:
+    price, prev_close = await fetch_live_fx_pair(
+        "USDJPY=X", "FX_USDJPY", 3, DEFAULT_USD_JPY, DEFAULT_PREV_USD_JPY
+    )
+    diff = round(price - prev_close, 3)
+    rate = (diff / prev_close * 100.0) if prev_close else 0.0
+    sign = "+" if diff > 0 else ""
+    return {
+        "rate": f"{price:,.3f}",
+        "d1_rate": f"{price:,.3f}",
+        "prev_rate": f"{prev_close:,.3f}",
+        "change_val": f"{sign}{diff:,.3f}",
+        "change_rate": f"{sign}{rate:.2f}%",
+        "display_val": f"{price:,.3f} JPY",
+        "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
+        "is_up": diff > 0,
+        "is_down": diff < 0,
+    }
 
 
 async def fetch_real_oil_prices(ref_date_str: str) -> dict:
@@ -2209,19 +2252,45 @@ async def get_rates(
 
                             rows.append(row)
 
-                            return {
-                                "base": base_currency,
-                                "rate_type": RATE_LABEL,
-                                "reference_date": target_end_date.isoformat(),
-                                "start_date": s_date,
-                                "end_date": e_date,
-                                "count": len(rows),
-                                "usd_summary": usd_summary,
-                                "usd_jpy_summary": usd_jpy_summary,
-                                "usd_jpy_rate": usd_jpy_summary["rate"],
-                                "oil_summary": oil_summary,
-                                "rows": rows,
-                            }
+                            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+        "KRW=X", "FX_USDKRW", 2,
+        float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+        float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+    )
+    if live_usd_krw > 0:
+        krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+        krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+        krw_sign = "+" if krw_diff > 0 else ""
+        if usd_summary is None:
+            usd_summary = {
+                "today_date": target_end_date.isoformat(),
+                "d1_date": d1_match or target_end_date.isoformat(),
+                "d2_date": d2_match or target_end_date.isoformat(),
+            }
+        usd_summary.update({
+            "today_date": today.isoformat(),
+            "d1_rate": fmt_num(live_usd_krw, 2),
+            "d2_rate": fmt_num(live_prev_usd_krw, 2),
+            "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+            "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+            "is_up": krw_diff > 0,
+            "is_down": krw_diff < 0,
+        })
+
+    return {
+        "base": base_currency,
+        "rate_type": RATE_LABEL,
+        "reference_date": today.isoformat() if not end_date else target_end_date.isoformat(),
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_date": s_date,
+        "end_date": e_date,
+        "count": len(rows),
+        "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
+        "oil_summary": oil_summary,
+        "rows": rows,
+    }
 
 
 @app.post("/api/calculate-trade")
