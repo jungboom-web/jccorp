@@ -1586,6 +1586,92 @@ async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, defaul
     return price, prev_close
 
 
+async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: httpx.AsyncClient) -> dict[str, dict[str, float]]:
+    """
+    지정된 기간(YYYY-MM-DD ~ YYYY-MM-DD)의 일자별 USD/KRW, USD/JPY, JPY100/KRW 환율 맵 반환.
+    1순위: Frankfurter (from=USD&to=KRW,JPY 교차 환산 - base=KRW 미지원 한계 해결)
+    2순위: Yahoo Finance 일봉 히스토리 (KRW=X, USDJPY=X)
+    """
+    series: dict[str, dict[str, float]] = {}
+
+    try:
+        resp = await client.get(
+            f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}",
+            params={"from": "USD", "to": "KRW,JPY"},
+        )
+        if resp.status_code == 200:
+            rates_map = (resp.json().get("rates") or {})
+            for d_str, vals in rates_map.items():
+                if not isinstance(vals, dict):
+                    continue
+                usd_krw = vals.get("KRW")
+                usd_jpy = vals.get("JPY")
+                if usd_krw and float(usd_krw) > 0:
+                    u_krw = float(usd_krw)
+                    u_jpy = float(usd_jpy) if (usd_jpy and float(usd_jpy) > 0) else None
+                    j_krw = (u_krw / u_jpy) if u_jpy else None
+                    series[d_str] = {
+                        "usd_krw": u_krw,
+                        "usd_jpy": u_jpy,
+                        "jpy_krw": j_krw,
+                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
+                    }
+    except Exception as e:
+        print(f"Historical Frankfurter USD cross fallback: {e}")
+
+    try:
+        dt_start = datetime.strptime(fetch_start, "%Y-%m-%d") - timedelta(days=3)
+        dt_end = datetime.strptime(fetch_end, "%Y-%m-%d") + timedelta(days=2)
+        p1 = int(dt_start.timestamp())
+        p2 = int(dt_end.timestamp())
+
+        async def _fetch_yahoo_daily_map(ticker: str) -> dict[str, float]:
+            out: dict[str, float] = {}
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                try:
+                    r = await client.get(
+                        f"https://{host}/v8/finance/chart/{ticker}",
+                        params={"interval": "1d", "period1": str(p1), "period2": str(p2)},
+                        headers=YAHOO_HEADERS,
+                    )
+                    if r.status_code == 200:
+                        res0 = ((r.json().get("chart") or {}).get("result") or [None])[0]
+                        if res0:
+                            ts_list = res0.get("timestamp") or []
+                            closes = (((res0.get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+                            for ts, c in zip(ts_list, closes):
+                                if c is not None and float(c) > 0:
+                                    d_k = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
+                                    out[d_k] = float(c)
+                            if out:
+                                return out
+                except Exception:
+                    continue
+            return out
+
+        krw_map, jpy_map = await asyncio.gather(
+            _fetch_yahoo_daily_map("KRW=X"),
+            _fetch_yahoo_daily_map("USDJPY=X"),
+        )
+        all_days = sorted(set(krw_map.keys()) | set(jpy_map.keys()))
+        for d_str in all_days:
+            if d_str not in series:
+                u_krw = krw_map.get(d_str)
+                u_jpy = jpy_map.get(d_str)
+                if u_krw and u_krw > 0:
+                    j_krw = (u_krw / u_jpy) if (u_jpy and u_jpy > 0) else None
+                    series[d_str] = {
+                        "usd_krw": u_krw,
+                        "usd_jpy": u_jpy,
+                        "jpy_krw": j_krw,
+                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
+                    }
+    except Exception as e:
+        print(f"Historical Yahoo FX series fallback: {e}")
+
+    return series
+
+
 async def fetch_realtime_usd_jpy() -> dict:
     price, prev_close = await fetch_live_fx_pair(
         "USDJPY=X", "FX_USDJPY", 3, DEFAULT_USD_JPY, DEFAULT_PREV_USD_JPY
@@ -1766,39 +1852,28 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     except ValueError:
         raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-        if dt.month == 12:
-            next_month = date(dt.year + 1, 1, 1)
-        else:
-            next_month = date(dt.year, dt.month + 1, 1)
+    today = datetime.now(KST).date()
+    query_date = dt if dt <= today else today
+    start_search = query_date - timedelta(days=12)
 
-            month_end = next_month - timedelta(days=1)
-            today = datetime.now(KST).date()
-
-            query_date = month_end if month_end <= today else today
-            start_search = query_date - timedelta(days=10)
-
-            url = f"{FRANKFURTER_BASE}/{start_search.isoformat()}..{query_date.isoformat()}"
-            params = {"from": from_curr, "to": to_curr}
-
-            async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-                resp = await client.get(url, params=params)
-
-                if resp.status_code != 200:
-                    raise HTTPException(status_code=502, detail="월말 외환시장 기준가 정보를 가져오지 못했습니다.")
-
-                    payload = resp.json()
-                    rates = payload.get("rates", {})
-                    if not rates:
-                        raise HTTPException(status_code=404, detail="해당 기간의 환율 데이터가 없습니다.")
-
-                        last_date = sorted(rates.keys())[-1]
-                        rate_val = rates[last_date].get(to_curr)
-
-                        if not rate_val:
-                            raise HTTPException(status_code=502, detail=f"{to_curr} 환율 정보를 가져올 수 없습니다.")
-
-                            return rate_val
-
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        fx_series = await fetch_historical_fx_series(start_search.isoformat(), query_date.isoformat(), client)
+        if not fx_series:
+            raise HTTPException(status_code=502, detail="외환시장 기준가 정보를 가져오지 못했습니다.")
+        avail = sorted([d for d in fx_series.keys() if d <= query_date.isoformat()])
+        last_date = avail[-1] if avail else sorted(fx_series.keys())[-1]
+        entry = fx_series[last_date]
+        if from_curr == "KRW" and to_curr == "USD":
+            usd_krw = entry.get("usd_krw")
+            if not usd_krw:
+                raise HTTPException(status_code=502, detail="USD 환율 정보를 가져올 수 없습니다.")
+            return 1.0 / usd_krw
+        if from_curr == "KRW" and to_curr == "JPY":
+            jpy_krw = entry.get("jpy_krw")
+            if not jpy_krw:
+                raise HTTPException(status_code=502, detail="JPY 환율 정보를 가져올 수 없습니다.")
+            return 1.0 / jpy_krw
+        raise HTTPException(status_code=400, detail=f"지원하지 않는 통화쌍입니다: {from_curr}->{to_curr}")
 
 @app.get("/api/quotes/mlcc-types")
 async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
@@ -2165,122 +2240,123 @@ async def get_rates(
     except ValueError:
         raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-        b_days = get_previous_business_days(target_end_date, count=3)
-        d1_date = b_days[0]
-        d2_date = b_days[1]
-        d3_date = b_days[2]
+    if target_end_date > today:
+        target_end_date = today
 
-        s_date = d2_date.isoformat()
-        e_date = d1_date.isoformat()
+    b_days = get_previous_business_days(target_end_date, count=3)
+    d1_date = b_days[0]
+    d2_date = b_days[1]
+    d3_date = b_days[2]
 
-        fetch_start = (d3_date - timedelta(days=7)).isoformat()
-        fetch_end = target_end_date.isoformat()
+    s_date = d2_date.isoformat()
+    e_date = d1_date.isoformat()
 
-        targets = [c for c in ["USD", "JPY", "KRW"] if c != base_currency]
-        symbols_param = ",".join(targets)
+    fetch_start = (d3_date - timedelta(days=10)).isoformat()
+    fetch_end = target_end_date.isoformat()
 
-        url = f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}"
-        params = {"from": base_currency, "to": symbols_param}
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            resp = await client.get(url, params=params)
-            if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-                payload = resp.json()
-                raw_rates: dict = payload.get("rates", {})
+    if not fx_series:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-                prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
-                target_d1_str = d1_date.isoformat()
-                target_d2_str = d2_date.isoformat()
+    target_iso = target_end_date.isoformat()
+    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-                d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
-                d2_match = (
-                    target_d2_str
-                    if (target_d2_str in raw_rates and target_d2_str != d1_match)
-                    else next((d for d in prior_dates if d != d1_match), None)
-                )
+    if end_date:
+        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+    else:
+        target_d1_str = d1_date.isoformat()
+        target_d2_str = d2_date.isoformat()
+        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+        d2_match = (
+            target_d2_str
+            if (target_d2_str in fx_series and target_d2_str != d1_match)
+            else next((d for d in prior_dates if d != d1_match), None)
+        )
 
-                def get_usd_krw_raw(d_str):
-                    if not d_str or d_str not in raw_rates:
-                        return None
-                        usd_per_krw = raw_rates[d_str].get("USD")
-                        return (1.0 / usd_per_krw) if usd_per_krw else None
+    d1_entry = fx_series.get(d1_match) if d1_match else None
+    d2_entry = fx_series.get(d2_match) if d2_match else None
 
-                        d1_usd_krw = get_usd_krw_raw(d1_match)
-                        d2_usd_krw = get_usd_krw_raw(d2_match)
+    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-                        usd_summary = None
-                        if d1_usd_krw is not None and d2_usd_krw is not None:
-                            change_val = d1_usd_krw - d2_usd_krw
-                            change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
-                            sign = "+" if change_val > 0 else ""
-                            usd_summary = {
-                                "today_date": target_end_date.isoformat(),
-                                "d1_date": d1_match,
-                                "d2_date": d2_match,
-                                "d1_rate": fmt_num(d1_usd_krw, 2),
-                                "d2_rate": fmt_num(d2_usd_krw, 2),
-                                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                                "is_up": change_val > 0,
-                                "is_down": change_val < 0,
-                            }
+    usd_summary = None
+    if d1_usd_krw is not None:
+        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+        change_val = d1_usd_krw - ref_prev_krw
+        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "today_date": target_iso,
+            "d1_date": d1_match,
+            "d2_date": d2_match or d1_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(ref_prev_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
+        }
 
-                usd_jpy_summary = await fetch_realtime_usd_jpy()
-                oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
 
-                target_items = [("D-1", d1_match), ("D-2", d2_match)]
-                rows = []
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
+    rows = []
 
-                for gubun, d in target_items:
-                    if not d or d not in raw_rates:
-                        continue
+    for gubun, d in target_items:
+        if not d or d not in fx_series:
+            continue
 
-                        day_data = raw_rates[d]
-                        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+        day_data = fx_series[d]
+        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
 
-                        if base_currency == "KRW":
-                            usd_per_krw = day_data.get("USD")
-                            jpy_per_krw = day_data.get("JPY")
-                            usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
-                            jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
+        usd_krw = day_data.get("usd_krw")
+        jpy_krw = day_data.get("jpy_krw")
+        jpy100_krw = day_data.get("jpy100_krw")
+        usd_jpy = day_data.get("usd_jpy")
 
-                            row["usd_krw"] = fmt_num(usd_krw, 2)
-                            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-                            row["jpy100_krw"] = fmt_num(jpy_krw * 100, 2) if jpy_krw else None
-                            row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 3) if (usd_per_krw and jpy_per_krw) else usd_jpy_summary["rate"]
+        row["usd_krw"] = fmt_num(usd_krw, 2)
+        row["jpy_krw"] = fmt_num(jpy_krw, 4)
+        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
 
-                            rows.append(row)
+        rows.append(row)
 
-                            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-        "KRW=X", "FX_USDKRW", 2,
-        float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-        float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-    )
-    if live_usd_krw > 0:
-        krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-        krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-        krw_sign = "+" if krw_diff > 0 else ""
-        if usd_summary is None:
-            usd_summary = {
-                "today_date": target_end_date.isoformat(),
-                "d1_date": d1_match or target_end_date.isoformat(),
-                "d2_date": d2_match or target_end_date.isoformat(),
-            }
-        usd_summary.update({
-            "today_date": today.isoformat(),
-            "d1_rate": fmt_num(live_usd_krw, 2),
-            "d2_rate": fmt_num(live_prev_usd_krw, 2),
-            "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-            "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-            "is_up": krw_diff > 0,
-            "is_down": krw_diff < 0,
-        })
+    if not end_date:
+        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+            "KRW=X", "FX_USDKRW", 2,
+            float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+            float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+        )
+        if live_usd_krw > 0:
+            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+            krw_sign = "+" if krw_diff > 0 else ""
+            if usd_summary is None:
+                usd_summary = {
+                    "today_date": target_iso,
+                    "d1_date": d1_match or target_iso,
+                    "d2_date": d2_match or target_iso,
+                }
+            usd_summary.update({
+                "today_date": today.isoformat(),
+                "d1_rate": fmt_num(live_usd_krw, 2),
+                "d2_rate": fmt_num(live_prev_usd_krw, 2),
+                "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+                "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+                "is_up": krw_diff > 0,
+                "is_down": krw_diff < 0,
+            })
 
     return {
         "base": base_currency,
         "rate_type": RATE_LABEL,
-        "reference_date": today.isoformat() if not end_date else target_end_date.isoformat(),
+        "reference_date": today.isoformat() if not end_date else target_iso,
+        "matched_date": d1_match,
         "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
         "start_date": s_date,
         "end_date": e_date,
