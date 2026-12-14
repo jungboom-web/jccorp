@@ -151,8 +151,11 @@ DEFAULT_LEARNING_MODEL = {
 }
 
 YAHOO_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-    "Accept": "application/json",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": "https://finance.yahoo.com/",
+    "Origin": "https://finance.yahoo.com",
 }
 
 
@@ -219,8 +222,6 @@ async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional
                 headers=_github_headers(),
                 params={"ref": GITHUB_BRANCH},
             )
-            if resp.status_code == 404:
-                return None, None
             if resp.status_code != 200:
                 return None, None
             body = resp.json()
@@ -674,7 +675,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     return buf.getvalue()
 
 
-# ==================== 한국 주식시장 (야후 파이낸스 HTTP 엔진 & 학습 모델) ====================
+# ==================== 한국 주식시장 (네이버 자동완성 + 야후 파이낸스 HTTP 엔진) ====================
 
 def load_stock_watchlist() -> List[dict]:
     items = []
@@ -751,6 +752,50 @@ def normalize_kr_symbol(raw_input: str) -> str:
     return s
 
 
+async def search_naver_kr_stocks(query: str, client: httpx.AsyncClient) -> List[dict]:
+    """
+    네이버 금융 자동완성 API를 이용해 한글 종목명 / 6자리 코드를
+    정확한 6자리 종목코드 + KOSPI(.KS)/KOSDAQ(.KQ) 심볼로 변환
+    """
+    results: List[dict] = []
+    try:
+        resp = await client.get(
+            "https://ac.stock.naver.com/ac",
+            params={"q": query, "target": "stock,index,marketindicator"},
+            headers={
+                "User-Agent": YAHOO_HEADERS["User-Agent"],
+                "Referer": "https://m.stock.naver.com/",
+            },
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            items = data.get("items") or []
+            for it in items:
+                code = str(it.get("code") or "").strip()
+                if len(code) != 6 or not code.isdigit():
+                    continue
+                nation = str(it.get("nationCode") or "KOR").upper()
+                if nation != "KOR":
+                    continue
+                type_code = str(it.get("typeCode") or "").upper()
+                if "KOSDAQ" in type_code:
+                    suffix, mkt = ".KQ", "KOSDAQ"
+                elif "KOSPI" in type_code or "KONEX" in type_code:
+                    suffix, mkt = ".KS", "KOSPI"
+                else:
+                    continue
+                results.append({
+                    "symbol": f"{code}{suffix}",
+                    "code": code,
+                    "name": str(it.get("name") or code).strip(),
+                    "market": mkt,
+                    "sector": str(it.get("typeName") or mkt).strip(),
+                })
+    except Exception as e:
+        print(f"Naver stock autocomplete fallback: {e}")
+    return results
+
+
 async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
     q = query.strip()
     if not q:
@@ -763,51 +808,85 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
             item["symbol"].upper() == q_upper
             or item["code"] == q_upper
             or item["name"].upper() == q_upper
-            or q_upper in item["name"].upper()
         ):
             return item
 
-    # 6자리 숫자 코드인 경우 .KS -> .KQ 순으로 야후 차트 프로빙
+    # 1순위: 네이버 금융 자동완성 API로 한글 종목명/코드 전체 검색
+    naver_hits = await search_naver_kr_stocks(q, client)
+    if naver_hits:
+        exact = next(
+            (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
+            naver_hits[0],
+        )
+        return exact
+
+    # 부분 일치 로컬 관심종목 풀 확인
+    for item in watchlist:
+        if q_upper in item["name"].upper():
+            return item
+
+    # 2순위: 6자리 숫자 코드인 경우 .KS / .KQ 순으로 야후 차트 프로빙
     digits = "".join(ch for ch in q if ch.isdigit())
     if len(digits) == 6:
         for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
             sym = f"{digits}{suffix}"
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
-            resp = await client.get(url, params={"interval": "1d", "range": "5d"})
-            if resp.status_code == 200:
-                res_list = (resp.json().get("chart") or {}).get("result") or []
-                if res_list:
-                    meta = res_list[0].get("meta") or {}
-                    name = meta.get("shortName") or meta.get("longName") or digits
-                    return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "검색종목"}
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                try:
+                    resp = await client.get(
+                        f"https://{host}/v8/finance/chart/{sym}",
+                        params={"interval": "1d", "range": "5d"},
+                    )
+                    if resp.status_code == 200:
+                        res_list = (resp.json().get("chart") or {}).get("result") or []
+                        if res_list:
+                            meta = res_list[0].get("meta") or {}
+                            name = meta.get("shortName") or meta.get("longName") or digits
+                            return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "검색종목"}
+                except Exception:
+                    continue
 
-    # 야후 파이낸스 검색 API 활용
-    search_url = "https://query2.finance.yahoo.com/v1/finance/search"
-    s_resp = await client.get(search_url, params={"q": q, "quotesCount": 10, "newsCount": 0})
-    if s_resp.status_code == 200:
-        quotes = s_resp.json().get("quotes") or []
-        for item in quotes:
-            sym = str(item.get("symbol") or "").upper()
-            if sym.endswith(".KS") or sym.endswith(".KQ"):
-                return {
-                    "symbol": sym,
-                    "code": sym.split(".")[0],
-                    "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
-                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                    "sector": item.get("sectorDisp") or "검색종목",
-                }
+    # 3순위: 야후 파이낸스 검색 API (영문/티커 검색용)
+    try:
+        s_resp = await client.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": q, "quotesCount": 10, "newsCount": 0},
+        )
+        if s_resp.status_code == 200:
+            quotes = s_resp.json().get("quotes") or []
+            for item in quotes:
+                sym = str(item.get("symbol") or "").upper()
+                if sym.endswith(".KS") or sym.endswith(".KQ"):
+                    return {
+                        "symbol": sym,
+                        "code": sym.split(".")[0],
+                        "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
+                        "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                        "sector": item.get("sectorDisp") or "검색종목",
+                    }
+    except Exception:
+        pass
 
-    raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다.")
+    raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
 
 
 async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client: httpx.AsyncClient) -> dict:
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-    params = {"interval": interval, "range": range_str, "includePrePost": "false"}
-    resp = await client.get(url, params=params)
-    if resp.status_code != 200:
-        raise HTTPException(status_code=502, detail=f"야후 파이낸스 데이터 조회 실패 ({symbol}, HTTP {resp.status_code})")
+    last_status = 0
+    payload = None
+    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        url = f"https://{host}/v8/finance/chart/{symbol}"
+        params = {"interval": interval, "range": range_str, "includePrePost": "false"}
+        try:
+            resp = await client.get(url, params=params)
+            last_status = resp.status_code
+            if resp.status_code == 200:
+                payload = resp.json()
+                break
+        except Exception:
+            continue
 
-    payload = resp.json()
+    if payload is None:
+        raise HTTPException(status_code=502, detail=f"야후 파이낸스 데이터 조회 실패 ({symbol}, HTTP {last_status})")
+
     chart = payload.get("chart") or {}
     if chart.get("error"):
         raise HTTPException(status_code=404, detail=f"차트 데이터 오류 ({symbol}): {chart['error']}")
@@ -866,7 +945,7 @@ def _calc_sma_series(closes: List[float], period: int) -> List[Optional[float]]:
 def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[dict]:
     candles = daily_data.get("candles") or []
     meta = daily_data.get("meta") or {}
-    if len(candles) < 60:
+    if len(candles) < 20:
         return None
 
     closes = [c["close"] for c in candles]
@@ -890,18 +969,13 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
     ggc_detail = ""
 
     if has_all_200:
-        # 1. 완전 정배열: 현재가 > 5 > 10 > 20 > 60 > 120 > 200
         is_full_bullish = (
             curr_price > latest_ma[5] > latest_ma[10] > latest_ma[20] > latest_ma[60] > latest_ma[120] > latest_ma[200]
         )
-        # 2. 완전 역배열: 현재가 < 5 < 10 < 20 < 60 < 120 < 200
         is_full_bearish = (
             curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-        # 3. 그랜드 골든크로스:
-        #    - 최근 15거래일 이내에 단기선(5/10/20)이 장기선(60/120/200)을 상향 돌파하거나
-        #    - 60일선이 120/200일선을 골든크로스하고 단기선들이 정배열 전환 완료된 구간
         lookback = min(15, len(candles) - 1)
         idx_now = len(candles) - 1
         idx_past = idx_now - lookback
@@ -914,12 +988,8 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
         )
         was_below_recently = False
         for k in range(idx_past, idx_now):
-            m5 = ma_series[5][k]
-            m10 = ma_series[10][k]
-            m20 = ma_series[20][k]
-            m60 = ma_series[60][k]
-            m120 = ma_series[120][k]
-            m200 = ma_series[200][k]
+            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
             if None not in (m5, m10, m20, m60, m120, m200):
                 if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
                     was_below_recently = True
@@ -968,9 +1038,7 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
         "ggc_detail": ggc_detail,
         "tags": tags,
         "candles_recent": candles[-120:],
-        "ma_series_recent": {
-            str(p): ma_series[p][-120:] for p in periods
-        },
+        "ma_series_recent": {str(p): ma_series[p][-120:] for p in periods},
     }
 
 
@@ -980,10 +1048,9 @@ def compute_weekly_trend_channel(
     learning_model: dict,
     override_params: Optional[dict] = None,
 ) -> dict:
-    """
-    1단계: 자동 선형 회귀 추세선 + 피벗 고점/저점 엔벨로프 채널 계산
-    2단계: 누적 학습된(또는 실시간 조정 중인) upper_mult, lower_mult, slope_bias, anchor_shift 가중치 결합
-    """
+    if not weekly_candles:
+        raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
+
     global_p = learning_model.get("global_params") or {}
     sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
 
@@ -993,7 +1060,7 @@ def compute_weekly_trend_channel(
         or global_p.get("lookback_weeks")
         or 52
     )
-    lookback = max(20, min(156, lookback))
+    lookback = max(12, min(156, lookback))
 
     upper_mult = float(
         (override_params or {}).get("upper_mult")
@@ -1022,7 +1089,6 @@ def compute_weekly_trend_channel(
     fit_start_idx = n_total - fit_len
     fit_slice = display_candles[fit_start_idx:]
 
-    # 최소자승법(OLS) 선형회귀: x = 0 .. fit_len - 1
     xs = list(range(fit_len))
     ys = [c["close"] for c in fit_slice]
     mean_x = sum(xs) / fit_len
@@ -1030,11 +1096,9 @@ def compute_weekly_trend_channel(
 
     denom = sum((x - mean_x) ** 2 for x in xs) or 1.0
     raw_slope = sum((xs[i] - mean_x) * (ys[i] - mean_y) for i in range(fit_len)) / denom
-    # 사용자 학습 기울기 보정 적용 (중심점 회전)
     adj_slope = raw_slope * (1.0 + slope_bias)
     intercept = mean_y - adj_slope * mean_x + (mean_y * (anchor_shift_pct / 100.0))
 
-    # 피벗 고점/저점 기반 상·하한 오프셋 산출
     upper_residuals = []
     lower_residuals = []
     pivot_highs = []
@@ -1060,7 +1124,6 @@ def compute_weekly_trend_channel(
     base_upper_spread = sorted_u[q90_idx] if sorted_u else (mean_y * 0.08)
     base_lower_spread = sorted_l[q90_idx] if sorted_l else (mean_y * 0.08)
 
-    # 최소 채널 폭 보장 (평균가의 2%)
     min_spread = mean_y * 0.02
     base_upper_spread = max(base_upper_spread, min_spread)
     base_lower_spread = max(base_lower_spread, min_spread)
@@ -1103,7 +1166,6 @@ def compute_weekly_trend_channel(
     else:
         signal_text = "채널 중단부 추이 관찰 구간"
 
-    # 주봉 이동평균선 (5주, 10주, 20주, 60주)
     w_closes = [c["close"] for c in display_candles]
     w_ma5 = _calc_sma_series(w_closes, 5)
     w_ma10 = _calc_sma_series(w_closes, 10)
@@ -1970,6 +2032,20 @@ async def calculate_trade(req: TradeRequest):
 
 # ==================== 한국주식 추세추종 API 엔드포인트 ====================
 
+@app.get("/api/stocks/search")
+async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
+        hits = await search_naver_kr_stocks(q.strip(), client)
+        if not hits:
+            wl = load_stock_watchlist()
+            q_up = q.strip().upper()
+            hits = [
+                x for x in wl
+                if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
+            ]
+    return {"status": "ok", "results": hits[:15]}
+
+
 @app.get("/api/stocks/watchlist")
 async def get_stocks_watchlist():
     wl = load_stock_watchlist()
@@ -2013,10 +2089,6 @@ async def remove_stock_from_watchlist(symbol: str):
 
 @app.get("/api/stocks/scan")
 async def scan_korean_stocks_daily_ma():
-    """
-    대표종목 + 사용자 등록 관심종목 풀을 야후 파이낸스 일봉(1d, 2y) API로 스캔하여
-    5·10·20·60·120·200일선 완전 정배열 / 완전 역배열 / 그랜드 골든크로스 종목을 분류 반환
-    """
     watchlist = load_stock_watchlist()
     sem = asyncio.Semaphore(8)
 
@@ -2106,17 +2178,13 @@ async def analyze_korean_stock_detail(
 
 @app.post("/api/stocks/learn")
 async def save_stock_channel_learning(req: TrendFeedbackRequest):
-    """
-    사용자가 주봉 차트에서 조정한 상한선/하한선 배수·기울기·기준점 보정값을
-    개별 종목 가중치와 전역 학습 파라미터에 지수이동평균(EMA) 방식으로 누적 학습 후 JSON/GitHub 저장
-    """
     sym = normalize_kr_symbol(req.symbol)
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     model = load_stock_learning()
 
     g = model["global_params"]
     g_count = int(g.get("feedback_count") or 0)
-    lr = 0.25  # 학습률 (사용자 피드백 반영 비율)
+    lr = 0.25
 
     g["upper_mult"] = round(float(g.get("upper_mult", 1.0)) * (1 - lr) + req.upper_mult * lr, 4)
     g["lower_mult"] = round(float(g.get("lower_mult", 1.0)) * (1 - lr) + req.lower_mult * lr, 4)
