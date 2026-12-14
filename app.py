@@ -1,5 +1,6 @@
 import os
 import io
+import ast
 import json
 import math
 import base64
@@ -146,8 +147,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return {str(x) for x in data if x}
+            if isinstance(data, list):
+                return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -357,8 +358,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return data
+            if isinstance(data, list):
+                return data
         except Exception:
             pass
     return []
@@ -693,8 +694,8 @@ def load_stock_watchlist() -> List[dict]:
         try:
             with open(STOCK_WATCHLIST_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list) and data:
-                    items = data
+            if isinstance(data, list) and data:
+                items = data
         except Exception:
             pass
 
@@ -722,12 +723,12 @@ def load_stock_learning() -> dict:
         try:
             with open(STOCK_LEARNING_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, dict):
-                    model["global_params"].update(data.get("global_params") or {})
-                    if isinstance(data.get("symbols"), dict):
-                        model["symbols"] = data["symbols"]
-                    if isinstance(data.get("history"), list):
-                        model["history"] = data["history"][-100:]
+            if isinstance(data, dict):
+                model["global_params"].update(data.get("global_params") or {})
+                if isinstance(data.get("symbols"), dict):
+                    model["symbols"] = data["symbols"]
+                if isinstance(data.get("history"), list):
+                    model["history"] = data["history"][-100:]
         except Exception:
             pass
     return model
@@ -867,7 +868,7 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
 
 
 async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx.AsyncClient) -> Optional[dict]:
-    """야후 파이낸스(429/차단 등) 실패 시 네이버 금융 차트 API 자동 폴백"""
+    """야후 파이낸스(429/차단 등) 실패 시 네이버 금융 차트 API 자동 폴백 (ast.literal_eval 안전 파싱 적용)"""
     code = symbol.split(".")[0].strip()
     if len(code) != 6 or not code.isdigit():
         return None
@@ -888,9 +889,8 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
         if resp.status_code != 200:
             return None
         raw_text = resp.text.strip()
-        # siseJson.naver returns single-quoted pseudo-JSON array
-        cleaned = raw_text.replace("'", '"')
-        rows = json.loads(cleaned)
+        # siseJson.naver returns Python-literal / single-quoted pseudo-JSON list
+        rows = ast.literal_eval(raw_text)
         if not isinstance(rows, list) or len(rows) < 2:
             return None
         candles = []
@@ -1467,7 +1467,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-                return content.replace("{{ default_date }}", default_date)
+            return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -2095,82 +2095,82 @@ async def get_rates(
         payload = resp.json()
         raw_rates: dict = payload.get("rates", {})
 
-        prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
-        target_d1_str = d1_date.isoformat()
-        target_d2_str = d2_date.isoformat()
+    prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
+    target_d1_str = d1_date.isoformat()
+    target_d2_str = d2_date.isoformat()
 
-        d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
-        d2_match = (
-            target_d2_str
-            if (target_d2_str in raw_rates and target_d2_str != d1_match)
-            else next((d for d in prior_dates if d != d1_match), None)
-        )
+    d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
+    d2_match = (
+        target_d2_str
+        if (target_d2_str in raw_rates and target_d2_str != d1_match)
+        else next((d for d in prior_dates if d != d1_match), None)
+    )
 
-        def get_usd_krw_raw(d_str):
-            if not d_str or d_str not in raw_rates:
-                return None
-            usd_per_krw = raw_rates[d_str].get("USD")
-            return (1.0 / usd_per_krw) if usd_per_krw else None
+    def get_usd_krw_raw(d_str):
+        if not d_str or d_str not in raw_rates:
+            return None
+        usd_per_krw = raw_rates[d_str].get("USD")
+        return (1.0 / usd_per_krw) if usd_per_krw else None
 
-        d1_usd_krw = get_usd_krw_raw(d1_match)
-        d2_usd_krw = get_usd_krw_raw(d2_match)
+    d1_usd_krw = get_usd_krw_raw(d1_match)
+    d2_usd_krw = get_usd_krw_raw(d2_match)
 
-        usd_summary = None
-        if d1_usd_krw is not None and d2_usd_krw is not None:
-            change_val = d1_usd_krw - d2_usd_krw
-            change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
-            sign = "+" if change_val > 0 else ""
-            usd_summary = {
-                "today_date": target_end_date.isoformat(),
-                "d1_date": d1_match,
-                "d2_date": d2_match,
-                "d1_rate": fmt_num(d1_usd_krw, 2),
-                "d2_rate": fmt_num(d2_usd_krw, 2),
-                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                "is_up": change_val > 0,
-                "is_down": change_val < 0,
-            }
-
-        usd_jpy_summary = await fetch_realtime_usd_jpy()
-        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-        target_items = [("D-1", d1_match), ("D-2", d2_match)]
-        rows = []
-
-        for gubun, d in target_items:
-            if not d or d not in raw_rates:
-                continue
-
-            day_data = raw_rates[d]
-            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-            if base_currency == "KRW":
-                usd_per_krw = day_data.get("USD")
-                jpy_per_krw = day_data.get("JPY")
-                usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
-                jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
-
-                row["usd_krw"] = fmt_num(usd_krw, 2)
-                row["jpy_krw"] = fmt_num(jpy_krw, 4)
-                row["jpy100_krw"] = fmt_num(jpy_krw * 100, 2) if jpy_krw else None
-                row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 3) if (usd_per_krw and jpy_per_krw) else usd_jpy_summary["rate"]
-
-            rows.append(row)
-
-        return {
-            "base": base_currency,
-            "rate_type": RATE_LABEL,
-            "reference_date": target_end_date.isoformat(),
-            "start_date": s_date,
-            "end_date": e_date,
-            "count": len(rows),
-            "usd_summary": usd_summary,
-            "usd_jpy_summary": usd_jpy_summary,
-            "usd_jpy_rate": usd_jpy_summary["rate"],
-            "oil_summary": oil_summary,
-            "rows": rows,
+    usd_summary = None
+    if d1_usd_krw is not None and d2_usd_krw is not None:
+        change_val = d1_usd_krw - d2_usd_krw
+        change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "today_date": target_end_date.isoformat(),
+            "d1_date": d1_match,
+            "d2_date": d2_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(d2_usd_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
         }
+
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
+    rows = []
+
+    for gubun, d in target_items:
+        if not d or d not in raw_rates:
+            continue
+
+        day_data = raw_rates[d]
+        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+
+        if base_currency == "KRW":
+            usd_per_krw = day_data.get("USD")
+            jpy_per_krw = day_data.get("JPY")
+            usd_krw = (1.0 / usd_per_krw) if usd_per_krw else None
+            jpy_krw = (1.0 / jpy_per_krw) if jpy_per_krw else None
+
+            row["usd_krw"] = fmt_num(usd_krw, 2)
+            row["jpy_krw"] = fmt_num(jpy_krw, 4)
+            row["jpy100_krw"] = fmt_num(jpy_krw * 100, 2) if jpy_krw else None
+            row["usd_jpy"] = fmt_num(jpy_per_krw / usd_per_krw, 3) if (usd_per_krw and jpy_per_krw) else usd_jpy_summary["rate"]
+
+        rows.append(row)
+
+    return {
+        "base": base_currency,
+        "rate_type": RATE_LABEL,
+        "reference_date": target_end_date.isoformat(),
+        "start_date": s_date,
+        "end_date": e_date,
+        "count": len(rows),
+        "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
+        "oil_summary": oil_summary,
+        "rows": rows,
+    }
 
 
 @app.post("/api/calculate-trade")
@@ -2221,7 +2221,19 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
                 x for x in wl
                 if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
             ]
-        return {"status": "ok", "results": hits[:15]}
+    return {"status": "ok", "results": hits[:15]}
+
+
+@app.get("/api/stocks/candles")
+async def get_korean_stock_candles_endpoint(
+    symbol: str = Query(..., description="종목코드 또는 심볼 (예: 005930, 005930.KS)"),
+    interval: str = Query(default="1d", description="1d 또는 1wk"),
+    range_str: str = Query(default="2y", description="조회 기간 (예: 2y, 5y)"),
+):
+    sym = normalize_kr_symbol(symbol)
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
+        data = await fetch_yahoo_candles(sym, interval, range_str, client)
+    return {"status": "ok", "symbol": sym, **data}
 
 
 @app.get("/api/stocks/watchlist")
@@ -2243,28 +2255,28 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
         info["custom"] = True
 
-        exists = any(x["symbol"] == info["symbol"] for x in wl)
-        if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
-            )
-
-        updated = [x for x in wl if x["symbol"] != info["symbol"]]
-        updated.append(info)
-        save_stock_watchlist(updated)
-        await github_push_json_file(
-            GITHUB_STOCK_WATCHLIST_PATH,
-            updated,
-            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+    exists = any(x["symbol"] == info["symbol"] for x in wl)
+    if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
         )
-        return {
-            "status": "success",
-            "stock": info,
-            "count": len(updated),
-            "max_limit": MAX_WATCHLIST_STOCKS,
-            "watchlist": updated,
-        }
+
+    updated = [x for x in wl if x["symbol"] != info["symbol"]]
+    updated.append(info)
+    save_stock_watchlist(updated)
+    await github_push_json_file(
+        GITHUB_STOCK_WATCHLIST_PATH,
+        updated,
+        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+    )
+    return {
+        "status": "success",
+        "stock": info,
+        "count": len(updated),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": updated,
+    }
 
 
 @app.delete("/api/stocks/watchlist/{symbol}")
@@ -2333,8 +2345,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                     res["weekly_ma"] = wk_ma["ma"]
                     res["weekly_tags"] = wk_ma["tags"]
                     res["weekly_status_label"] = wk_ma["status_label"]
-                    return res
-                return None
+                return res
             except Exception:
                 return None
 
@@ -2381,44 +2392,43 @@ async def analyze_korean_stock_detail(
             weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "5y", client)
             daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
-            daily_analysis = analyze_daily_ma_structure(info, daily_data)
-            learning_model = load_stock_learning()
+        daily_analysis = analyze_daily_ma_structure(info, daily_data)
+        learning_model = load_stock_learning()
 
-            overrides: Dict[str, Any] = {}
-            if lookback_weeks is not None:
-                overrides["lookback_weeks"] = lookback_weeks
-            if upper_mult is not None:
-                overrides["upper_mult"] = upper_mult
-            if lower_mult is not None:
-                overrides["lower_mult"] = lower_mult
-            if slope_bias is not None:
-                overrides["slope_bias"] = slope_bias
-            if anchor_shift_pct is not None:
-                overrides["anchor_shift_pct"] = anchor_shift_pct
+        overrides: Dict[str, Any] = {}
+        if lookback_weeks is not None:
+            overrides["lookback_weeks"] = lookback_weeks
+        if upper_mult is not None:
+            overrides["upper_mult"] = upper_mult
+        if lower_mult is not None:
+            overrides["lower_mult"] = lower_mult
+        if slope_bias is not None:
+            overrides["slope_bias"] = slope_bias
+        if anchor_shift_pct is not None:
+            overrides["anchor_shift_pct"] = anchor_shift_pct
 
-            weekly_candles = weekly_data.get("candles") or []
-            if not weekly_candles and daily_data.get("candles"):
-                # 주봉이 비어있을 경우 일봉 데이터로 주봉 집계 폴백
-                weekly_candles = daily_data["candles"]
+        weekly_candles = weekly_data.get("candles") or []
+        if not weekly_candles and daily_data.get("candles"):
+            weekly_candles = daily_data["candles"]
 
-            weekly_analysis = compute_weekly_trend_channel(
-                info["symbol"],
-                weekly_candles,
-                learning_model,
-                override_params=overrides if overrides else None,
-            )
+        weekly_analysis = compute_weekly_trend_channel(
+            info["symbol"],
+            weekly_candles,
+            learning_model,
+            override_params=overrides if overrides else None,
+        )
 
-            return {
-                "status": "success",
-                "stock": info,
-                "daily": daily_analysis,
-                "weekly": weekly_analysis,
-                "learning_state": {
-                    "global": learning_model.get("global_params"),
-                    "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
-                    "recent_history": (learning_model.get("history") or [])[-10:][::-1],
-                },
-            }
+        return {
+            "status": "success",
+            "stock": info,
+            "daily": daily_analysis,
+            "weekly": weekly_analysis,
+            "learning_state": {
+                "global": learning_model.get("global_params"),
+                "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
+                "recent_history": (learning_model.get("history") or [])[-10:][::-1],
+            },
+        }
     except HTTPException:
         raise
     except Exception as e:
@@ -2515,18 +2525,18 @@ async def on_startup():
             if len(merged) != len(remote_quotes):
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
 
-    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-    if isinstance(remote_wl, list) and remote_wl:
-        if os.path.exists(STOCK_WATCHLIST_FILE):
-            local_wl = load_stock_watchlist()
-            merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
-        else:
-            merged_wl = _normalize_watchlist_items(remote_wl)
-        save_stock_watchlist(merged_wl)
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            if os.path.exists(STOCK_WATCHLIST_FILE):
+                local_wl = load_stock_watchlist()
+                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
+            else:
+                merged_wl = _normalize_watchlist_items(remote_wl)
+            save_stock_watchlist(merged_wl)
 
-    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-    if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-        save_stock_learning(remote_learn)
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+            save_stock_learning(remote_learn)
 
 
 if __name__ == "__main__":
