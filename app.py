@@ -655,7 +655,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
                                                         return buf.getvalue()
 
 
-# ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
+                                                        # ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
 
 DEFAULT_FOCUS10_LIST = [
     {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
@@ -813,58 +813,58 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
             ):
                 return item
 
-                naver_hits = await search_naver_kr_stocks(q, client)
-                if naver_hits:
-                    exact = next(
+            naver_hits = await search_naver_kr_stocks(q, client)
+            if naver_hits:
+                exact = next(
                         (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
                         naver_hits[0],
                     )
-                    return exact
+                return exact
 
-                    for item in watchlist:
-                        if q_upper in item["name"].upper():
-                            return item
+                for item in watchlist:
+                    if q_upper in item["name"].upper():
+                        return item
 
-                            digits = "".join(ch for ch in q if ch.isdigit())
-                            if len(digits) == 6:
-                                for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
-                                    sym = f"{digits}{suffix}"
-                                    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-                                        try:
-                                            resp = await client.get(
+                        digits = "".join(ch for ch in q if ch.isdigit())
+                        if len(digits) == 6:
+                            for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
+                                sym = f"{digits}{suffix}"
+                                for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                                    try:
+                                        resp = await client.get(
                                                 f"https://{host}/v8/finance/chart/{sym}",
                                                 params={"interval": "1d", "range": "5d"},
                                             )
-                                            if resp.status_code == 200:
-                                                res_list = (resp.json().get("chart") or {}).get("result") or []
-                                                if res_list:
-                                                    meta = res_list[0].get("meta") or {}
-                                                    name = meta.get("shortName") or meta.get("longName") or digits
-                                                    return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
-                                        except Exception:
-                                            continue
+                                        if resp.status_code == 200:
+                                            res_list = (resp.json().get("chart") or {}).get("result") or []
+                                            if res_list:
+                                                meta = res_list[0].get("meta") or {}
+                                                name = meta.get("shortName") or meta.get("longName") or digits
+                                                return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
+                                    except Exception:
+                                        continue
 
-                                            try:
-                                                s_resp = await client.get(
+                                        try:
+                                            s_resp = await client.get(
                                                     "https://query2.finance.yahoo.com/v1/finance/search",
                                                     params={"q": q, "quotesCount": 10, "newsCount": 0},
                                                 )
-                                                if s_resp.status_code == 200:
-                                                    quotes = s_resp.json().get("quotes") or []
-                                                    for item in quotes:
-                                                        sym = str(item.get("symbol") or "").upper()
-                                                        if sym.endswith(".KS") or sym.endswith(".KQ"):
-                                                            return {
+                                            if s_resp.status_code == 200:
+                                                quotes = s_resp.json().get("quotes") or []
+                                                for item in quotes:
+                                                    sym = str(item.get("symbol") or "").upper()
+                                                    if sym.endswith(".KS") or sym.endswith(".KQ"):
+                                                        return {
                                                                 "symbol": sym,
                                                                 "code": sym.split(".")[0],
                                                                 "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
                                                                 "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
                                                                 "sector": item.get("sectorDisp") or "지정종목",
                                                             }
-                                            except Exception:
-                                                pass
+                                        except Exception:
+                                            pass
 
-                                                raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
+                                            raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
 
 
 async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx.AsyncClient) -> Optional[dict]:
@@ -1209,129 +1209,129 @@ def compute_weekly_trend_channel(
     if not weekly_candles:
         raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
 
-        global_p = learning_model.get("global_params") or {}
-        sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
+    global_p = learning_model.get("global_params") or {}
+    sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
 
-        lookback = int(
+    lookback = int(
             (override_params or {}).get("lookback_weeks")
             or sym_p.get("lookback_weeks")
             or global_p.get("lookback_weeks")
             or 52
         )
-        lookback = max(12, min(156, lookback))
+    lookback = max(12, min(156, lookback))
 
-        upper_mult = float(
+    upper_mult = float(
             (override_params or {}).get("upper_mult")
             if (override_params and override_params.get("upper_mult") is not None)
             else sym_p.get("upper_mult", global_p.get("upper_mult", 1.0))
         )
-        lower_mult = float(
+    lower_mult = float(
             (override_params or {}).get("lower_mult")
             if (override_params and override_params.get("lower_mult") is not None)
             else sym_p.get("lower_mult", global_p.get("lower_mult", 1.0))
         )
-        slope_bias = float(
+    slope_bias = float(
             (override_params or {}).get("slope_bias")
             if (override_params and override_params.get("slope_bias") is not None)
             else sym_p.get("slope_bias", global_p.get("slope_bias", 0.0))
         )
-        anchor_shift_pct = float(
+    anchor_shift_pct = float(
             (override_params or {}).get("anchor_shift_pct")
             if (override_params and override_params.get("anchor_shift_pct") is not None)
             else sym_p.get("anchor_shift_pct", 0.0)
         )
 
-        display_len = max(lookback, 75)
-        display_candles = weekly_candles[-display_len:]
-        n_total = len(display_candles)
-        fit_len = min(lookback, n_total)
-        fit_start_idx = n_total - fit_len
-        fit_slice = display_candles[fit_start_idx:]
+    display_len = max(lookback, 75)
+    display_candles = weekly_candles[-display_len:]
+    n_total = len(display_candles)
+    fit_len = min(lookback, n_total)
+    fit_start_idx = n_total - fit_len
+    fit_slice = display_candles[fit_start_idx:]
 
-        xs = list(range(fit_len))
-        ys = [c["close"] for c in fit_slice]
-        mean_x = sum(xs) / fit_len
-        mean_y = sum(ys) / fit_len
+    xs = list(range(fit_len))
+    ys = [c["close"] for c in fit_slice]
+    mean_x = sum(xs) / fit_len
+    mean_y = sum(ys) / fit_len
 
-        denom = sum((x - mean_x) ** 2 for x in xs) or 1.0
-        raw_slope = sum((xs[i] - mean_x) * (ys[i] - mean_y) for i in range(fit_len)) / denom
-        adj_slope = raw_slope * (1.0 + slope_bias)
-        intercept = mean_y - adj_slope * mean_x + (mean_y * (anchor_shift_pct / 100.0))
+    denom = sum((x - mean_x) ** 2 for x in xs) or 1.0
+    raw_slope = sum((xs[i] - mean_x) * (ys[i] - mean_y) for i in range(fit_len)) / denom
+    adj_slope = raw_slope * (1.0 + slope_bias)
+    intercept = mean_y - adj_slope * mean_x + (mean_y * (anchor_shift_pct / 100.0))
 
-        upper_residuals = []
-        lower_residuals = []
-        pivot_highs = []
-        pivot_lows = []
+    upper_residuals = []
+    lower_residuals = []
+    pivot_highs = []
+    pivot_lows = []
 
-        for i in range(fit_len):
-            mid_val = intercept + adj_slope * i
-            c = fit_slice[i]
-            u_res = max(0.0, c["high"] - mid_val)
-            l_res = max(0.0, mid_val - c["low"])
-            upper_residuals.append(u_res)
-            lower_residuals.append(l_res)
+    for i in range(fit_len):
+        mid_val = intercept + adj_slope * i
+        c = fit_slice[i]
+        u_res = max(0.0, c["high"] - mid_val)
+        l_res = max(0.0, mid_val - c["low"])
+        upper_residuals.append(u_res)
+        lower_residuals.append(l_res)
 
-            if 1 <= i <= fit_len - 2:
-                if c["high"] >= fit_slice[i - 1]["high"] and c["high"] >= fit_slice[i + 1]["high"]:
-                    pivot_highs.append({"index": fit_start_idx + i, "date": c["date"], "price": c["high"], "residual": u_res})
-                    if c["low"] <= fit_slice[i - 1]["low"] and c["low"] <= fit_slice[i + 1]["low"]:
-                        pivot_lows.append({"index": fit_start_idx + i, "date": c["date"], "price": c["low"], "residual": l_res})
+        if 1 <= i <= fit_len - 2:
+            if c["high"] >= fit_slice[i - 1]["high"] and c["high"] >= fit_slice[i + 1]["high"]:
+                pivot_highs.append({"index": fit_start_idx + i, "date": c["date"], "price": c["high"], "residual": u_res})
+                if c["low"] <= fit_slice[i - 1]["low"] and c["low"] <= fit_slice[i + 1]["low"]:
+                    pivot_lows.append({"index": fit_start_idx + i, "date": c["date"], "price": c["low"], "residual": l_res})
 
-                        sorted_u = sorted(upper_residuals)
-                        sorted_l = sorted(lower_residuals)
-                        q90_idx = min(fit_len - 1, int(fit_len * 0.90))
-                        base_upper_spread = sorted_u[q90_idx] if sorted_u else (mean_y * 0.08)
-                        base_lower_spread = sorted_l[q90_idx] if sorted_l else (mean_y * 0.08)
+                    sorted_u = sorted(upper_residuals)
+                    sorted_l = sorted(lower_residuals)
+                    q90_idx = min(fit_len - 1, int(fit_len * 0.90))
+                    base_upper_spread = sorted_u[q90_idx] if sorted_u else (mean_y * 0.08)
+                    base_lower_spread = sorted_l[q90_idx] if sorted_l else (mean_y * 0.08)
 
-                        min_spread = mean_y * 0.02
-                        base_upper_spread = max(base_upper_spread, min_spread)
-                        base_lower_spread = max(base_lower_spread, min_spread)
+                    min_spread = mean_y * 0.02
+                    base_upper_spread = max(base_upper_spread, min_spread)
+                    base_lower_spread = max(base_lower_spread, min_spread)
 
-                        final_upper_spread = base_upper_spread * upper_mult
-                        final_lower_spread = base_lower_spread * lower_mult
+                    final_upper_spread = base_upper_spread * upper_mult
+                    final_lower_spread = base_lower_spread * lower_mult
 
-                        mid_line: List[Optional[float]] = [None] * n_total
-                        upper_line: List[Optional[float]] = [None] * n_total
-                        lower_line: List[Optional[float]] = [None] * n_total
+                    mid_line: List[Optional[float]] = [None] * n_total
+                    upper_line: List[Optional[float]] = [None] * n_total
+                    lower_line: List[Optional[float]] = [None] * n_total
 
-                        for i in range(fit_len):
-                            idx = fit_start_idx + i
-                            m = intercept + adj_slope * i
-                            mid_line[idx] = round(m, 0)
-                            upper_line[idx] = round(m + final_upper_spread, 0)
-                            lower_line[idx] = round(max(1.0, m - final_lower_spread), 0)
+                    for i in range(fit_len):
+                        idx = fit_start_idx + i
+                        m = intercept + adj_slope * i
+                        mid_line[idx] = round(m, 0)
+                        upper_line[idx] = round(m + final_upper_spread, 0)
+                        lower_line[idx] = round(max(1.0, m - final_lower_spread), 0)
 
-                            curr_close = display_candles[-1]["close"]
-                            curr_mid = mid_line[-1] or curr_close
-                            curr_upper = upper_line[-1] or curr_close
-                            curr_lower = lower_line[-1] or curr_close
-                            channel_height = max(1.0, curr_upper - curr_lower)
-                            channel_pos_pct = round(((curr_close - curr_lower) / channel_height) * 100.0, 1)
+                        curr_close = display_candles[-1]["close"]
+                        curr_mid = mid_line[-1] or curr_close
+                        curr_upper = upper_line[-1] or curr_close
+                        curr_lower = lower_line[-1] or curr_close
+                        channel_height = max(1.0, curr_upper - curr_lower)
+                        channel_pos_pct = round(((curr_close - curr_lower) / channel_height) * 100.0, 1)
 
-                            weekly_slope_pct = round((adj_slope / mean_y * 100.0), 2) if mean_y else 0.0
-                            if weekly_slope_pct > 0.25:
-                                trend_regime = "상승 추세 채널 (Uptrend)"
-                            elif weekly_slope_pct < -0.25:
-                                trend_regime = "하락 추세 채널 (Downtrend)"
+                        weekly_slope_pct = round((adj_slope / mean_y * 100.0), 2) if mean_y else 0.0
+                        if weekly_slope_pct > 0.25:
+                            trend_regime = "상승 추세 채널 (Uptrend)"
+                        elif weekly_slope_pct < -0.25:
+                            trend_regime = "하락 추세 채널 (Downtrend)"
+                        else:
+                            trend_regime = "횡보 박스권 채널 (Sideways)"
+
+                            if channel_pos_pct >= 85:
+                                signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
+                            elif channel_pos_pct <= 20:
+                                signal_text = "하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간"
+                            elif weekly_slope_pct > 0.25 and channel_pos_pct > 50:
+                                signal_text = "중심 추세선 상단 추종 · 상승 모멘텀 유지"
                             else:
-                                trend_regime = "횡보 박스권 채널 (Sideways)"
+                                signal_text = "채널 중단부 추이 관찰 구간"
 
-                                if channel_pos_pct >= 85:
-                                    signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
-                                elif channel_pos_pct <= 20:
-                                    signal_text = "하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간"
-                                elif weekly_slope_pct > 0.25 and channel_pos_pct > 50:
-                                    signal_text = "중심 추세선 상단 추종 · 상승 모멘텀 유지"
-                                else:
-                                    signal_text = "채널 중단부 추이 관찰 구간"
-
-                                    weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
-                                    sliced_ma_series = {
+                                weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
+                                sliced_ma_series = {
                                         p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
                                         for p_str, series in weekly_ma_full["ma_series"].items()
                                     }
 
-                                    # 추세 하단 반등(Lower Rebound) 및 추세 상단 돌파(Upper Breakout) 시그널 판정
+                                # 추세 하단 반등(Lower Rebound) 및 추세 상단 돌파(Upper Breakout) 시그널 판정
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
     prev_close = prev_candle["close"]
     prev_low = prev_candle["low"]
@@ -1428,7 +1428,7 @@ def compute_weekly_trend_channel(
                                     }
 
 
-# ==================== Pydantic Models ====================
+    # ==================== Pydantic Models ====================
 
 class TradeRequest(BaseModel):
     jpy_total_price: float
@@ -1849,74 +1849,74 @@ async def calculate_quote_metrics(
     custom_purchase_rate: Optional[float] = None,
 ):
     rates = await get_current_rate_dict()
-    usd_krw = rates["USD_KRW"]
-    jpy100_krw = rates["JPY100_KRW"]
-    market_usd_jpy = rates["USD_JPY"] or DEFAULT_USD_JPY
+usd_krw = rates["USD_KRW"]
+jpy100_krw = rates["JPY100_KRW"]
+market_usd_jpy = rates["USD_JPY"] or DEFAULT_USD_JPY
 
-    p_curr = purchase_curr.upper()
-    s_curr = sales_curr.upper()
+p_curr = purchase_curr.upper()
+s_curr = sales_curr.upper()
 
-    if custom_purchase_rate and custom_purchase_rate > 0:
-        active_rate = custom_purchase_rate
+if custom_purchase_rate and custom_purchase_rate > 0:
+    active_rate = custom_purchase_rate
+else:
+    active_rate = market_usd_jpy if p_curr == "JPY" else 1.0
+
+    if p_curr == "JPY":
+        purchase_usd = purchase_amt / active_rate if active_rate else 0.0
+        purchase_krw = purchase_usd * usd_krw
+    elif p_curr == "USD":
+        purchase_usd = purchase_amt * active_rate
+        purchase_krw = purchase_usd * usd_krw
     else:
-        active_rate = market_usd_jpy if p_curr == "JPY" else 1.0
+        purchase_krw = purchase_amt * active_rate
+        purchase_usd = purchase_krw / usd_krw if usd_krw else 0.0
 
-        if p_curr == "JPY":
-            purchase_usd = purchase_amt / active_rate if active_rate else 0.0
-            purchase_krw = purchase_usd * usd_krw
-        elif p_curr == "USD":
-            purchase_usd = purchase_amt * active_rate
-            purchase_krw = purchase_usd * usd_krw
+        jpy_per_krw_unit = (jpy100_krw / 100.0) if jpy100_krw else (usd_krw / market_usd_jpy if market_usd_jpy else 9.0)
+
+        if s_curr == "USD":
+            sales_usd = sales_amt
+            sales_krw = sales_amt * usd_krw
+        elif s_curr == "JPY":
+            sales_krw = sales_amt * jpy_per_krw_unit
+            sales_usd = sales_krw / usd_krw if usd_krw else 0.0
         else:
-            purchase_krw = purchase_amt * active_rate
-            purchase_usd = purchase_krw / usd_krw if usd_krw else 0.0
+            sales_krw = sales_amt
+            sales_usd = sales_amt / usd_krw if usd_krw else 0.0
 
-            jpy_per_krw_unit = (jpy100_krw / 100.0) if jpy100_krw else (usd_krw / market_usd_jpy if market_usd_jpy else 9.0)
+            overhead_krw = purchase_krw * (overhead_pct / 100.0)
+            total_cost_krw = purchase_krw + overhead_krw
 
-            if s_curr == "USD":
-                sales_usd = sales_amt
-                sales_krw = sales_amt * usd_krw
+            overhead_usd = purchase_usd * (overhead_pct / 100.0)
+            total_cost_usd = purchase_usd + overhead_usd
+
+            total_cost_jpy = (total_cost_krw / jpy_per_krw_unit) if jpy_per_krw_unit else 0.0
+            net_profit_jpy_val = (sales_amt - total_cost_jpy) if s_curr == "JPY" else ((sales_krw - total_cost_krw) / jpy_per_krw_unit if jpy_per_krw_unit else 0.0)
+
+            if s_curr == "KRW":
+                net_profit_main = sales_krw - total_cost_krw
+                margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
+                calc_basis = "원화(KRW) 기준"
             elif s_curr == "JPY":
-                sales_krw = sales_amt * jpy_per_krw_unit
-                sales_usd = sales_krw / usd_krw if usd_krw else 0.0
+                net_profit_main = net_profit_jpy_val
+                margin_rate = (net_profit_main / sales_amt * 100.0) if sales_amt > 0 else 0.0
+                calc_basis = "엔화(JPY) 매출 기준"
             else:
-                sales_krw = sales_amt
-                sales_usd = sales_amt / usd_krw if usd_krw else 0.0
+                net_profit_main = sales_usd - total_cost_usd
+                margin_rate = (net_profit_main / sales_usd * 100.0) if sales_usd > 0 else 0.0
+                calc_basis = "달러(USD) 환산 기준"
 
-                overhead_krw = purchase_krw * (overhead_pct / 100.0)
-                total_cost_krw = purchase_krw + overhead_krw
+                def format_by_currency(amt: float, curr: str) -> str:
+                    curr = curr.upper()
+                    if curr == "JPY":
+                        return fmt_num(amt, 3)
+                    elif curr == "USD":
+                        return fmt_num(amt, 6)
+                    else:
+                        return fmt_num(amt, 2)
 
-                overhead_usd = purchase_usd * (overhead_pct / 100.0)
-                total_cost_usd = purchase_usd + overhead_usd
+                        rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 3)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
 
-                total_cost_jpy = (total_cost_krw / jpy_per_krw_unit) if jpy_per_krw_unit else 0.0
-                net_profit_jpy_val = (sales_amt - total_cost_jpy) if s_curr == "JPY" else ((sales_krw - total_cost_krw) / jpy_per_krw_unit if jpy_per_krw_unit else 0.0)
-
-                if s_curr == "KRW":
-                    net_profit_main = sales_krw - total_cost_krw
-                    margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
-                    calc_basis = "원화(KRW) 기준"
-                elif s_curr == "JPY":
-                    net_profit_main = net_profit_jpy_val
-                    margin_rate = (net_profit_main / sales_amt * 100.0) if sales_amt > 0 else 0.0
-                    calc_basis = "엔화(JPY) 매출 기준"
-                else:
-                    net_profit_main = sales_usd - total_cost_usd
-                    margin_rate = (net_profit_main / sales_usd * 100.0) if sales_usd > 0 else 0.0
-                    calc_basis = "달러(USD) 환산 기준"
-
-                    def format_by_currency(amt: float, curr: str) -> str:
-                        curr = curr.upper()
-                        if curr == "JPY":
-                            return fmt_num(amt, 3)
-                        elif curr == "USD":
-                            return fmt_num(amt, 6)
-                        else:
-                            return fmt_num(amt, 2)
-
-                            rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 3)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
-
-                            return {
+                        return {
                                 "purchase_krw": fmt_num(purchase_krw, 2),
                                 "purchase_usd": fmt_num(purchase_usd, 6),
                                 "sales_krw": fmt_num(sales_krw, 2),
@@ -2116,62 +2116,62 @@ async def get_rates(
     base: str = Query(default="KRW", min_length=3, max_length=3),
 ):
     base_currency = base.upper()
-    today = datetime.now(KST).date()
-    try:
-        target_end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
-    except ValueError:
-        raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
+today = datetime.now(KST).date()
+try:
+    target_end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+except ValueError:
+    raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-        b_days = get_previous_business_days(target_end_date, count=3)
-        d1_date = b_days[0]
-        d2_date = b_days[1]
-        d3_date = b_days[2]
+    b_days = get_previous_business_days(target_end_date, count=3)
+    d1_date = b_days[0]
+    d2_date = b_days[1]
+    d3_date = b_days[2]
 
-        s_date = d2_date.isoformat()
-        e_date = d1_date.isoformat()
+    s_date = d2_date.isoformat()
+    e_date = d1_date.isoformat()
 
-        fetch_start = (d3_date - timedelta(days=7)).isoformat()
-        fetch_end = target_end_date.isoformat()
+    fetch_start = (d3_date - timedelta(days=7)).isoformat()
+    fetch_end = target_end_date.isoformat()
 
-        targets = [c for c in ["USD", "JPY", "KRW"] if c != base_currency]
-        symbols_param = ",".join(targets)
+    targets = [c for c in ["USD", "JPY", "KRW"] if c != base_currency]
+    symbols_param = ",".join(targets)
 
-        url = f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}"
-        params = {"from": base_currency, "to": symbols_param}
+    url = f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}"
+    params = {"from": base_currency, "to": symbols_param}
 
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            resp = await client.get(url, params=params)
-            if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-                payload = resp.json()
-                raw_rates: dict = payload.get("rates", {})
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        resp = await client.get(url, params=params)
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+            payload = resp.json()
+            raw_rates: dict = payload.get("rates", {})
 
-                prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
-                target_d1_str = d1_date.isoformat()
-                target_d2_str = d2_date.isoformat()
+            prior_dates = sorted([d for d in raw_rates.keys() if d < target_end_date.isoformat()], reverse=True)
+            target_d1_str = d1_date.isoformat()
+            target_d2_str = d2_date.isoformat()
 
-                d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
-                d2_match = (
+            d1_match = target_d1_str if target_d1_str in raw_rates else (prior_dates[0] if len(prior_dates) > 0 else None)
+            d2_match = (
                     target_d2_str
                     if (target_d2_str in raw_rates and target_d2_str != d1_match)
                     else next((d for d in prior_dates if d != d1_match), None)
                 )
 
-                def get_usd_krw_raw(d_str):
-                    if not d_str or d_str not in raw_rates:
-                        return None
-                        usd_per_krw = raw_rates[d_str].get("USD")
-                        return (1.0 / usd_per_krw) if usd_per_krw else None
+            def get_usd_krw_raw(d_str):
+                if not d_str or d_str not in raw_rates:
+                    return None
+                    usd_per_krw = raw_rates[d_str].get("USD")
+                    return (1.0 / usd_per_krw) if usd_per_krw else None
 
-                        d1_usd_krw = get_usd_krw_raw(d1_match)
-                        d2_usd_krw = get_usd_krw_raw(d2_match)
+                    d1_usd_krw = get_usd_krw_raw(d1_match)
+                    d2_usd_krw = get_usd_krw_raw(d2_match)
 
-                        usd_summary = None
-                        if d1_usd_krw is not None and d2_usd_krw is not None:
-                            change_val = d1_usd_krw - d2_usd_krw
-                            change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
-                            sign = "+" if change_val > 0 else ""
-                            usd_summary = {
+                    usd_summary = None
+                    if d1_usd_krw is not None and d2_usd_krw is not None:
+                        change_val = d1_usd_krw - d2_usd_krw
+                        change_rate = (change_val / d2_usd_krw) * 100.0 if d2_usd_krw else 0.0
+                        sign = "+" if change_val > 0 else ""
+                        usd_summary = {
                                 "today_date": target_end_date.isoformat(),
                                 "d1_date": d1_match,
                                 "d2_date": d2_match,
@@ -2259,7 +2259,7 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중 · 일봉+주봉 MA 듀얼 분석) ====================
+    # ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중 · 일봉+주봉 MA 듀얼 분석) ====================
 
 @app.get("/api/stocks/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
@@ -2282,9 +2282,9 @@ async def get_korean_stock_candles_endpoint(
     range_str: str = Query(default="2y", description="조회 기간 (예: 2y, 5y)"),
 ):
     sym = normalize_kr_symbol(symbol)
-    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
-        data = await fetch_yahoo_candles(sym, interval, range_str, client)
-        return {"status": "ok", "symbol": sym, **data}
+async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
+    data = await fetch_yahoo_candles(sym, interval, range_str, client)
+    return {"status": "ok", "symbol": sym, **data}
 
 
 @app.get("/api/stocks/watchlist")
@@ -2456,43 +2456,43 @@ async def analyze_korean_stock_detail(
             weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "5y", client)
             daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
-            daily_analysis = analyze_daily_ma_structure(info, daily_data)
-            learning_model = load_stock_learning()
+        daily_analysis = analyze_daily_ma_structure(info, daily_data)
+        learning_model = load_stock_learning()
 
-            overrides: Dict[str, Any] = {}
-            if lookback_weeks is not None:
-                overrides["lookback_weeks"] = lookback_weeks
-                if upper_mult is not None:
-                    overrides["upper_mult"] = upper_mult
-                    if lower_mult is not None:
-                        overrides["lower_mult"] = lower_mult
-                        if slope_bias is not None:
-                            overrides["slope_bias"] = slope_bias
-                            if anchor_shift_pct is not None:
-                                overrides["anchor_shift_pct"] = anchor_shift_pct
+        overrides: Dict[str, Any] = {}
+        if lookback_weeks is not None:
+            overrides["lookback_weeks"] = lookback_weeks
+        if upper_mult is not None:
+            overrides["upper_mult"] = upper_mult
+        if lower_mult is not None:
+            overrides["lower_mult"] = lower_mult
+        if slope_bias is not None:
+            overrides["slope_bias"] = slope_bias
+        if anchor_shift_pct is not None:
+            overrides["anchor_shift_pct"] = anchor_shift_pct
 
-                                weekly_candles = weekly_data.get("candles") or []
-                                if not weekly_candles and daily_data.get("candles"):
-                                    weekly_candles = daily_data["candles"]
+        weekly_candles = weekly_data.get("candles") or []
+        if not weekly_candles and daily_data.get("candles"):
+            weekly_candles = daily_data["candles"]
 
-                                    weekly_analysis = compute_weekly_trend_channel(
-                                        info["symbol"],
-                                        weekly_candles,
-                                        learning_model,
-                                        override_params=overrides if overrides else None,
-                                    )
+        weekly_analysis = compute_weekly_trend_channel(
+            info["symbol"],
+            weekly_candles,
+            learning_model,
+            override_params=overrides if overrides else None,
+        )
 
-                                    return {
-                                        "status": "success",
-                                        "stock": info,
-                                        "daily": daily_analysis,
-                                        "weekly": weekly_analysis,
-                                        "learning_state": {
-                                        "global": learning_model.get("global_params"),
-                                        "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
-                                        "recent_history": (learning_model.get("history") or [])[-10:][::-1],
-                                    },
-                                    }
+        return {
+            "status": "success",
+            "stock": info,
+            "daily": daily_analysis,
+            "weekly": weekly_analysis,
+            "learning_state": {
+                "global": learning_model.get("global_params"),
+                "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
+                "recent_history": (learning_model.get("history") or [])[-10:][::-1],
+            },
+        }
     except HTTPException:
         raise
     except Exception as e:
