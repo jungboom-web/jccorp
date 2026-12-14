@@ -1,9 +1,11 @@
 import os
 import io
 import json
+import math
 import base64
+import asyncio
 from datetime import date, datetime, timedelta
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 import zoneinfo
 
 import httpx
@@ -20,7 +22,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-app = FastAPI(title="무역 손익 정산 & MLCC 견적 관리 시스템 (다크 모드)")
+app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드")
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,10 +52,15 @@ BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
 DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
+STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
+STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
+
 GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
 GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
 GITHUB_BRANCH = (os.environ.get("GITHUB_BRANCH") or "main").strip()
 GITHUB_QUOTES_PATH = (os.environ.get("GITHUB_QUOTES_PATH") or "mlcc_quotes.json").strip().lstrip("/")
+GITHUB_STOCK_WATCHLIST_PATH = (os.environ.get("GITHUB_STOCK_WATCHLIST_PATH") or "stock_watchlist.json").strip().lstrip("/")
+GITHUB_STOCK_LEARNING_PATH = (os.environ.get("GITHUB_STOCK_LEARNING_PATH") or "stock_trend_learning.json").strip().lstrip("/")
 
 GITHUB_SYNC_STATE = {
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
@@ -94,6 +101,59 @@ DEFAULT_SEED_QUOTES = [
         "notes": ""
     }
 ]
+
+DEFAULT_KR_STOCK_POOL = [
+    {"symbol": "005930.KS", "code": "005930", "name": "삼성전자", "market": "KOSPI", "sector": "반도체"},
+    {"symbol": "000660.KS", "code": "000660", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체"},
+    {"symbol": "009150.KS", "code": "009150", "name": "삼성전기", "market": "KOSPI", "sector": "MLCC/전자부품"},
+    {"symbol": "042700.KS", "code": "042700", "name": "한미반도체", "market": "KOSPI", "sector": "반도체장비"},
+    {"symbol": "373220.KS", "code": "373220", "name": "LG에너지솔루션", "market": "KOSPI", "sector": "2차전지"},
+    {"symbol": "006400.KS", "code": "006400", "name": "삼성SDI", "market": "KOSPI", "sector": "2차전지"},
+    {"symbol": "003670.KS", "code": "003670", "name": "포스코퓨처엠", "market": "KOSPI", "sector": "2차전지소재"},
+    {"symbol": "247540.KQ", "code": "247540", "name": "에코프로비엠", "market": "KOSDAQ", "sector": "2차전지소재"},
+    {"symbol": "086520.KQ", "code": "086520", "name": "에코프로", "market": "KOSDAQ", "sector": "2차전지"},
+    {"symbol": "207940.KS", "code": "207940", "name": "삼성바이오로직스", "market": "KOSPI", "sector": "바이오"},
+    {"symbol": "068270.KS", "code": "068270", "name": "셀트리온", "market": "KOSPI", "sector": "바이오"},
+    {"symbol": "196170.KQ", "code": "196170", "name": "알테오젠", "market": "KOSDAQ", "sector": "바이오"},
+    {"symbol": "028300.KQ", "code": "028300", "name": "HLB", "market": "KOSDAQ", "sector": "바이오"},
+    {"symbol": "005380.KS", "code": "005380", "name": "현대차", "market": "KOSPI", "sector": "자동차"},
+    {"symbol": "000270.KS", "code": "000270", "name": "기아", "market": "KOSPI", "sector": "자동차"},
+    {"symbol": "035420.KS", "code": "035420", "name": "NAVER", "market": "KOSPI", "sector": "IT/플랫폼"},
+    {"symbol": "035720.KS", "code": "035720", "name": "카카오", "market": "KOSPI", "sector": "IT/플랫폼"},
+    {"symbol": "105560.KS", "code": "105560", "name": "KB금융", "market": "KOSPI", "sector": "금융"},
+    {"symbol": "055550.KS", "code": "055550", "name": "신한지주", "market": "KOSPI", "sector": "금융"},
+    {"symbol": "012450.KS", "code": "012450", "name": "한화에어로스페이스", "market": "KOSPI", "sector": "방산/우주"},
+    {"symbol": "042660.KS", "code": "042660", "name": "한화오션", "market": "KOSPI", "sector": "조선"},
+    {"symbol": "329180.KS", "code": "329180", "name": "HD현대중공업", "market": "KOSPI", "sector": "조선"},
+    {"symbol": "267260.KS", "code": "267260", "name": "HD현대일렉트릭", "market": "KOSPI", "sector": "전력기기"},
+    {"symbol": "034020.KS", "code": "034020", "name": "두산에너빌리티", "market": "KOSPI", "sector": "원전/에너지"},
+    {"symbol": "058470.KQ", "code": "058470", "name": "리노공업", "market": "KOSDAQ", "sector": "반도체부품"},
+    {"symbol": "403870.KQ", "code": "403870", "name": "HPSP", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"symbol": "039030.KQ", "code": "039030", "name": "이오테크닉스", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"symbol": "277810.KQ", "code": "277810", "name": "레인보우로보틱스", "market": "KOSDAQ", "sector": "로봇"},
+    {"symbol": "005490.KS", "code": "005490", "name": "POSCO홀딩스", "market": "KOSPI", "sector": "철강/소재"},
+    {"symbol": "066570.KS", "code": "066570", "name": "LG전자", "market": "KOSPI", "sector": "전기전자"},
+]
+
+DEFAULT_LEARNING_MODEL = {
+    "version": "1.0",
+    "global_params": {
+        "lookback_weeks": 52,
+        "upper_mult": 1.00,
+        "lower_mult": 1.00,
+        "slope_bias": 0.00,
+        "pivot_weight": 0.65,
+        "feedback_count": 0,
+        "updated_at": None,
+    },
+    "symbols": {},
+    "history": [],
+}
+
+YAHOO_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept": "application/json",
+}
 
 
 def _quote_sort_key(item: dict) -> tuple:
@@ -140,8 +200,70 @@ def _github_headers() -> dict:
     }
 
 
+def _github_contents_url_for(repo_path: str) -> str:
+    clean_path = repo_path.strip().lstrip("/")
+    return f"https://api.github.com/repos/{GITHUB_REPO}/contents/{clean_path}"
+
+
 def _github_contents_url() -> str:
-    return f"https://api.github.com/repos/{GITHUB_REPO}/contents/{GITHUB_QUOTES_PATH}"
+    return _github_contents_url_for(GITHUB_QUOTES_PATH)
+
+
+async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
+    if not (GITHUB_TOKEN and GITHUB_REPO):
+        return None, None
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                _github_contents_url_for(repo_path),
+                headers=_github_headers(),
+                params={"ref": GITHUB_BRANCH},
+            )
+            if resp.status_code == 404:
+                return None, None
+            if resp.status_code != 200:
+                return None, None
+            body = resp.json()
+            sha = body.get("sha")
+            raw_b64 = body.get("content", "")
+            decoded = base64.b64decode(raw_b64).decode("utf-8")
+            return json.loads(decoded), sha
+    except Exception:
+        return None, None
+
+
+async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: str) -> bool:
+    if not (GITHUB_TOKEN and GITHUB_REPO):
+        return False
+    payload_str = json.dumps(data_obj, ensure_ascii=False, indent=2)
+    encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            sha = None
+            get_resp = await client.get(
+                _github_contents_url_for(repo_path),
+                headers=_github_headers(),
+                params={"ref": GITHUB_BRANCH},
+            )
+            if get_resp.status_code == 200:
+                sha = get_resp.json().get("sha")
+
+            put_body = {
+                "message": commit_message,
+                "content": encoded_b64,
+                "branch": GITHUB_BRANCH,
+            }
+            if sha:
+                put_body["sha"] = sha
+
+            put_resp = await client.put(
+                _github_contents_url_for(repo_path),
+                headers=_github_headers(),
+                json=put_body,
+            )
+            return put_resp.status_code in (200, 201)
+    except Exception:
+        return False
 
 
 async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
@@ -339,8 +461,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-                if vendor:
-                    entry["latest_vendor"] = vendor
+            if vendor:
+                entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -552,6 +674,478 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     return buf.getvalue()
 
 
+# ==================== 한국 주식시장 (야후 파이낸스 HTTP 엔진 & 학습 모델) ====================
+
+def load_stock_watchlist() -> List[dict]:
+    items = []
+    if os.path.exists(STOCK_WATCHLIST_FILE):
+        try:
+            with open(STOCK_WATCHLIST_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    items = data
+        except Exception:
+            pass
+    merged: Dict[str, dict] = {}
+    for s in DEFAULT_KR_STOCK_POOL:
+        merged[s["symbol"]] = dict(s)
+    for s in items:
+        if isinstance(s, dict) and s.get("symbol"):
+            sym = str(s["symbol"]).strip().upper()
+            merged[sym] = {
+                "symbol": sym,
+                "code": sym.split(".")[0],
+                "name": str(s.get("name") or sym.split(".")[0]).strip(),
+                "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                "sector": str(s.get("sector") or "관심종목").strip(),
+                "custom": bool(s.get("custom", True)),
+            }
+    return list(merged.values())
+
+
+def save_stock_watchlist(watchlist: List[dict]) -> None:
+    try:
+        os.makedirs(os.path.dirname(STOCK_WATCHLIST_FILE), exist_ok=True)
+        with open(STOCK_WATCHLIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(watchlist, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Stock watchlist save warning: {e}")
+
+
+def load_stock_learning() -> dict:
+    model = json.loads(json.dumps(DEFAULT_LEARNING_MODEL))
+    if os.path.exists(STOCK_LEARNING_FILE):
+        try:
+            with open(STOCK_LEARNING_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    model["global_params"].update(data.get("global_params") or {})
+                    if isinstance(data.get("symbols"), dict):
+                        model["symbols"] = data["symbols"]
+                    if isinstance(data.get("history"), list):
+                        model["history"] = data["history"][-100:]
+        except Exception:
+            pass
+    return model
+
+
+def save_stock_learning(model: dict) -> None:
+    try:
+        os.makedirs(os.path.dirname(STOCK_LEARNING_FILE), exist_ok=True)
+        with open(STOCK_LEARNING_FILE, "w", encoding="utf-8") as f:
+            json.dump(model, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Stock learning save warning: {e}")
+
+
+def normalize_kr_symbol(raw_input: str) -> str:
+    s = raw_input.strip().upper()
+    if s.endswith(".KS") or s.endswith(".KQ"):
+        return s
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if len(digits) == 6:
+        for item in load_stock_watchlist():
+            if item["code"] == digits:
+                return item["symbol"]
+        return f"{digits}.KS"
+    return s
+
+
+async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
+    q = query.strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="종목명 또는 종목코드를 입력해 주세요.")
+
+    watchlist = load_stock_watchlist()
+    q_upper = q.upper()
+    for item in watchlist:
+        if (
+            item["symbol"].upper() == q_upper
+            or item["code"] == q_upper
+            or item["name"].upper() == q_upper
+            or q_upper in item["name"].upper()
+        ):
+            return item
+
+    # 6자리 숫자 코드인 경우 .KS -> .KQ 순으로 야후 차트 프로빙
+    digits = "".join(ch for ch in q if ch.isdigit())
+    if len(digits) == 6:
+        for suffix, mkt in [(".KS", "KOSPI"), (".KQ", "KOSDAQ")]:
+            sym = f"{digits}{suffix}"
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
+            resp = await client.get(url, params={"interval": "1d", "range": "5d"})
+            if resp.status_code == 200:
+                res_list = (resp.json().get("chart") or {}).get("result") or []
+                if res_list:
+                    meta = res_list[0].get("meta") or {}
+                    name = meta.get("shortName") or meta.get("longName") or digits
+                    return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "검색종목"}
+
+    # 야후 파이낸스 검색 API 활용
+    search_url = "https://query2.finance.yahoo.com/v1/finance/search"
+    s_resp = await client.get(search_url, params={"q": q, "quotesCount": 10, "newsCount": 0})
+    if s_resp.status_code == 200:
+        quotes = s_resp.json().get("quotes") or []
+        for item in quotes:
+            sym = str(item.get("symbol") or "").upper()
+            if sym.endswith(".KS") or sym.endswith(".KQ"):
+                return {
+                    "symbol": sym,
+                    "code": sym.split(".")[0],
+                    "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
+                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                    "sector": item.get("sectorDisp") or "검색종목",
+                }
+
+    raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다.")
+
+
+async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client: httpx.AsyncClient) -> dict:
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+    params = {"interval": interval, "range": range_str, "includePrePost": "false"}
+    resp = await client.get(url, params=params)
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"야후 파이낸스 데이터 조회 실패 ({symbol}, HTTP {resp.status_code})")
+
+    payload = resp.json()
+    chart = payload.get("chart") or {}
+    if chart.get("error"):
+        raise HTTPException(status_code=404, detail=f"차트 데이터 오류 ({symbol}): {chart['error']}")
+
+    results = chart.get("result") or []
+    if not results:
+        raise HTTPException(status_code=404, detail=f"차트 데이터가 비어 있습니다 ({symbol}).")
+
+    res0 = results[0]
+    meta = res0.get("meta") or {}
+    timestamps = res0.get("timestamp") or []
+    quote = ((res0.get("indicators") or {}).get("quote") or [{}])[0]
+    opens = quote.get("open") or []
+    highs = quote.get("high") or []
+    lows = quote.get("low") or []
+    closes = quote.get("close") or []
+    volumes = quote.get("volume") or []
+
+    candles = []
+    for i, ts in enumerate(timestamps):
+        if i >= len(closes):
+            break
+        c = closes[i]
+        o = opens[i] if i < len(opens) else c
+        h = highs[i] if i < len(highs) else c
+        l = lows[i] if i < len(lows) else c
+        v = volumes[i] if i < len(volumes) else 0
+        if c is None or o is None or h is None or l is None:
+            continue
+        dt_str = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
+        candles.append({
+            "date": dt_str,
+            "open": round(float(o), 2),
+            "high": round(float(h), 2),
+            "low": round(float(l), 2),
+            "close": round(float(c), 2),
+            "volume": int(v or 0),
+        })
+
+    return {"meta": meta, "candles": candles}
+
+
+def _calc_sma_series(closes: List[float], period: int) -> List[Optional[float]]:
+    n = len(closes)
+    out: List[Optional[float]] = [None] * n
+    if n < period:
+        return out
+    window_sum = sum(closes[:period])
+    out[period - 1] = round(window_sum / period, 2)
+    for i in range(period, n):
+        window_sum += closes[i] - closes[i - period]
+        out[i] = round(window_sum / period, 2)
+    return out
+
+
+def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[dict]:
+    candles = daily_data.get("candles") or []
+    meta = daily_data.get("meta") or {}
+    if len(candles) < 60:
+        return None
+
+    closes = [c["close"] for c in candles]
+    last_candle = candles[-1]
+    prev_candle = candles[-2] if len(candles) >= 2 else last_candle
+    curr_price = float(meta.get("regularMarketPrice") or last_candle["close"])
+    prev_close = float(meta.get("previousClose") or meta.get("chartPreviousClose") or prev_candle["close"])
+    change_val = curr_price - prev_close
+    change_pct = (change_val / prev_close * 100.0) if prev_close else 0.0
+
+    periods = [5, 10, 20, 60, 120, 200]
+    ma_series = {p: _calc_sma_series(closes, p) for p in periods}
+    latest_ma = {p: ma_series[p][-1] for p in periods}
+    prev_ma = {p: (ma_series[p][-2] if len(ma_series[p]) >= 2 else None) for p in periods}
+
+    has_all_200 = all(latest_ma[p] is not None for p in periods)
+
+    is_full_bullish = False
+    is_full_bearish = False
+    is_grand_golden_cross = False
+    ggc_detail = ""
+
+    if has_all_200:
+        # 1. 완전 정배열: 현재가 > 5 > 10 > 20 > 60 > 120 > 200
+        is_full_bullish = (
+            curr_price > latest_ma[5] > latest_ma[10] > latest_ma[20] > latest_ma[60] > latest_ma[120] > latest_ma[200]
+        )
+        # 2. 완전 역배열: 현재가 < 5 < 10 < 20 < 60 < 120 < 200
+        is_full_bearish = (
+            curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
+        )
+
+        # 3. 그랜드 골든크로스:
+        #    - 최근 15거래일 이내에 단기선(5/10/20)이 장기선(60/120/200)을 상향 돌파하거나
+        #    - 60일선이 120/200일선을 골든크로스하고 단기선들이 정배열 전환 완료된 구간
+        lookback = min(15, len(candles) - 1)
+        idx_now = len(candles) - 1
+        idx_past = idx_now - lookback
+
+        short_above_long_now = (
+            latest_ma[5] > latest_ma[60]
+            and latest_ma[10] > latest_ma[120]
+            and latest_ma[20] > latest_ma[200]
+            and curr_price > latest_ma[20]
+        )
+        was_below_recently = False
+        for k in range(idx_past, idx_now):
+            m5 = ma_series[5][k]
+            m10 = ma_series[10][k]
+            m20 = ma_series[20][k]
+            m60 = ma_series[60][k]
+            m120 = ma_series[120][k]
+            m200 = ma_series[200][k]
+            if None not in (m5, m10, m20, m60, m120, m200):
+                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                    was_below_recently = True
+                    break
+
+        long_ma_cross_recent = False
+        for k in range(idx_past, idx_now):
+            m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m60_k, m120_k, m200_k):
+                if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
+                    long_ma_cross_recent = True
+                    break
+
+        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
+            is_grand_golden_cross = True
+            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+
+    ma200 = latest_ma[200]
+    gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
+
+    tags = []
+    if is_full_bullish:
+        tags.append("완전정배열")
+    if is_full_bearish:
+        tags.append("완전역배열")
+    if is_grand_golden_cross:
+        tags.append("그랜드골든크로스")
+
+    return {
+        "symbol": symbol_info["symbol"],
+        "code": symbol_info["code"],
+        "name": symbol_info["name"],
+        "market": symbol_info["market"],
+        "sector": symbol_info.get("sector", ""),
+        "date": last_candle["date"],
+        "price": round(curr_price, 0),
+        "change_val": round(change_val, 0),
+        "change_pct": round(change_pct, 2),
+        "volume": last_candle["volume"],
+        "ma": {str(p): (round(latest_ma[p], 0) if latest_ma[p] is not None else None) for p in periods},
+        "prev_ma": {str(p): (round(prev_ma[p], 0) if prev_ma[p] is not None else None) for p in periods},
+        "gap_200_pct": gap_200_pct,
+        "is_full_bullish": is_full_bullish,
+        "is_full_bearish": is_full_bearish,
+        "is_grand_golden_cross": is_grand_golden_cross,
+        "ggc_detail": ggc_detail,
+        "tags": tags,
+        "candles_recent": candles[-120:],
+        "ma_series_recent": {
+            str(p): ma_series[p][-120:] for p in periods
+        },
+    }
+
+
+def compute_weekly_trend_channel(
+    symbol: str,
+    weekly_candles: List[dict],
+    learning_model: dict,
+    override_params: Optional[dict] = None,
+) -> dict:
+    """
+    1단계: 자동 선형 회귀 추세선 + 피벗 고점/저점 엔벨로프 채널 계산
+    2단계: 누적 학습된(또는 실시간 조정 중인) upper_mult, lower_mult, slope_bias, anchor_shift 가중치 결합
+    """
+    global_p = learning_model.get("global_params") or {}
+    sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
+
+    lookback = int(
+        (override_params or {}).get("lookback_weeks")
+        or sym_p.get("lookback_weeks")
+        or global_p.get("lookback_weeks")
+        or 52
+    )
+    lookback = max(20, min(156, lookback))
+
+    upper_mult = float(
+        (override_params or {}).get("upper_mult")
+        if (override_params and override_params.get("upper_mult") is not None)
+        else sym_p.get("upper_mult", global_p.get("upper_mult", 1.0))
+    )
+    lower_mult = float(
+        (override_params or {}).get("lower_mult")
+        if (override_params and override_params.get("lower_mult") is not None)
+        else sym_p.get("lower_mult", global_p.get("lower_mult", 1.0))
+    )
+    slope_bias = float(
+        (override_params or {}).get("slope_bias")
+        if (override_params and override_params.get("slope_bias") is not None)
+        else sym_p.get("slope_bias", global_p.get("slope_bias", 0.0))
+    )
+    anchor_shift_pct = float(
+        (override_params or {}).get("anchor_shift_pct")
+        if (override_params and override_params.get("anchor_shift_pct") is not None)
+        else sym_p.get("anchor_shift_pct", 0.0)
+    )
+
+    display_candles = weekly_candles[-max(lookback, 60):]
+    n_total = len(display_candles)
+    fit_len = min(lookback, n_total)
+    fit_start_idx = n_total - fit_len
+    fit_slice = display_candles[fit_start_idx:]
+
+    # 최소자승법(OLS) 선형회귀: x = 0 .. fit_len - 1
+    xs = list(range(fit_len))
+    ys = [c["close"] for c in fit_slice]
+    mean_x = sum(xs) / fit_len
+    mean_y = sum(ys) / fit_len
+
+    denom = sum((x - mean_x) ** 2 for x in xs) or 1.0
+    raw_slope = sum((xs[i] - mean_x) * (ys[i] - mean_y) for i in range(fit_len)) / denom
+    # 사용자 학습 기울기 보정 적용 (중심점 회전)
+    adj_slope = raw_slope * (1.0 + slope_bias)
+    intercept = mean_y - adj_slope * mean_x + (mean_y * (anchor_shift_pct / 100.0))
+
+    # 피벗 고점/저점 기반 상·하한 오프셋 산출
+    upper_residuals = []
+    lower_residuals = []
+    pivot_highs = []
+    pivot_lows = []
+
+    for i in range(fit_len):
+        mid_val = intercept + adj_slope * i
+        c = fit_slice[i]
+        u_res = max(0.0, c["high"] - mid_val)
+        l_res = max(0.0, mid_val - c["low"])
+        upper_residuals.append(u_res)
+        lower_residuals.append(l_res)
+
+        if 1 <= i <= fit_len - 2:
+            if c["high"] >= fit_slice[i - 1]["high"] and c["high"] >= fit_slice[i + 1]["high"]:
+                pivot_highs.append({"index": fit_start_idx + i, "date": c["date"], "price": c["high"], "residual": u_res})
+            if c["low"] <= fit_slice[i - 1]["low"] and c["low"] <= fit_slice[i + 1]["low"]:
+                pivot_lows.append({"index": fit_start_idx + i, "date": c["date"], "price": c["low"], "residual": l_res})
+
+    sorted_u = sorted(upper_residuals)
+    sorted_l = sorted(lower_residuals)
+    q90_idx = min(fit_len - 1, int(fit_len * 0.90))
+    base_upper_spread = sorted_u[q90_idx] if sorted_u else (mean_y * 0.08)
+    base_lower_spread = sorted_l[q90_idx] if sorted_l else (mean_y * 0.08)
+
+    # 최소 채널 폭 보장 (평균가의 2%)
+    min_spread = mean_y * 0.02
+    base_upper_spread = max(base_upper_spread, min_spread)
+    base_lower_spread = max(base_lower_spread, min_spread)
+
+    final_upper_spread = base_upper_spread * upper_mult
+    final_lower_spread = base_lower_spread * lower_mult
+
+    mid_line: List[Optional[float]] = [None] * n_total
+    upper_line: List[Optional[float]] = [None] * n_total
+    lower_line: List[Optional[float]] = [None] * n_total
+
+    for i in range(fit_len):
+        idx = fit_start_idx + i
+        m = intercept + adj_slope * i
+        mid_line[idx] = round(m, 0)
+        upper_line[idx] = round(m + final_upper_spread, 0)
+        lower_line[idx] = round(max(1.0, m - final_lower_spread), 0)
+
+    curr_close = display_candles[-1]["close"]
+    curr_mid = mid_line[-1] or curr_close
+    curr_upper = upper_line[-1] or curr_close
+    curr_lower = lower_line[-1] or curr_close
+    channel_height = max(1.0, curr_upper - curr_lower)
+    channel_pos_pct = round(((curr_close - curr_lower) / channel_height) * 100.0, 1)
+
+    weekly_slope_pct = round((adj_slope / mean_y * 100.0), 2) if mean_y else 0.0
+    if weekly_slope_pct > 0.25:
+        trend_regime = "상승 추세 채널 (Uptrend)"
+    elif weekly_slope_pct < -0.25:
+        trend_regime = "하락 추세 채널 (Downtrend)"
+    else:
+        trend_regime = "횡보 박스권 채널 (Sideways)"
+
+    if channel_pos_pct >= 85:
+        signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
+    elif channel_pos_pct <= 20:
+        signal_text = "하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간"
+    elif weekly_slope_pct > 0.25 and channel_pos_pct > 50:
+        signal_text = "중심 추세선 상단 추종 · 상승 모멘텀 유지"
+    else:
+        signal_text = "채널 중단부 추이 관찰 구간"
+
+    # 주봉 이동평균선 (5주, 10주, 20주, 60주)
+    w_closes = [c["close"] for c in display_candles]
+    w_ma5 = _calc_sma_series(w_closes, 5)
+    w_ma10 = _calc_sma_series(w_closes, 10)
+    w_ma20 = _calc_sma_series(w_closes, 20)
+    w_ma60 = _calc_sma_series(w_closes, 60)
+
+    return {
+        "candles": display_candles,
+        "fit_start_idx": fit_start_idx,
+        "mid_line": mid_line,
+        "upper_line": upper_line,
+        "lower_line": lower_line,
+        "w_ma5": w_ma5,
+        "w_ma10": w_ma10,
+        "w_ma20": w_ma20,
+        "w_ma60": w_ma60,
+        "pivot_highs": pivot_highs[-8:],
+        "pivot_lows": pivot_lows[-8:],
+        "params": {
+            "lookback_weeks": lookback,
+            "upper_mult": round(upper_mult, 3),
+            "lower_mult": round(lower_mult, 3),
+            "slope_bias": round(slope_bias, 3),
+            "anchor_shift_pct": round(anchor_shift_pct, 2),
+            "learned_count": int(sym_p.get("feedback_count", 0)),
+            "global_learned_count": int(global_p.get("feedback_count", 0)),
+        },
+        "summary": {
+            "current_price": round(curr_close, 0),
+            "upper_price": round(curr_upper, 0),
+            "mid_price": round(curr_mid, 0),
+            "lower_price": round(curr_lower, 0),
+            "channel_pos_pct": channel_pos_pct,
+            "weekly_slope_pct": weekly_slope_pct,
+            "trend_regime": trend_regime,
+            "signal_text": signal_text,
+        },
+    }
+
+
+# ==================== Pydantic Models ====================
+
 class TradeRequest(BaseModel):
     jpy_total_price: float
     purchase_date: str
@@ -584,6 +1178,7 @@ class QuotePreviewRequest(BaseModel):
     sales_currency: str
     sales_amount: float
     overhead_pct: float
+    purchase_rate: Optional[float] = None
 
 
 class QuoteSyncBulkRequest(BaseModel):
@@ -594,6 +1189,22 @@ class QuoteSyncBulkRequest(BaseModel):
 class QuoteExcelExportRequest(BaseModel):
     quotes: Optional[List[dict]] = None
     mlcc_type: Optional[str] = None
+
+
+class WatchlistAddRequest(BaseModel):
+    query: str
+    sector: Optional[str] = "관심종목"
+
+
+class TrendFeedbackRequest(BaseModel):
+    symbol: str
+    name: Optional[str] = ""
+    lookback_weeks: int = 52
+    upper_mult: float = 1.0
+    lower_mult: float = 1.0
+    slope_bias: float = 0.0
+    anchor_shift_pct: float = 0.0
+    note: Optional[str] = ""
 
 
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
@@ -937,8 +1548,8 @@ async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None
         quotes = req.quotes
     else:
         quotes = load_quotes()
-    if req and req.mlcc_type:
-        quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
+        if req and req.mlcc_type:
+            quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
     filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
     xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
     today_tag = datetime.now(KST).strftime("%Y%m%d")
@@ -1042,7 +1653,8 @@ async def preview_quote(req: QuotePreviewRequest):
     metrics = await calculate_quote_metrics(
         req.purchase_currency, req.purchase_amount,
         req.sales_currency, req.sales_amount,
-        req.overhead_pct
+        req.overhead_pct,
+        req.purchase_rate,
     )
     return {"status": "success", "metrics": metrics}
 
@@ -1356,6 +1968,223 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
+# ==================== 한국주식 추세추종 API 엔드포인트 ====================
+
+@app.get("/api/stocks/watchlist")
+async def get_stocks_watchlist():
+    wl = load_stock_watchlist()
+    return {"status": "ok", "count": len(wl), "watchlist": wl}
+
+
+@app.post("/api/stocks/watchlist")
+async def add_stock_to_watchlist(req: WatchlistAddRequest):
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
+        info = await resolve_korean_stock(req.query, client)
+    info["sector"] = (req.sector or info.get("sector") or "관심종목").strip()
+    info["custom"] = True
+
+    wl = load_stock_watchlist()
+    updated = [x for x in wl if x["symbol"] != info["symbol"]]
+    updated.append(info)
+    save_stock_watchlist(updated)
+    await github_push_json_file(
+        GITHUB_STOCK_WATCHLIST_PATH,
+        updated,
+        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+    )
+    return {"status": "success", "stock": info, "watchlist": updated}
+
+
+@app.delete("/api/stocks/watchlist/{symbol}")
+async def remove_stock_from_watchlist(symbol: str):
+    sym = normalize_kr_symbol(symbol)
+    default_syms = {s["symbol"] for s in DEFAULT_KR_STOCK_POOL}
+    if sym in default_syms:
+        raise HTTPException(status_code=400, detail="기본 대표종목 풀 항목은 삭제할 수 없습니다.")
+    wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
+    save_stock_watchlist(wl)
+    await github_push_json_file(
+        GITHUB_STOCK_WATCHLIST_PATH,
+        wl,
+        f"chore(stocks): remove watchlist {sym}",
+    )
+    return {"status": "success", "watchlist": wl}
+
+
+@app.get("/api/stocks/scan")
+async def scan_korean_stocks_daily_ma():
+    """
+    대표종목 + 사용자 등록 관심종목 풀을 야후 파이낸스 일봉(1d, 2y) API로 스캔하여
+    5·10·20·60·120·200일선 완전 정배열 / 완전 역배열 / 그랜드 골든크로스 종목을 분류 반환
+    """
+    watchlist = load_stock_watchlist()
+    sem = asyncio.Semaphore(8)
+
+    async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
+        async with sem:
+            try:
+                daily_data = await fetch_yahoo_candles(item["symbol"], "1d", "2y", client)
+                return analyze_daily_ma_structure(item, daily_data)
+            except Exception:
+                return None
+
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as client:
+        tasks = [_scan_one(item, client) for item in watchlist]
+        raw_results = await asyncio.gather(*tasks)
+
+    valid_items = [r for r in raw_results if r is not None]
+    full_bullish = [r for r in valid_items if r["is_full_bullish"]]
+    full_bearish = [r for r in valid_items if r["is_full_bearish"]]
+    grand_gc = [r for r in valid_items if r["is_grand_golden_cross"]]
+
+    return {
+        "status": "success",
+        "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+        "total_pool": len(watchlist),
+        "scanned_count": len(valid_items),
+        "counts": {
+            "full_bullish": len(full_bullish),
+            "full_bearish": len(full_bearish),
+            "grand_golden_cross": len(grand_gc),
+        },
+        "full_bullish": sorted(full_bullish, key=lambda x: x["change_pct"], reverse=True),
+        "full_bearish": sorted(full_bearish, key=lambda x: x["change_pct"]),
+        "grand_golden_cross": sorted(grand_gc, key=lambda x: x["change_pct"], reverse=True),
+        "all_stocks": valid_items,
+    }
+
+
+@app.get("/api/stocks/analyze")
+async def analyze_korean_stock_detail(
+    query: str = Query(..., description="종목명 또는 종목코드 (예: 삼성전자, 005930, 009150.KS)"),
+    lookback_weeks: Optional[int] = Query(default=None),
+    upper_mult: Optional[float] = Query(default=None),
+    lower_mult: Optional[float] = Query(default=None),
+    slope_bias: Optional[float] = Query(default=None),
+    anchor_shift_pct: Optional[float] = Query(default=None),
+):
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as client:
+        info = await resolve_korean_stock(query, client)
+        daily_task = fetch_yahoo_candles(info["symbol"], "1d", "2y", client)
+        weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "3y", client)
+        daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
+
+    daily_analysis = analyze_daily_ma_structure(info, daily_data)
+    learning_model = load_stock_learning()
+
+    overrides: Dict[str, Any] = {}
+    if lookback_weeks is not None:
+        overrides["lookback_weeks"] = lookback_weeks
+    if upper_mult is not None:
+        overrides["upper_mult"] = upper_mult
+    if lower_mult is not None:
+        overrides["lower_mult"] = lower_mult
+    if slope_bias is not None:
+        overrides["slope_bias"] = slope_bias
+    if anchor_shift_pct is not None:
+        overrides["anchor_shift_pct"] = anchor_shift_pct
+
+    weekly_analysis = compute_weekly_trend_channel(
+        info["symbol"],
+        weekly_data.get("candles") or [],
+        learning_model,
+        override_params=overrides if overrides else None,
+    )
+
+    return {
+        "status": "success",
+        "stock": info,
+        "daily": daily_analysis,
+        "weekly": weekly_analysis,
+        "learning_state": {
+            "global": learning_model.get("global_params"),
+            "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
+            "recent_history": (learning_model.get("history") or [])[-10:][::-1],
+        },
+    }
+
+
+@app.post("/api/stocks/learn")
+async def save_stock_channel_learning(req: TrendFeedbackRequest):
+    """
+    사용자가 주봉 차트에서 조정한 상한선/하한선 배수·기울기·기준점 보정값을
+    개별 종목 가중치와 전역 학습 파라미터에 지수이동평균(EMA) 방식으로 누적 학습 후 JSON/GitHub 저장
+    """
+    sym = normalize_kr_symbol(req.symbol)
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    model = load_stock_learning()
+
+    g = model["global_params"]
+    g_count = int(g.get("feedback_count") or 0)
+    lr = 0.25  # 학습률 (사용자 피드백 반영 비율)
+
+    g["upper_mult"] = round(float(g.get("upper_mult", 1.0)) * (1 - lr) + req.upper_mult * lr, 4)
+    g["lower_mult"] = round(float(g.get("lower_mult", 1.0)) * (1 - lr) + req.lower_mult * lr, 4)
+    g["slope_bias"] = round(float(g.get("slope_bias", 0.0)) * (1 - lr) + req.slope_bias * lr, 4)
+    g["lookback_weeks"] = int(round(float(g.get("lookback_weeks", 52)) * (1 - lr) + req.lookback_weeks * lr))
+    g["feedback_count"] = g_count + 1
+    g["updated_at"] = now_str
+
+    sym_entry = model["symbols"].get(sym) or {
+        "symbol": sym,
+        "name": req.name or sym,
+        "lookback_weeks": req.lookback_weeks,
+        "upper_mult": req.upper_mult,
+        "lower_mult": req.lower_mult,
+        "slope_bias": req.slope_bias,
+        "anchor_shift_pct": req.anchor_shift_pct,
+        "feedback_count": 0,
+    }
+    sym_lr = 0.65
+    if sym_entry["feedback_count"] == 0:
+        sym_entry["upper_mult"] = round(req.upper_mult, 4)
+        sym_entry["lower_mult"] = round(req.lower_mult, 4)
+        sym_entry["slope_bias"] = round(req.slope_bias, 4)
+        sym_entry["anchor_shift_pct"] = round(req.anchor_shift_pct, 3)
+        sym_entry["lookback_weeks"] = int(req.lookback_weeks)
+    else:
+        sym_entry["upper_mult"] = round(sym_entry["upper_mult"] * (1 - sym_lr) + req.upper_mult * sym_lr, 4)
+        sym_entry["lower_mult"] = round(sym_entry["lower_mult"] * (1 - sym_lr) + req.lower_mult * sym_lr, 4)
+        sym_entry["slope_bias"] = round(sym_entry["slope_bias"] * (1 - sym_lr) + req.slope_bias * sym_lr, 4)
+        sym_entry["anchor_shift_pct"] = round(sym_entry.get("anchor_shift_pct", 0.0) * (1 - sym_lr) + req.anchor_shift_pct * sym_lr, 3)
+        sym_entry["lookback_weeks"] = int(req.lookback_weeks)
+
+    sym_entry["name"] = req.name or sym_entry.get("name") or sym
+    sym_entry["feedback_count"] = int(sym_entry.get("feedback_count", 0)) + 1
+    sym_entry["updated_at"] = now_str
+    model["symbols"][sym] = sym_entry
+
+    model["history"].append({
+        "timestamp": now_str,
+        "symbol": sym,
+        "name": sym_entry["name"],
+        "lookback_weeks": req.lookback_weeks,
+        "upper_mult": round(req.upper_mult, 3),
+        "lower_mult": round(req.lower_mult, 3),
+        "slope_bias": round(req.slope_bias, 3),
+        "anchor_shift_pct": round(req.anchor_shift_pct, 2),
+        "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
+    })
+    model["history"] = model["history"][-100:]
+
+    save_stock_learning(model)
+    github_pushed = await github_push_json_file(
+        GITHUB_STOCK_LEARNING_PATH,
+        model,
+        f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
+    )
+
+    return {
+        "status": "success",
+        "github_pushed": github_pushed,
+        "learning_state": {
+            "global": model["global_params"],
+            "symbol": sym_entry,
+            "recent_history": model["history"][-10:][::-1],
+        },
+    }
+
+
 @app.on_event("startup")
 async def on_startup():
     local_quotes = load_quotes(persist_if_missing=True)
@@ -1368,6 +2197,14 @@ async def on_startup():
             save_quotes(merged)
             if len(merged) != len(remote_quotes):
                 await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
+
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            save_stock_watchlist(remote_wl)
+
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+            save_stock_learning(remote_learn)
 
 
 if __name__ == "__main__":
