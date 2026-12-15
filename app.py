@@ -1,30 +1,26 @@
 from __future__ import annotations
 import os
-import io
 import ast
 import json
-import math
 import base64
 import asyncio
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 import zoneinfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-try:
-    import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-    from openpyxl.utils import get_column_letter
-    HAS_OPENPYXL = True
-except ImportError:
-    HAS_OPENPYXL = False
+PROGRAM_ID = "jccorp-kr-stock-trend-v1"
+PROGRAM_VERSION = "20261215-STOCK-V1.00"
 
-app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
+app = FastAPI(
+    title="한국주식 추세추종 대시보드 (지정 10종목 집중 · 주봉 채널 & 주봉 6이평선)",
+    version=PROGRAM_VERSION,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,26 +31,16 @@ app.add_middleware(
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FRANKFURTER_BASE = "https://api.frankfurter.app"
-RATE_LABEL = "서울 외환시장 기준가"
-LOGO_DATA_URI = "data:image/png;base64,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"
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
-
 MAX_WATCHLIST_STOCKS = 10
 
-DEFAULT_USD_JPY = 160.350
-DEFAULT_PREV_USD_JPY = 159.930
+LOGO_DATA_URI = "data:image/png;base64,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"
 
-DATA_DIR = os.environ.get("DATA_DIR") or os.environ.get("QUOTES_DIR") or BASE_DIR
+DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
 except Exception:
     DATA_DIR = BASE_DIR
-
-QUOTES_FILE = os.path.join(DATA_DIR, "mlcc_quotes.json")
-BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
-TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
-DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
@@ -62,52 +48,23 @@ STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
 GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
 GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
 GITHUB_BRANCH = (os.environ.get("GITHUB_BRANCH") or "main").strip()
-GITHUB_QUOTES_PATH = (os.environ.get("GITHUB_QUOTES_PATH") or "mlcc_quotes.json").strip().lstrip("/")
 GITHUB_STOCK_WATCHLIST_PATH = (os.environ.get("GITHUB_STOCK_WATCHLIST_PATH") or "stock_watchlist.json").strip().lstrip("/")
 GITHUB_STOCK_LEARNING_PATH = (os.environ.get("GITHUB_STOCK_LEARNING_PATH") or "stock_trend_learning.json").strip().lstrip("/")
 
 GITHUB_SYNC_STATE = {
+    "program_id": PROGRAM_ID,
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
     "repo": GITHUB_REPO or None,
     "branch": GITHUB_BRANCH,
-    "path": GITHUB_QUOTES_PATH,
-    "last_pull_at": None,
-    "last_pull_ok": None,
-    "last_push_at": None,
-    "last_push_ok": None,
+    "watchlist_path": GITHUB_STOCK_WATCHLIST_PATH,
+    "learning_path": GITHUB_STOCK_LEARNING_PATH,
+    "last_sync_at": None,
     "last_error": None,
-    "last_sha": None,
 }
-
-DEFAULT_SEED_QUOTES = [
-    {
-        "id": "20261203090000000001",
-        "submission_date": "2026-12-03",
-        "created_at": "2026-12-03 09:00:00",
-        "mlcc_type": "GRM033C80J105ME05D",
-        "vendor": "삼호테크",
-        "purchase_currency": "JPY",
-        "purchase_amount": 1.0,
-        "purchase_formatted": "1.000",
-        "purchase_krw": "8.22",
-        "purchase_usd": "0.006197",
-        "sales_currency": "KRW",
-        "sales_amount": 30.0,
-        "sales_formatted": "30.00",
-        "sales_krw": "30.00",
-        "sales_usd": "0.022599",
-        "overhead_pct": "3.00",
-        "net_profit_krw": "21.53",
-        "net_profit_usd": "0.016220",
-        "margin_rate": "71.76",
-        "calc_basis": "원화(KRW) 기준",
-        "applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
-        "notes": ""
-    }
-]
 
 DEFAULT_LEARNING_MODEL = {
     "version": "1.0",
+    "program_id": PROGRAM_ID,
     "global_params": {
         "lookback_weeks": 52,
         "upper_mult": 1.00,
@@ -133,40 +90,18 @@ NAVER_HEADERS = {
     "Accept": "application/json, text/plain, */*",
 }
 
-
-def _quote_sort_key(item: dict) -> tuple:
-    return (
-        str(item.get("submission_date") or ""),
-        int(item.get("created_seq") or 0),
-        str(item.get("created_at") or ""),
-        str(item.get("id") or ""),
-    )
-
-
-def _load_deleted_ids() -> set[str]:
-    if os.path.exists(DELETED_IDS_FILE):
-        try:
-            with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list):
-                    return {str(x) for x in data if x}
-        except Exception:
-            pass
-    return set()
-
-
-def _save_deleted_ids(ids: set[str]) -> None:
-    try:
-        parent = os.path.dirname(DELETED_IDS_FILE)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(DELETED_IDS_FILE, "w", encoding="utf-8") as f:
-            json.dump(sorted(ids), f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        print(f"Deleted IDs save warning: {e}")
-
-
-DELETED_QUOTE_IDS: set[str] = _load_deleted_ids()
+DEFAULT_FOCUS10_LIST = [
+    {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
+    {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
+    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
+    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
+    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
+    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
+    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
+    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
+    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
+]
 
 
 def _github_headers() -> dict:
@@ -174,17 +109,13 @@ def _github_headers() -> dict:
         "Authorization": f"Bearer {GITHUB_TOKEN}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "JCCorp-MLCC-Dashboard-Sync",
+        "User-Agent": "JCCorp-KR-Stock-Trend-Tracker",
     }
 
 
 def _github_contents_url_for(repo_path: str) -> str:
     clean_path = repo_path.strip().lstrip("/")
     return f"https://api.github.com/repos/{GITHUB_REPO}/contents/{clean_path}"
-
-
-def _github_contents_url() -> str:
-    return _github_contents_url_for(GITHUB_QUOTES_PATH)
 
 
 async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
@@ -203,8 +134,10 @@ async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional
             sha = body.get("sha")
             raw_b64 = body.get("content", "")
             decoded = base64.b64decode(raw_b64).decode("utf-8")
+            GITHUB_SYNC_STATE["last_sync_at"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
             return json.loads(decoded), sha
-    except Exception:
+    except Exception as e:
+        GITHUB_SYNC_STATE["last_error"] = str(e)
         return None, None
 
 
@@ -237,439 +170,14 @@ async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: s
                 headers=_github_headers(),
                 json=put_body,
             )
-            return put_resp.status_code in (200, 201)
-    except Exception:
-        return False
-
-
-async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
-    if not (GITHUB_TOKEN and GITHUB_REPO):
-        return None, None
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                _github_contents_url(),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
-            )
-            if resp.status_code == 404:
-                GITHUB_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "last_error": None,
-                    "last_sha": None,
-                })
-                return [], None
-            if resp.status_code != 200:
-                err_msg = f"GitHub PULL 실패 ({resp.status_code}): {resp.text[:180]}"
-                GITHUB_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": False,
-                    "last_error": err_msg,
-                })
-                return None, None
-
-            body = resp.json()
-            sha = body.get("sha")
-            raw_b64 = body.get("content", "")
-            decoded = base64.b64decode(raw_b64).decode("utf-8")
-            data = json.loads(decoded)
-            if not isinstance(data, list):
-                data = []
-
-            GITHUB_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-                "last_sha": sha,
-            })
-            return data, sha
+            ok = put_resp.status_code in (200, 201)
+            if ok:
+                GITHUB_SYNC_STATE["last_sync_at"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+                GITHUB_SYNC_STATE["last_error"] = None
+            return ok
     except Exception as e:
-        GITHUB_SYNC_STATE.update({
-            "last_pull_at": now_str,
-            "last_pull_ok": False,
-            "last_error": f"GitHub PULL 예외: {str(e)}",
-        })
-        return None, None
-
-
-async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] = None) -> bool:
-    if not (GITHUB_TOKEN and GITHUB_REPO):
+        GITHUB_SYNC_STATE["last_error"] = str(e)
         return False
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    msg = commit_message or f"chore(quotes): auto sync mlcc_quotes.json ({now_str} KST)"
-    payload_str = json.dumps(quotes, ensure_ascii=False, indent=2)
-    encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
-
-    try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
-            sha = GITHUB_SYNC_STATE.get("last_sha")
-            get_resp = await client.get(
-                _github_contents_url(),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
-            )
-            if get_resp.status_code == 200:
-                sha = get_resp.json().get("sha")
-            elif get_resp.status_code == 404:
-                sha = None
-
-            put_body = {
-                "message": msg,
-                "content": encoded_b64,
-                "branch": GITHUB_BRANCH,
-            }
-            if sha:
-                put_body["sha"] = sha
-
-            put_resp = await client.put(
-                _github_contents_url(),
-                headers=_github_headers(),
-                json=put_body,
-            )
-            if put_resp.status_code in (200, 201):
-                new_sha = (put_resp.json().get("content") or {}).get("sha")
-                GITHUB_SYNC_STATE.update({
-                    "last_push_at": now_str,
-                    "last_push_ok": True,
-                    "last_error": None,
-                    "last_sha": new_sha or sha,
-                })
-                return True
-
-            err_msg = f"GitHub PUSH 실패 ({put_resp.status_code}): {put_resp.text[:180]}"
-            GITHUB_SYNC_STATE.update({
-                "last_push_at": now_str,
-                "last_push_ok": False,
-                "last_error": err_msg,
-            })
-            return False
-    except Exception as e:
-        GITHUB_SYNC_STATE.update({
-            "last_push_at": now_str,
-            "last_push_ok": False,
-            "last_error": f"GitHub PUSH 예외: {str(e)}",
-        })
-        return False
-
-
-def _read_json_quotes(path: str) -> List[dict]:
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list):
-                    return data
-        except Exception:
-            pass
-    return []
-
-
-def _merge_quote_lists(*lists: List[dict]) -> List[dict]:
-    merged_by_id = {}
-    for q_list in lists:
-        if not q_list:
-            continue
-        for item in q_list:
-            if not isinstance(item, dict):
-                continue
-            qid = str(item.get("id") or "")
-            key = qid if qid else f"{item.get('submission_date','')}_{item.get('mlcc_type','')}_{item.get('vendor','')}_{item.get('created_at','')}"
-            existing = merged_by_id.get(key)
-            if not existing:
-                merged_by_id[key] = item
-            else:
-                prev_ts = existing.get("updated_at") or existing.get("created_at") or ""
-                curr_ts = item.get("updated_at") or item.get("created_at") or ""
-                if curr_ts >= prev_ts:
-                    merged_by_id[key] = item
-    return list(merged_by_id.values())
-
-
-def load_quotes(persist_if_missing: bool = False) -> List[dict]:
-    primary = _read_json_quotes(QUOTES_FILE)
-    backup = _read_json_quotes(BACKUP_QUOTES_FILE)
-    tmp_bak = _read_json_quotes(TMP_QUOTES_FILE)
-
-    has_any_file = any(os.path.exists(p) for p in (QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE))
-    base_lists = [backup, tmp_bak, primary] if has_any_file else [DEFAULT_SEED_QUOTES]
-    merged = _merge_quote_lists(*base_lists)
-
-    if DELETED_QUOTE_IDS:
-        merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-
-    if not merged and not has_any_file:
-        merged = list(DEFAULT_SEED_QUOTES)
-
-    if persist_if_missing or not has_any_file:
-        save_quotes(merged)
-
-    return merged
-
-
-def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = None) -> List[dict]:
-    stats_by_type: dict[str, dict] = {}
-    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
-    needle = (q_filter or "").strip().lower()
-
-    for item in sorted_quotes:
-        if not isinstance(item, dict):
-            continue
-        raw_type = str(item.get("mlcc_type") or "").strip()
-        if not raw_type:
-            continue
-        vendor = str(item.get("vendor") or "").strip()
-        sub_date = str(item.get("submission_date") or "").strip()
-
-        if raw_type not in stats_by_type:
-            stats_by_type[raw_type] = {
-                "mlcc_type": raw_type,
-                "count": 1,
-                "latest_date": sub_date,
-                "latest_vendor": vendor,
-                "vendors": [vendor] if vendor else [],
-            }
-        else:
-            entry = stats_by_type[raw_type]
-            entry["count"] += 1
-            if vendor and vendor not in entry["vendors"]:
-                entry["vendors"].append(vendor)
-            if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
-                entry["latest_date"] = sub_date
-            if vendor:
-                entry["latest_vendor"] = vendor
-
-    result = list(stats_by_type.values())
-    if needle:
-        result = [
-            r for r in result
-            if needle in r["mlcc_type"].lower()
-            or needle in r["latest_vendor"].lower()
-            or any(needle in v.lower() for v in r["vendors"])
-        ]
-    return result
-
-
-def save_quotes(quotes: List[dict]):
-    payload = json.dumps(quotes, ensure_ascii=False, indent=2)
-    for target in {QUOTES_FILE, BACKUP_QUOTES_FILE, TMP_QUOTES_FILE}:
-        try:
-            parent = os.path.dirname(target)
-            if parent:
-                os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{target}.tmp.{os.getpid()}"
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                f.write(payload)
-            os.replace(tmp_path, target)
-        except Exception as e:
-            print(f"Quote save warning ({target}): {e}")
-
-
-def _to_float_safe(val, default: float = 0.0) -> float:
-    if val is None:
-        return default
-    if isinstance(val, (int, float)):
-        return float(val)
-    cleaned = str(val).replace(",", "").replace("$", "").replace("원", "").replace("엔", "").replace("%", "").strip()
-    try:
-        return float(cleaned)
-    except Exception:
-        return default
-
-
-def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품목") -> bytes:
-    if not HAS_OPENPYXL:
-        raise HTTPException(status_code=500, detail="서버에 openpyxl 패키지가 설치되어 있지 않습니다.")
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "MLCC 견적 내역"
-    ws.views.sheetView[0].showGridLines = True
-
-    navy_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
-    header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
-    sub_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
-    zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
-    total_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
-
-    title_font = Font(name="맑은 고딕", size=14, bold=True, color="FFFFFF")
-    meta_font = Font(name="맑은 고딕", size=9.5, bold=False, color="334155")
-    header_font = Font(name="맑은 고딕", size=10, bold=True, color="FFFFFF")
-    body_font = Font(name="맑은 고딕", size=10, bold=False, color="0F172A")
-    bold_font = Font(name="맑은 고딕", size=10, bold=True, color="0F172A")
-    plus_font = Font(name="맑은 고딕", size=10, bold=True, color="DC2626")
-    minus_font = Font(name="맑은 고딕", size=10, bold=True, color="2563EB")
-
-    thin_side = Side(border_style="thin", color="CBD5E1")
-    med_navy = Side(border_style="medium", color="1E293B")
-    double_bottom = Side(border_style="double", color="0F172A")
-
-    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
-    header_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=med_navy)
-    total_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=double_bottom)
-
-    ws.merge_cells("A1:N1")
-    ws["A1"] = "JC CORP · MLCC 품목별·업체별 제출 견적서 내역"
-    ws["A1"].font = title_font
-    ws["A1"].fill = navy_fill
-    ws["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
-    ws.row_dimensions[1].height = 32
-
-    now_kst = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
-    ws.merge_cells("A2:N2")
-    ws["A2"] = f"조회 필터: {filter_label} | 총 건수: {len(quotes):,}건 | 출력 일시: {now_kst}"
-    ws["A2"].font = meta_font
-    ws["A2"].fill = sub_fill
-    ws["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
-    ws.row_dimensions[2].height = 22
-
-    headers = [
-        "No.", "제출일자", "MLCC 종류 (Part No.)", "업체명", "적용 환율",
-        "매입통화", "매입금액", "매입 원화환산(KRW)", "부대비(%)",
-        "매출통화", "매출금액", "매출 원화환산(KRW)", "정산 이익금액(기준)", "매출이익률(%)",
-    ]
-    header_row = 4
-    ws.row_dimensions[header_row].height = 26
-    for col_idx, h_text in enumerate(headers, start=1):
-        cell = ws.cell(row=header_row, column=col_idx, value=h_text)
-        cell.font = header_font
-        cell.fill = header_fill
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        cell.border = header_border
-
-    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
-
-    start_data_row = 5
-    for idx, q in enumerate(sorted_quotes, start=1):
-        r = start_data_row + idx - 1
-        ws.row_dimensions[r].height = 22
-
-        p_curr = str(q.get("purchase_currency") or "USD").upper()
-        s_curr = str(q.get("sales_currency") or "USD").upper()
-        p_amt = _to_float_safe(q.get("purchase_amount"))
-        s_amt = _to_float_safe(q.get("sales_amount"))
-        p_krw = _to_float_safe(q.get("purchase_krw"))
-        s_krw = _to_float_safe(q.get("sales_krw"))
-        overhead_pct = _to_float_safe(q.get("overhead_pct"))
-        margin_rate = _to_float_safe(q.get("margin_rate"))
-
-        p_rate = q.get("purchase_rate")
-        if p_rate is not None and _to_float_safe(p_rate) > 0:
-            dec = 3 if p_curr == "JPY" else (6 if p_curr == "USD" else 2)
-            prefix = q.get("rate_mode") or ("1USD→JPY" if p_curr == "JPY" else ("USD→USD" if p_curr == "USD" else "원화→원화"))
-            rate_str = f"{prefix}: {_to_float_safe(p_rate):,.{dec}f}"
-        else:
-            rate_str = str(q.get("applied_rates") or "")
-
-        if s_curr == "KRW":
-            profit_val = _to_float_safe(q.get("net_profit_krw"))
-            profit_fmt = '#,##0.00" 원"'
-        elif s_curr == "JPY":
-            if q.get("net_profit_jpy") is not None:
-                profit_val = _to_float_safe(q.get("net_profit_jpy"))
-            else:
-                profit_val = (s_amt - (s_amt * (1.0 - margin_rate / 100.0))) if s_amt else 0.0
-            profit_fmt = '#,##0.000" 엔"'
-        else:
-            profit_val = _to_float_safe(q.get("net_profit_usd"))
-            profit_fmt = "$#,##0.000000"
-
-        p_fmt = "#,##0.000" if p_curr == "JPY" else ("#,##0.000000" if p_curr == "USD" else "#,##0.00")
-        s_fmt = "#,##0.000" if s_curr == "JPY" else ("#,##0.000000" if s_curr == "USD" else "#,##0.00")
-
-        row_values = [
-            idx, str(q.get("submission_date") or ""), str(q.get("mlcc_type") or ""),
-            str(q.get("vendor") or ""), rate_str, p_curr, p_amt, p_krw, overhead_pct,
-            s_curr, s_amt, s_krw, profit_val, margin_rate,
-        ]
-
-        is_even = (idx % 2 == 0)
-        for c_idx, val in enumerate(row_values, start=1):
-            cell = ws.cell(row=r, column=c_idx, value=val)
-            cell.font = body_font
-            cell.border = cell_border
-            if is_even:
-                cell.fill = zebra_fill
-
-            if c_idx in (1, 2, 6, 10):
-                cell.alignment = Alignment(horizontal="center", vertical="center")
-            elif c_idx in (3, 4, 5):
-                cell.alignment = Alignment(horizontal="left", vertical="center")
-                if c_idx == 3:
-                    cell.font = bold_font
-            else:
-                cell.alignment = Alignment(horizontal="right", vertical="center")
-
-        ws.cell(row=r, column=7).number_format = p_fmt
-        ws.cell(row=r, column=8).number_format = "#,##0.00"
-        ws.cell(row=r, column=9).number_format = '0.00"%"'
-        ws.cell(row=r, column=11).number_format = s_fmt
-        ws.cell(row=r, column=12).number_format = "#,##0.00"
-        ws.cell(row=r, column=13).number_format = profit_fmt
-        ws.cell(row=r, column=14).number_format = '0.00"%"'
-
-        sign_font = plus_font if margin_rate >= 0 else minus_font
-        ws.cell(row=r, column=13).font = sign_font
-        ws.cell(row=r, column=14).font = sign_font
-
-    end_data_row = start_data_row + len(sorted_quotes) - 1
-    total_row = end_data_row + 1 if sorted_quotes else start_data_row
-    ws.row_dimensions[total_row].height = 24
-
-    for c_idx in range(1, 15):
-        c = ws.cell(row=total_row, column=c_idx)
-        c.fill = total_fill
-        c.border = total_border
-        c.font = bold_font
-
-    ws.cell(row=total_row, column=1, value="합계").alignment = Alignment(horizontal="center", vertical="center")
-    ws.cell(row=total_row, column=3, value=f"총 {len(sorted_quotes):,}건").alignment = Alignment(horizontal="left", vertical="center")
-
-    if sorted_quotes:
-        ws.cell(row=total_row, column=8, value=f"=SUM(H{start_data_row}:H{end_data_row})").number_format = "#,##0.00"
-        ws.cell(row=total_row, column=8).alignment = Alignment(horizontal="right", vertical="center")
-
-        ws.cell(row=total_row, column=9, value=f"=AVERAGE(I{start_data_row}:I{end_data_row})").number_format = '0.00"%"'
-        ws.cell(row=total_row, column=9).alignment = Alignment(horizontal="right", vertical="center")
-
-        ws.cell(row=total_row, column=12, value=f"=SUM(L{start_data_row}:L{end_data_row})").number_format = "#,##0.00"
-        ws.cell(row=total_row, column=12).alignment = Alignment(horizontal="right", vertical="center")
-
-        ws.cell(row=total_row, column=14, value=f"=AVERAGE(N{start_data_row}:N{end_data_row})").number_format = '0.00"%"'
-        ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
-
-    col_widths = {
-        1: 7, 2: 14, 3: 25, 4: 18, 5: 26, 6: 10, 7: 16,
-        8: 18, 9: 12, 10: 10, 11: 16, 12: 18, 13: 19, 14: 14,
-    }
-    for col_idx, width in col_widths.items():
-        ws.column_dimensions[get_column_letter(col_idx)].width = width
-
-    ws.freeze_panes = "A5"
-    if sorted_quotes:
-        ws.auto_filter.ref = f"A4:N{end_data_row}"
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf.getvalue()
-
-
-# ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
-
-DEFAULT_FOCUS10_LIST = [
-    {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
-    {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
-    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
-    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
-    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
-    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
-    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
-    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
-    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
-    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
-]
 
 
 def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
@@ -890,7 +398,6 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
         if resp.status_code != 200:
             return None
         raw_text = resp.text.strip()
-        # siseJson.naver returns Python-literal / single-quoted pseudo-JSON list
         rows = ast.literal_eval(raw_text)
         if not isinstance(rows, list) or len(rows) < 2:
             return None
@@ -1053,36 +560,36 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
             curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-    lookback = min(15, len(candles) - 1)
-    idx_now = len(candles) - 1
-    idx_past = idx_now - lookback
+        lookback = min(15, len(candles) - 1)
+        idx_now = len(candles) - 1
+        idx_past = idx_now - lookback
 
-    short_above_long_now = (
-        latest_ma[5] > latest_ma[60]
-        and latest_ma[10] > latest_ma[120]
-        and latest_ma[20] > latest_ma[200]
-        and curr_price > latest_ma[20]
-    )
-    was_below_recently = False
-    for k in range(idx_past, idx_now):
-        m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-        m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-        if None not in (m5, m10, m20, m60, m120, m200):
-            if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
-                was_below_recently = True
-                break
+        short_above_long_now = (
+            latest_ma[5] > latest_ma[60]
+            and latest_ma[10] > latest_ma[120]
+            and latest_ma[20] > latest_ma[200]
+            and curr_price > latest_ma[20]
+        )
+        was_below_recently = False
+        for k in range(idx_past, idx_now):
+            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m5, m10, m20, m60, m120, m200):
+                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                    was_below_recently = True
+                    break
 
-    long_ma_cross_recent = False
-    for k in range(idx_past, idx_now):
-        m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-        if None not in (m60_k, m120_k, m200_k):
-            if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
-                long_ma_cross_recent = True
-                break
+        long_ma_cross_recent = False
+        for k in range(idx_past, idx_now):
+            m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m60_k, m120_k, m200_k):
+                if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
+                    long_ma_cross_recent = True
+                    break
 
-    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
-        is_grand_golden_cross = True
-        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
+            is_grand_golden_cross = True
+            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -1332,7 +839,6 @@ def compute_weekly_trend_channel(
         for p_str, series in weekly_ma_full["ma_series"].items()
     }
 
-    # 추세 하단 반등(Lower Rebound) 및 추세 상단 돌파(Upper Breakout) 시그널 판정
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
     prev_close = prev_candle["close"]
     prev_low = prev_candle["low"]
@@ -1429,53 +935,6 @@ def compute_weekly_trend_channel(
     }
 
 
-# ==================== Pydantic Models ====================
-
-class TradeRequest(BaseModel):
-    jpy_total_price: float
-    purchase_date: str
-    usd_total_price: float
-    sales_date: str
-    other_expenses_krw: Optional[float] = 0.0
-    rate_type: Optional[str] = RATE_LABEL
-
-
-class QuoteRequest(BaseModel):
-    id: Optional[str] = None
-    submission_date: str
-    mlcc_type: str
-    vendor: str
-    purchase_currency: str
-    purchase_amount: float
-    purchase_rate: Optional[float] = None
-    rate_mode: Optional[str] = None
-    sales_currency: str
-    sales_amount: float
-    overhead_pct: float
-    applied_rates: Optional[str] = None
-    created_seq: Optional[int] = None
-    notes: Optional[str] = ""
-
-
-class QuotePreviewRequest(BaseModel):
-    purchase_currency: str
-    purchase_amount: float
-    sales_currency: str
-    sales_amount: float
-    overhead_pct: float
-    purchase_rate: Optional[float] = None
-
-
-class QuoteSyncBulkRequest(BaseModel):
-    quotes: List[dict]
-    deleted_ids: Optional[List[str]] = []
-
-
-class QuoteExcelExportRequest(BaseModel):
-    quotes: Optional[List[dict]] = None
-    mlcc_type: Optional[str] = None
-
-
 class WatchlistAddRequest(BaseModel):
     query: str
     sector: Optional[str] = "지정종목"
@@ -1492,25 +951,7 @@ class TrendFeedbackRequest(BaseModel):
     note: Optional[str] = ""
 
 
-def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
-    if val is None:
-        return None
-    if decimals == 0:
-        return f"{round(val):,}"
-    return f"{round(val, decimals):,.{decimals}f}"
-
-
-def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
-    business_days: list[date] = []
-    curr = ref_date - timedelta(days=1)
-    while len(business_days) < count:
-        if curr.weekday() < 5:
-            business_days.append(curr)
-        curr -= timedelta(days=1)
-    return business_days
-
-
-def load_index_html(default_date: str) -> str:
+def load_index_html() -> str:
     paths = [
         os.path.join(BASE_DIR, "templates", "index.html"),
         os.path.join(BASE_DIR, "index.html"),
@@ -1518,271 +959,14 @@ def load_index_html(default_date: str) -> str:
     for p in paths:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
-                content = f.read()
-            return content.replace("{{ default_date }}", default_date)
+                return f.read()
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
-
-
-async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, default_val: float, default_prev: float) -> tuple[float, float]:
-    price = default_val
-    prev_close = default_prev
-    fetched = False
-    ts_now = int(datetime.now(KST).timestamp())
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Cache-Control": "no-cache",
-        "Pragma": "no-cache",
-    }
-    async with httpx.AsyncClient(headers=headers, timeout=6.0, follow_redirects=True) as client:
-        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-            if fetched:
-                break
-            for interval, rng in (("1m", "1d"), ("1d", "5d")):
-                try:
-                    resp = await client.get(
-                        f"https://{host}/v8/finance/chart/{ticker}",
-                        params={"interval": interval, "range": rng, "_": str(ts_now)},
-                    )
-                    if resp.status_code == 200:
-                        res_list = (resp.json().get("chart") or {}).get("result") or []
-                        if res_list:
-                            meta = res_list[0].get("meta") or {}
-                            closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-                            valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
-                            live_p = meta.get("regularMarketPrice") or (valid_closes[-1] if valid_closes else None) or meta.get("chartPreviousClose")
-                            live_prev = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
-                            if live_p and float(live_p) > 0:
-                                price = round(float(live_p), decimals)
-                                if live_prev and float(live_prev) > 0:
-                                    prev_close = round(float(live_prev), decimals)
-                                fetched = True
-                                break
-                except Exception:
-                    continue
-
-        if not fetched and naver_code:
-            try:
-                n_resp = await client.get(
-                    "https://m.stock.naver.com/front-api/marketIndex/productDetail",
-                    params={"category": "exchange", "reutersCode": naver_code},
-                    headers={
-                        "User-Agent": headers["User-Agent"],
-                        "Referer": "https://m.stock.naver.com/",
-                    },
-                )
-                if n_resp.status_code == 200:
-                    res_obj = (n_resp.json().get("result") or {})
-                    raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
-                    raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
-                    if raw_p:
-                        p_val = float(raw_p)
-                        if p_val > 0:
-                            price = round(p_val, decimals)
-                            if raw_fluct:
-                                prev_close = round(p_val - float(raw_fluct), decimals)
-                            fetched = True
-            except Exception:
-                pass
-
-    return price, prev_close
-
-
-async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: httpx.AsyncClient) -> dict[str, dict[str, float]]:
-    """
-    지정된 기간(YYYY-MM-DD ~ YYYY-MM-DD)의 일자별 USD/KRW, USD/JPY, JPY100/KRW 환율 맵 반환.
-    1순위: Frankfurter (from=USD&to=KRW,JPY 교차 환산 - base=KRW 미지원 한계 해결)
-    2순위: Yahoo Finance 일봉 히스토리 (KRW=X, USDJPY=X)
-    """
-    series: dict[str, dict[str, float]] = {}
-
-    try:
-        resp = await client.get(
-            f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}",
-            params={"from": "USD", "to": "KRW,JPY"},
-        )
-        if resp.status_code == 200:
-            rates_map = (resp.json().get("rates") or {})
-            for d_str, vals in rates_map.items():
-                if not isinstance(vals, dict):
-                    continue
-                usd_krw = vals.get("KRW")
-                usd_jpy = vals.get("JPY")
-                if usd_krw and float(usd_krw) > 0:
-                    u_krw = float(usd_krw)
-                    u_jpy = float(usd_jpy) if (usd_jpy and float(usd_jpy) > 0) else None
-                    j_krw = (u_krw / u_jpy) if u_jpy else None
-                    series[d_str] = {
-                        "usd_krw": u_krw,
-                        "usd_jpy": u_jpy,
-                        "jpy_krw": j_krw,
-                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
-                    }
-    except Exception as e:
-        print(f"Historical Frankfurter USD cross fallback: {e}")
-
-    try:
-        dt_start = datetime.strptime(fetch_start, "%Y-%m-%d") - timedelta(days=3)
-        dt_end = datetime.strptime(fetch_end, "%Y-%m-%d") + timedelta(days=2)
-        p1 = int(dt_start.timestamp())
-        p2 = int(dt_end.timestamp())
-
-        async def _fetch_yahoo_daily_map(ticker: str) -> dict[str, float]:
-            out: dict[str, float] = {}
-            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-                try:
-                    r = await client.get(
-                        f"https://{host}/v8/finance/chart/{ticker}",
-                        params={"interval": "1d", "period1": str(p1), "period2": str(p2)},
-                        headers=YAHOO_HEADERS,
-                    )
-                    if r.status_code == 200:
-                        res0 = ((r.json().get("chart") or {}).get("result") or [None])[0]
-                        if res0:
-                            ts_list = res0.get("timestamp") or []
-                            closes = (((res0.get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-                            for ts, c in zip(ts_list, closes):
-                                if c is not None and float(c) > 0:
-                                    d_k = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
-                                    out[d_k] = float(c)
-                            if out:
-                                return out
-                except Exception:
-                    continue
-            return out
-
-        krw_map, jpy_map = await asyncio.gather(
-            _fetch_yahoo_daily_map("KRW=X"),
-            _fetch_yahoo_daily_map("USDJPY=X"),
-        )
-        all_days = sorted(set(krw_map.keys()) | set(jpy_map.keys()))
-        for d_str in all_days:
-            if d_str not in series:
-                u_krw = krw_map.get(d_str)
-                u_jpy = jpy_map.get(d_str)
-                if u_krw and u_krw > 0:
-                    j_krw = (u_krw / u_jpy) if (u_jpy and u_jpy > 0) else None
-                    series[d_str] = {
-                        "usd_krw": u_krw,
-                        "usd_jpy": u_jpy,
-                        "jpy_krw": j_krw,
-                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
-                    }
-    except Exception as e:
-        print(f"Historical Yahoo FX series fallback: {e}")
-
-    return series
-
-
-async def fetch_realtime_usd_jpy() -> dict:
-    price, prev_close = await fetch_live_fx_pair(
-        "USDJPY=X", "FX_USDJPY", 3, DEFAULT_USD_JPY, DEFAULT_PREV_USD_JPY
-    )
-    diff = round(price - prev_close, 3)
-    rate = (diff / prev_close * 100.0) if prev_close else 0.0
-    sign = "+" if diff > 0 else ""
-    return {
-        "rate": f"{price:,.3f}",
-        "d1_rate": f"{price:,.3f}",
-        "prev_rate": f"{prev_close:,.3f}",
-        "change_val": f"{sign}{diff:,.3f}",
-        "change_rate": f"{sign}{rate:.2f}%",
-        "display_val": f"{price:,.3f} JPY",
-        "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
-        "is_up": diff > 0,
-        "is_down": diff < 0,
-    }
-
-
-async def fetch_real_oil_prices(ref_date_str: str) -> dict:
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Cache-Control": "no-cache",
-    }
-    oil_result = {
-        "date": ref_date_str,
-        "wti": {"close": "78.29", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
-        "brent": {"close": "85.43", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
-    }
-    ts_now = int(datetime.now(KST).timestamp())
-    targets = (
-        ("wti", "CL=F", "OIL_CL"),
-        ("brent", "BZ=F", "OIL_BRT"),
-    )
-    try:
-        async with httpx.AsyncClient(headers=headers, timeout=6.0, follow_redirects=True) as client:
-            for key, ticker, naver_code in targets:
-                fetched = False
-                for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
-                    if fetched:
-                        break
-                    for interval, rng in (("1m", "1d"), ("1d", "5d")):
-                        try:
-                            resp = await client.get(
-                                f"https://{host}/v8/finance/chart/{ticker}",
-                                params={"interval": interval, "range": rng, "_": str(ts_now)},
-                            )
-                            if resp.status_code == 200:
-                                res_list = (resp.json().get("chart") or {}).get("result") or []
-                                if res_list:
-                                    meta = res_list[0].get("meta") or {}
-                                    closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-                                    valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
-                                    price = meta.get("regularMarketPrice") or (valid_closes[-1] if valid_closes else None) or meta.get("chartPreviousClose")
-                                    prev_close = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
-                                    if price and prev_close and float(price) > 0:
-                                        p_val, prev_val = float(price), float(prev_close)
-                                        diff = p_val - prev_val
-                                        rate = (diff / prev_val) * 100.0 if prev_val else 0.0
-                                        sign = "+" if diff > 0 else ""
-                                        oil_result[key] = {
-                                            "close": fmt_num(p_val, 2),
-                                            "change_val": f"{sign}{fmt_num(diff, 2)}",
-                                            "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                                            "is_up": diff > 0,
-                                            "is_down": diff < 0,
-                                        }
-                                        fetched = True
-                                        break
-                        except Exception:
-                            continue
-
-                if not fetched and naver_code:
-                    try:
-                        n_resp = await client.get(
-                            "https://m.stock.naver.com/front-api/marketIndex/productDetail",
-                            params={"category": "energy", "reutersCode": naver_code},
-                            headers={"User-Agent": headers["User-Agent"], "Referer": "https://m.stock.naver.com/"},
-                        )
-                        if n_resp.status_code == 200:
-                            res_obj = (n_resp.json().get("result") or {})
-                            raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
-                            raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
-                            raw_ratio = str(res_obj.get("fluctuationsRatio") or "").replace(",", "").replace("%", "").strip()
-                            if raw_p and float(raw_p) > 0:
-                                p_val = float(raw_p)
-                                diff = float(raw_fluct) if raw_fluct else 0.0
-                                rate = float(raw_ratio) if raw_ratio else ((diff / (p_val - diff) * 100.0) if (p_val - diff) else 0.0)
-                                sign = "+" if diff > 0 else ""
-                                oil_result[key] = {
-                                    "close": fmt_num(p_val, 2),
-                                    "change_val": f"{sign}{fmt_num(diff, 2)}",
-                                    "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                                    "is_up": diff > 0,
-                                    "is_down": diff < 0,
-                                }
-                    except Exception:
-                        pass
-    except Exception as e:
-        print(f"Oil price fetch error: {e}")
-    return oil_result
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     try:
-        today = datetime.now(KST).date()
-        default_date = today.isoformat()
-        html_content = load_index_html(default_date)
+        html_content = load_index_html()
         return HTMLResponse(
             content=html_content,
             headers={
@@ -1799,654 +983,23 @@ async def home(request: Request):
 async def health_check():
     return {
         "status": "ok",
+        "program_id": PROGRAM_ID,
+        "version": PROGRAM_VERSION,
         "logo_configured": bool(LOGO_DATA_URI),
-        "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
     }
 
 
-@app.get("/api/sync/status")
-async def get_sync_status():
+@app.get("/api/program-info")
+async def get_program_info():
     return {
-        "status": "ok",
+        "program_id": PROGRAM_ID,
+        "program_name": "한국주식 추세추종 대시보드 (지정 10종목 집중 엔진)",
+        "version": PROGRAM_VERSION,
+        "max_watchlist_stocks": MAX_WATCHLIST_STOCKS,
         "github_sync": GITHUB_SYNC_STATE,
     }
 
-
-@app.post("/api/sync/pull")
-async def manual_or_auto_pull():
-    if not GITHUB_SYNC_STATE["enabled"]:
-        return {
-            "status": "disabled",
-            "message": "GITHUB_TOKEN 또는 GITHUB_REPO 환경변수가 설정되지 않았습니다.",
-            "github_sync": GITHUB_SYNC_STATE,
-            "quotes": sorted(load_quotes(), key=_quote_sort_key, reverse=True),
-        }
-    remote_quotes, _ = await github_pull_quotes()
-    local_quotes = load_quotes()
-    if remote_quotes is not None:
-        merged = _merge_quote_lists(local_quotes, remote_quotes)
-        if DELETED_QUOTE_IDS:
-            merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-        save_quotes(merged)
-        sorted_quotes = sorted(merged, key=_quote_sort_key, reverse=True)
-        return {
-            "status": "success",
-            "message": f"GitHub PULL 완료 ({len(sorted_quotes)}건 동기화)",
-            "github_sync": GITHUB_SYNC_STATE,
-            "quotes": sorted_quotes,
-        }
-    return {
-        "status": "error",
-        "message": GITHUB_SYNC_STATE.get("last_error") or "GitHub PULL 실패",
-        "github_sync": GITHUB_SYNC_STATE,
-        "quotes": sorted(local_quotes, key=_quote_sort_key, reverse=True),
-    }
-
-
-@app.post("/api/sync/push")
-async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
-    if req and req.deleted_ids:
-        for did in req.deleted_ids:
-            if did:
-                DELETED_QUOTE_IDS.add(str(did))
-        _save_deleted_ids(DELETED_QUOTE_IDS)
-
-    local_quotes = load_quotes()
-    if req and req.quotes:
-        local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-    if DELETED_QUOTE_IDS:
-        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
-
-    save_quotes(local_quotes)
-    pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
-    sorted_quotes = sorted(local_quotes, key=_quote_sort_key, reverse=True)
-    return {
-        "status": "success" if pushed else ("disabled" if not GITHUB_SYNC_STATE["enabled"] else "error"),
-        "pushed": pushed,
-        "message": (
-            f"GitHub 자동 PUSH 완료 ({len(sorted_quotes)}건)"
-            if pushed
-            else ("GITHUB_TOKEN/GITHUB_REPO 미설정으로 로컬만 저장됨" if not GITHUB_SYNC_STATE["enabled"] else (GITHUB_SYNC_STATE.get("last_error") or "GitHub PUSH 실패"))
-        ),
-        "github_sync": GITHUB_SYNC_STATE,
-        "quotes": sorted_quotes,
-    }
-
-
-async def get_current_rate_dict() -> dict:
-    usd_krw_task = fetch_live_fx_pair("KRW=X", "FX_USDKRW", 2, 1325.31, 1324.97)
-    usd_jpy_task = fetch_realtime_usd_jpy()
-    (live_usd_krw, _), usd_jpy_info = await asyncio.gather(usd_krw_task, usd_jpy_task)
-    live_usd_jpy = float(str(usd_jpy_info["rate"]).replace(",", "")) or DEFAULT_USD_JPY
-    jpy_krw = (live_usd_krw / live_usd_jpy) if live_usd_jpy else 8.21
-    return {
-        "USD_KRW": live_usd_krw,
-        "USD_JPY": live_usd_jpy,
-        "JPY_KRW": jpy_krw,
-        "JPY100_KRW": jpy_krw * 100.0,
-    }
-
-
-async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str) -> float:
-    try:
-        dt = datetime.strptime(target_date_str, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
-
-    today = datetime.now(KST).date()
-    query_date = dt if dt <= today else today
-    start_search = query_date - timedelta(days=12)
-
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-        fx_series = await fetch_historical_fx_series(start_search.isoformat(), query_date.isoformat(), client)
-        if not fx_series:
-            raise HTTPException(status_code=502, detail="외환시장 기준가 정보를 가져오지 못했습니다.")
-        avail = sorted([d for d in fx_series.keys() if d <= query_date.isoformat()])
-        last_date = avail[-1] if avail else sorted(fx_series.keys())[-1]
-        entry = fx_series[last_date]
-        if from_curr == "KRW" and to_curr == "USD":
-            usd_krw = entry.get("usd_krw")
-            if not usd_krw:
-                raise HTTPException(status_code=502, detail="USD 환율 정보를 가져올 수 없습니다.")
-            return 1.0 / usd_krw
-        if from_curr == "KRW" and to_curr == "JPY":
-            jpy_krw = entry.get("jpy_krw")
-            if not jpy_krw:
-                raise HTTPException(status_code=502, detail="JPY 환율 정보를 가져올 수 없습니다.")
-            return 1.0 / jpy_krw
-        raise HTTPException(status_code=400, detail=f"지원하지 않는 통화쌍입니다: {from_curr}->{to_curr}")
-
-@app.get("/api/quotes/mlcc-types")
-async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
-    if pull and GITHUB_SYNC_STATE["enabled"]:
-        remote_quotes, _ = await github_pull_quotes()
-        if remote_quotes is not None:
-            merged = _merge_quote_lists(load_quotes(), remote_quotes)
-            if DELETED_QUOTE_IDS:
-                merged = [item for item in merged if str(item.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
-
-    all_quotes = load_quotes()
-    items = extract_submitted_mlcc_types(all_quotes, q_filter=q)
-    return {
-        "mlcc_types": [entry["mlcc_type"] for entry in items],
-        "items": items,
-        "total_quotes": len(all_quotes),
-    }
-
-
-@app.get("/api/quotes")
-async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
-    if pull and GITHUB_SYNC_STATE["enabled"]:
-        remote_quotes, _ = await github_pull_quotes()
-        if remote_quotes is not None:
-            local_before = load_quotes()
-            merged = _merge_quote_lists(local_before, remote_quotes)
-            if DELETED_QUOTE_IDS:
-                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
-            remote_ids = {str(q.get("id")) for q in remote_quotes if q.get("id")}
-            merged_ids = {str(q.get("id")) for q in merged if q.get("id")}
-            if merged_ids != remote_ids:
-                await github_push_quotes(merged, "chore(quotes): reconcile local and remote quotes")
-
-    all_quotes = load_quotes()
-    submitted_mlcc_items = extract_submitted_mlcc_types(all_quotes)
-    quotes = all_quotes
-    if mlcc_type:
-        quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
-    sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
-    return {
-        "quotes": sorted_quotes,
-        "submitted_mlcc_types": [entry["mlcc_type"] for entry in submitted_mlcc_items],
-        "submitted_mlcc_items": submitted_mlcc_items,
-        "github_sync": GITHUB_SYNC_STATE,
-    }
-
-
-@app.get("/api/quotes/export-excel")
-async def export_quotes_excel_get(mlcc_type: Optional[str] = Query(default=None)):
-    quotes = load_quotes()
-    if mlcc_type:
-        quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
-    filter_label = mlcc_type if mlcc_type else "전체 품목"
-    xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
-    today_tag = datetime.now(KST).strftime("%Y%m%d")
-    filename = f"MLCC_Quotes_{today_tag}.xlsx"
-    return StreamingResponse(
-        io.BytesIO(xlsx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@app.post("/api/quotes/export-excel")
-async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None):
-    if req and req.quotes is not None:
-        quotes = req.quotes
-    else:
-        quotes = load_quotes()
-    if req and req.mlcc_type:
-        quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
-    filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
-    xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
-    today_tag = datetime.now(KST).strftime("%Y%m%d")
-    filename = f"MLCC_Quotes_{today_tag}.xlsx"
-    return StreamingResponse(
-        io.BytesIO(xlsx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-async def calculate_quote_metrics(
-    purchase_curr: str,
-    purchase_amt: float,
-    sales_curr: str,
-    sales_amt: float,
-    overhead_pct: float,
-    custom_purchase_rate: Optional[float] = None,
-):
-    rates = await get_current_rate_dict()
-    usd_krw = rates["USD_KRW"]
-    jpy100_krw = rates["JPY100_KRW"]
-    market_usd_jpy = rates["USD_JPY"] or DEFAULT_USD_JPY
-
-    p_curr = purchase_curr.upper()
-    s_curr = sales_curr.upper()
-
-    if custom_purchase_rate and custom_purchase_rate > 0:
-        active_rate = custom_purchase_rate
-    else:
-        active_rate = market_usd_jpy if p_curr == "JPY" else 1.0
-
-    if p_curr == "JPY":
-        purchase_usd = purchase_amt / active_rate if active_rate else 0.0
-        purchase_krw = purchase_usd * usd_krw
-    elif p_curr == "USD":
-        purchase_usd = purchase_amt * active_rate
-        purchase_krw = purchase_usd * usd_krw
-    else:
-        purchase_krw = purchase_amt * active_rate
-        purchase_usd = purchase_krw / usd_krw if usd_krw else 0.0
-
-    jpy_per_krw_unit = (jpy100_krw / 100.0) if jpy100_krw else (usd_krw / market_usd_jpy if market_usd_jpy else 9.0)
-
-    if s_curr == "USD":
-        sales_usd = sales_amt
-        sales_krw = sales_amt * usd_krw
-    elif s_curr == "JPY":
-        sales_krw = sales_amt * jpy_per_krw_unit
-        sales_usd = sales_krw / usd_krw if usd_krw else 0.0
-    else:
-        sales_krw = sales_amt
-        sales_usd = sales_amt / usd_krw if usd_krw else 0.0
-
-    overhead_krw = purchase_krw * (overhead_pct / 100.0)
-    total_cost_krw = purchase_krw + overhead_krw
-
-    overhead_usd = purchase_usd * (overhead_pct / 100.0)
-    total_cost_usd = purchase_usd + overhead_usd
-
-    total_cost_jpy = (total_cost_krw / jpy_per_krw_unit) if jpy_per_krw_unit else 0.0
-    net_profit_jpy_val = (sales_amt - total_cost_jpy) if s_curr == "JPY" else ((sales_krw - total_cost_krw) / jpy_per_krw_unit if jpy_per_krw_unit else 0.0)
-
-    if s_curr == "KRW":
-        net_profit_main = sales_krw - total_cost_krw
-        margin_rate = (net_profit_main / sales_krw * 100.0) if sales_krw > 0 else 0.0
-        calc_basis = "원화(KRW) 기준"
-    elif s_curr == "JPY":
-        net_profit_main = net_profit_jpy_val
-        margin_rate = (net_profit_main / sales_amt * 100.0) if sales_amt > 0 else 0.0
-        calc_basis = "엔화(JPY) 매출 기준"
-    else:
-        net_profit_main = sales_usd - total_cost_usd
-        margin_rate = (net_profit_main / sales_usd * 100.0) if sales_usd > 0 else 0.0
-        calc_basis = "달러(USD) 환산 기준"
-
-    def format_by_currency(amt: float, curr: str) -> str:
-        curr = curr.upper()
-        if curr == "JPY":
-            return fmt_num(amt, 3)
-        elif curr == "USD":
-            return fmt_num(amt, 6)
-        else:
-            return fmt_num(amt, 2)
-
-    rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 3)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
-
-    return {
-        "purchase_krw": fmt_num(purchase_krw, 2),
-        "purchase_usd": fmt_num(purchase_usd, 6),
-        "sales_krw": fmt_num(sales_krw, 2),
-        "sales_usd": fmt_num(sales_usd, 6),
-        "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
-        "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
-        "net_profit_jpy": fmt_num(net_profit_jpy_val, 3),
-        "net_profit_main_raw": net_profit_main,
-        "margin_rate": fmt_num(margin_rate, 2),
-        "margin_rate_raw": round(margin_rate, 2),
-        "calc_basis": calc_basis,
-        "purchase_formatted": format_by_currency(purchase_amt, p_curr),
-        "sales_formatted": format_by_currency(sales_amt, s_curr),
-        "applied_rates": rate_desc,
-        "usd_krw_rate": fmt_num(usd_krw, 2),
-        "usd_jpy_rate": fmt_num(market_usd_jpy, 3),
-        "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
-    }
-
-
-@app.post("/api/quotes/preview")
-async def preview_quote(req: QuotePreviewRequest):
-    metrics = await calculate_quote_metrics(
-        req.purchase_currency, req.purchase_amount,
-        req.sales_currency, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
-    )
-    return {"status": "success", "metrics": metrics}
-
-
-@app.post("/api/quotes")
-async def create_quote(req: QuoteRequest):
-    purchase_curr = req.purchase_currency.upper()
-    sales_curr = req.sales_currency.upper()
-
-    metrics = await calculate_quote_metrics(
-        purchase_curr, req.purchase_amount,
-        sales_curr, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
-    )
-
-    quote_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
-    if str(quote_id) in DELETED_QUOTE_IDS:
-        DELETED_QUOTE_IDS.discard(str(quote_id))
-        _save_deleted_ids(DELETED_QUOTE_IDS)
-
-    new_quote = {
-        "id": quote_id,
-        "submission_date": req.submission_date,
-        "created_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-        "mlcc_type": req.mlcc_type.strip(),
-        "vendor": req.vendor.strip(),
-        "purchase_currency": purchase_curr,
-        "purchase_amount": req.purchase_amount,
-        "purchase_formatted": metrics["purchase_formatted"],
-        "purchase_rate": req.purchase_rate,
-        "rate_mode": req.rate_mode,
-        "purchase_krw": metrics["purchase_krw"],
-        "purchase_usd": metrics["purchase_usd"],
-        "sales_currency": sales_curr,
-        "sales_amount": req.sales_amount,
-        "sales_formatted": metrics["sales_formatted"],
-        "sales_krw": metrics["sales_krw"],
-        "sales_usd": metrics["sales_usd"],
-        "overhead_pct": fmt_num(req.overhead_pct, 2),
-        "net_profit_krw": metrics["net_profit_krw"],
-        "net_profit_usd": metrics["net_profit_usd"],
-        "net_profit_jpy": metrics["net_profit_jpy"],
-        "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": req.applied_rates or metrics["applied_rates"],
-        "created_seq": req.created_seq,
-        "notes": req.notes or ""
-    }
-
-    quotes = load_quotes()
-    quotes = [q for q in quotes if str(q.get("id")) != str(quote_id)]
-    quotes.append(new_quote)
-    save_quotes(quotes)
-
-    github_pushed = await github_push_quotes(
-        quotes,
-        f"feat(quotes): add {req.mlcc_type} ({req.vendor})"
-    )
-
-    return {
-        "status": "success",
-        "quote": new_quote,
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
-    }
-
-
-class QuoteUpdateRequest(BaseModel):
-    submission_date: str
-    mlcc_type: str
-    vendor: str
-    purchase_currency: str
-    purchase_amount: float
-    purchase_rate: Optional[float] = None
-    rate_mode: Optional[str] = None
-    sales_currency: str
-    sales_amount: float
-    overhead_pct: float
-    applied_rates: Optional[str] = None
-    notes: Optional[str] = ""
-
-
-@app.put("/api/quotes/{quote_id}")
-async def update_quote(quote_id: str, req: QuoteUpdateRequest):
-    quotes = load_quotes()
-    idx = next((i for i, q in enumerate(quotes) if str(q.get("id")) == str(quote_id)), None)
-    if idx is None:
-        raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
-
-    purchase_curr = req.purchase_currency.upper()
-    sales_curr = req.sales_currency.upper()
-
-    metrics = await calculate_quote_metrics(
-        purchase_curr, req.purchase_amount,
-        sales_curr, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
-    )
-
-    quotes[idx].update({
-        "submission_date": req.submission_date,
-        "mlcc_type": req.mlcc_type.strip(),
-        "vendor": req.vendor.strip(),
-        "purchase_currency": purchase_curr,
-        "purchase_amount": req.purchase_amount,
-        "purchase_formatted": metrics["purchase_formatted"],
-        "purchase_rate": req.purchase_rate,
-        "rate_mode": req.rate_mode,
-        "purchase_krw": metrics["purchase_krw"],
-        "purchase_usd": metrics["purchase_usd"],
-        "sales_currency": sales_curr,
-        "sales_amount": req.sales_amount,
-        "sales_formatted": metrics["sales_formatted"],
-        "sales_krw": metrics["sales_krw"],
-        "sales_usd": metrics["sales_usd"],
-        "overhead_pct": fmt_num(req.overhead_pct, 2),
-        "net_profit_krw": metrics["net_profit_krw"],
-        "net_profit_usd": metrics["net_profit_usd"],
-        "net_profit_jpy": metrics["net_profit_jpy"],
-        "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": req.applied_rates or metrics["applied_rates"],
-        "notes": req.notes or "",
-        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    })
-
-    save_quotes(quotes)
-    github_pushed = await github_push_quotes(
-        quotes,
-        f"chore(quotes): update {req.mlcc_type} ({req.vendor})"
-    )
-
-    return {
-        "status": "success",
-        "quote": quotes[idx],
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
-    }
-
-
-@app.delete("/api/quotes/{quote_id}")
-async def delete_quote(quote_id: str):
-    quotes = load_quotes()
-    target = next((q for q in quotes if str(q.get("id")) == str(quote_id)), None)
-    new_quotes = [q for q in quotes if str(q.get("id")) != str(quote_id)]
-    if len(new_quotes) == len(quotes):
-        raise HTTPException(status_code=404, detail="해당 견적 내역을 찾을 수 없습니다.")
-    DELETED_QUOTE_IDS.add(str(quote_id))
-    _save_deleted_ids(DELETED_QUOTE_IDS)
-    save_quotes(new_quotes)
-
-    label = target.get("mlcc_type", quote_id) if target else quote_id
-    github_pushed = await github_push_quotes(
-        new_quotes,
-        f"chore(quotes): delete {label}"
-    )
-
-    return {
-        "status": "success",
-        "message": "견적 내역이 삭제되었습니다.",
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
-    }
-
-
-@app.get("/api/rates")
-async def get_rates(
-    end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD (기준일)"),
-    base: str = Query(default="KRW", min_length=3, max_length=3),
-):
-    base_currency = base.upper()
-    today = datetime.now(KST).date()
-    try:
-        target_end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
-    except ValueError:
-        raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
-
-    if target_end_date > today:
-        target_end_date = today
-
-    b_days = get_previous_business_days(target_end_date, count=3)
-    d1_date = b_days[0]
-    d2_date = b_days[1]
-    d3_date = b_days[2]
-
-    s_date = d2_date.isoformat()
-    e_date = d1_date.isoformat()
-
-    fetch_start = (d3_date - timedelta(days=10)).isoformat()
-    fetch_end = target_end_date.isoformat()
-
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-        fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
-
-        if not fx_series:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
-
-        target_iso = target_end_date.isoformat()
-        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
-
-        if end_date:
-            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-        else:
-            target_d1_str = d1_date.isoformat()
-            target_d2_str = d2_date.isoformat()
-            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-            d2_match = (
-                target_d2_str
-                if (target_d2_str in fx_series and target_d2_str != d1_match)
-                else next((d for d in prior_dates if d != d1_match), None)
-            )
-
-        d1_entry = fx_series.get(d1_match) if d1_match else None
-        d2_entry = fx_series.get(d2_match) if d2_match else None
-
-        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
-
-        usd_summary = None
-        if d1_usd_krw is not None:
-            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-            change_val = d1_usd_krw - ref_prev_krw
-            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-            sign = "+" if change_val > 0 else ""
-            usd_summary = {
-                "today_date": target_iso,
-                "d1_date": d1_match,
-                "d2_date": d2_match or d1_match,
-                "d1_rate": fmt_num(d1_usd_krw, 2),
-                "d2_rate": fmt_num(ref_prev_krw, 2),
-                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                "is_up": change_val > 0,
-                "is_down": change_val < 0,
-            }
-
-        usd_jpy_summary = await fetch_realtime_usd_jpy()
-        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-        target_items = [("D-1", d1_match), ("D-2", d2_match)]
-        rows = []
-
-        for gubun, d in target_items:
-            if not d or d not in fx_series:
-                continue
-
-            day_data = fx_series[d]
-            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-            usd_krw = day_data.get("usd_krw")
-            jpy_krw = day_data.get("jpy_krw")
-            jpy100_krw = day_data.get("jpy100_krw")
-            usd_jpy = day_data.get("usd_jpy")
-
-            row["usd_krw"] = fmt_num(usd_krw, 2)
-            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
-
-            rows.append(row)
-
-        if not end_date:
-            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-                "KRW=X", "FX_USDKRW", 2,
-                float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-                float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-            )
-            if live_usd_krw > 0:
-                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-                krw_sign = "+" if krw_diff > 0 else ""
-                if usd_summary is None:
-                    usd_summary = {
-                        "today_date": target_iso,
-                        "d1_date": d1_match or target_iso,
-                        "d2_date": d2_match or target_iso,
-                    }
-                usd_summary.update({
-                    "today_date": today.isoformat(),
-                    "d1_rate": fmt_num(live_usd_krw, 2),
-                    "d2_rate": fmt_num(live_prev_usd_krw, 2),
-                    "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-                    "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-                    "is_up": krw_diff > 0,
-                    "is_down": krw_diff < 0,
-                })
-
-        return {
-            "base": base_currency,
-            "rate_type": RATE_LABEL,
-            "reference_date": today.isoformat() if not end_date else target_iso,
-            "matched_date": d1_match,
-            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-            "start_date": s_date,
-            "end_date": e_date,
-            "count": len(rows),
-            "usd_summary": usd_summary,
-            "usd_jpy_summary": usd_jpy_summary,
-            "usd_jpy_rate": usd_jpy_summary["rate"],
-            "oil_summary": oil_summary,
-            "rows": rows,
-        }
-
-
-@app.post("/api/calculate-trade")
-async def calculate_trade(req: TradeRequest):
-    jpy_per_krw = await get_month_end_rate(req.purchase_date, "KRW", "JPY")
-    applied_jpy100_rate = round((1.0 / jpy_per_krw) * 100, 2)
-
-    total_jpy_purchase = req.jpy_total_price
-    krw_purchase = total_jpy_purchase * (applied_jpy100_rate / 100.0)
-
-    usd_per_krw = await get_month_end_rate(req.sales_date, "KRW", "USD")
-    applied_usd_rate = round(1.0 / usd_per_krw, 2)
-
-    total_usd_sales = req.usd_total_price
-    krw_sales = total_usd_sales * applied_usd_rate
-
-    other_expenses = req.other_expenses_krw or 0.0
-    net_profit = krw_sales - krw_purchase - other_expenses
-    margin_rate = (net_profit / krw_sales * 100.0) if krw_sales > 0 else 0.0
-
-    return {
-        "rate_type": req.rate_type or RATE_LABEL,
-        "purchase_date": req.purchase_date,
-        "sales_date": req.sales_date,
-        "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
-        "applied_usd_rate": fmt_num(applied_usd_rate, 2),
-        "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),
-        "krw_purchase": fmt_num(krw_purchase, 2),
-        "total_usd_sales": fmt_num(total_usd_sales, 6),
-        "krw_sales": fmt_num(krw_sales, 2),
-        "other_expenses": fmt_num(other_expenses, 2),
-        "net_profit": fmt_num(net_profit, 2),
-        "net_profit_raw": round(net_profit, 2),
-        "margin_rate": fmt_num(margin_rate, 2),
-    }
-
-
-# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중 · 일봉+주봉 MA 듀얼 분석) ====================
 
 @app.get("/api/stocks/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
@@ -2459,7 +1012,7 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
                 x for x in wl
                 if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
             ]
-        return {"status": "ok", "results": hits[:15]}
+        return {"status": "ok", "program_id": PROGRAM_ID, "results": hits[:15]}
 
 
 @app.get("/api/stocks/candles")
@@ -2471,7 +1024,7 @@ async def get_korean_stock_candles_endpoint(
     sym = normalize_kr_symbol(symbol)
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
         data = await fetch_yahoo_candles(sym, interval, range_str, client)
-        return {"status": "ok", "symbol": sym, **data}
+        return {"status": "ok", "program_id": PROGRAM_ID, "symbol": sym, **data}
 
 
 @app.get("/api/stocks/watchlist")
@@ -2479,6 +1032,7 @@ async def get_stocks_watchlist():
     wl = load_stock_watchlist()
     return {
         "status": "ok",
+        "program_id": PROGRAM_ID,
         "count": len(wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
         "watchlist": wl,
@@ -2506,10 +1060,11 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         await github_push_json_file(
             GITHUB_STOCK_WATCHLIST_PATH,
             updated,
-            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+            f"feat(stocks:{PROGRAM_ID}): add watchlist {info['name']} ({info['symbol']})",
         )
         return {
             "status": "success",
+            "program_id": PROGRAM_ID,
             "stock": info,
             "count": len(updated),
             "max_limit": MAX_WATCHLIST_STOCKS,
@@ -2525,10 +1080,11 @@ async def remove_stock_from_watchlist(symbol: str):
     await github_push_json_file(
         GITHUB_STOCK_WATCHLIST_PATH,
         wl,
-        f"chore(stocks): remove watchlist {sym}",
+        f"chore(stocks:{PROGRAM_ID}): remove watchlist {sym}",
     )
     return {
         "status": "success",
+        "program_id": PROGRAM_ID,
         "count": len(wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
         "watchlist": wl,
@@ -2558,6 +1114,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
     if not watchlist:
         return {
             "status": "success",
+            "program_id": PROGRAM_ID,
             "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
             "total_pool": 0,
             "max_limit": MAX_WATCHLIST_STOCKS,
@@ -2611,6 +1168,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
 
     return {
         "status": "success",
+        "program_id": PROGRAM_ID,
         "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
         "total_pool": len(watchlist),
         "max_limit": MAX_WATCHLIST_STOCKS,
@@ -2671,6 +1229,7 @@ async def analyze_korean_stock_detail(
 
             return {
                 "status": "success",
+                "program_id": PROGRAM_ID,
                 "stock": info,
                 "daily": daily_analysis,
                 "weekly": weekly_analysis,
@@ -2749,11 +1308,12 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
     github_pushed = await github_push_json_file(
         GITHUB_STOCK_LEARNING_PATH,
         model,
-        f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
+        f"chore(stocks-ai:{PROGRAM_ID}): learn weekly channel weights for {sym_entry['name']} ({sym})",
     )
 
     return {
         "status": "success",
+        "program_id": PROGRAM_ID,
         "github_pushed": github_pushed,
         "learning_state": {
             "global": model["global_params"],
@@ -2765,32 +1325,21 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
 
 @app.on_event("startup")
 async def on_startup():
-    local_quotes = load_quotes(persist_if_missing=True)
+    if not os.path.exists(STOCK_WATCHLIST_FILE):
+        save_stock_watchlist(DEFAULT_FOCUS10_LIST)
     if GITHUB_SYNC_STATE["enabled"]:
-        remote_quotes, _ = await github_pull_quotes()
-        if remote_quotes is not None:
-            merged = _merge_quote_lists(local_quotes, remote_quotes)
-            if DELETED_QUOTE_IDS:
-                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
-            if len(merged) != len(remote_quotes):
-                await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
-
-    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-    if isinstance(remote_wl, list) and remote_wl:
-        if os.path.exists(STOCK_WATCHLIST_FILE):
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
             local_wl = load_stock_watchlist()
             merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
-        else:
-            merged_wl = _normalize_watchlist_items(remote_wl)
-        save_stock_watchlist(merged_wl)
+            save_stock_watchlist(merged_wl)
 
-    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-    if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-        save_stock_learning(remote_learn)
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+            save_stock_learning(remote_learn)
 
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.environ.get("PORT", 8000))
+    port = int(os.environ.get("PORT", 8001))
     uvicorn.run("app:app", host="0.0.0.0", port=port)
