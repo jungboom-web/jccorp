@@ -27,11 +27,11 @@ except ImportError:
 app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+CORSMiddleware,
+allow_origins=["*"],
+allow_credentials=True,
+allow_methods=["*"],
+allow_headers=["*"],
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -68,94 +68,94 @@ GITHUB_STOCK_WATCHLIST_PATH = (os.environ.get("GITHUB_STOCK_WATCHLIST_PATH") or 
 GITHUB_STOCK_LEARNING_PATH = (os.environ.get("GITHUB_STOCK_LEARNING_PATH") or "stock_trend_learning.json").strip().lstrip("/")
 
 GITHUB_SYNC_STATE = {
-    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
-    "repo": GITHUB_REPO or None,
-    "branch": GITHUB_BRANCH,
-    "path": GITHUB_QUOTES_PATH,
-    "last_pull_at": None,
-    "last_pull_ok": None,
-    "last_push_at": None,
-    "last_push_ok": None,
-    "last_error": None,
-    "last_sha": None,
+"enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+"repo": GITHUB_REPO or None,
+"branch": GITHUB_BRANCH,
+"path": GITHUB_QUOTES_PATH,
+"last_pull_at": None,
+"last_pull_ok": None,
+"last_push_at": None,
+"last_push_ok": None,
+"last_error": None,
+"last_sha": None,
 }
 
 STOCK_LEARNING_SYNC_STATE = {
-    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
-    "repo": GITHUB_REPO or None,
-    "branch": GITHUB_BRANCH,
-    "path": GITHUB_STOCK_LEARNING_PATH,
-    "last_pull_at": None,
-    "last_pull_ok": None,
-    "last_push_at": None,
-    "last_push_ok": None,
-    "last_error": None,
+"enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+"repo": GITHUB_REPO or None,
+"branch": GITHUB_BRANCH,
+"path": GITHUB_STOCK_LEARNING_PATH,
+"last_pull_at": None,
+"last_pull_ok": None,
+"last_push_at": None,
+"last_push_ok": None,
+"last_error": None,
 }
 
 DEFAULT_SEED_QUOTES = [
-    {
-        "id": "20261203090000000001",
-        "submission_date": "2026-12-03",
-        "created_at": "2026-12-03 09:00:00",
-        "mlcc_type": "GRM033C80J105ME05D",
-        "vendor": "삼호테크",
-        "purchase_currency": "JPY",
-        "purchase_amount": 1.0,
-        "purchase_formatted": "1.000",
-        "purchase_krw": "8.22",
-        "purchase_usd": "0.006197",
-        "sales_currency": "KRW",
-        "sales_amount": 30.0,
-        "sales_formatted": "30.00",
-        "sales_krw": "30.00",
-        "sales_usd": "0.022599",
-        "overhead_pct": "3.00",
-        "net_profit_krw": "21.53",
-        "net_profit_usd": "0.016220",
-        "margin_rate": "71.76",
-        "calc_basis": "원화(KRW) 기준",
-        "applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
-        "notes": ""
-    }
+{
+"id": "20261203090000000001",
+"submission_date": "2026-12-03",
+"created_at": "2026-12-03 09:00:00",
+"mlcc_type": "GRM033C80J105ME05D",
+"vendor": "삼호테크",
+"purchase_currency": "JPY",
+"purchase_amount": 1.0,
+"purchase_formatted": "1.000",
+"purchase_krw": "8.22",
+"purchase_usd": "0.006197",
+"sales_currency": "KRW",
+"sales_amount": 30.0,
+"sales_formatted": "30.00",
+"sales_krw": "30.00",
+"sales_usd": "0.022599",
+"overhead_pct": "3.00",
+"net_profit_krw": "21.53",
+"net_profit_usd": "0.016220",
+"margin_rate": "71.76",
+"calc_basis": "원화(KRW) 기준",
+"applied_rates": "1 USD = 161.36 JPY (1 USD = 1,327.39 KRW)",
+"notes": ""
+}
 ]
 
 DEFAULT_LEARNING_MODEL = {
-    "version": "2.0",
-    "global_params": {
-        "lookback_weeks": 52,
-        "upper_mult": 1.00,
-        "lower_mult": 1.00,
-        "slope_bias": 0.00,
-        "anchor_shift_pct": 0.00,
-        "pivot_weight": 0.65,
-        "feedback_count": 0,
-        "updated_at": None,
-    },
-    "regime_profiles": {},
-    "sector_profiles": {},
-    "symbols": {},
-    "history": [],
+"version": "2.0",
+"global_params": {
+"lookback_weeks": 52,
+"upper_mult": 1.00,
+"lower_mult": 1.00,
+"slope_bias": 0.00,
+"anchor_shift_pct": 0.00,
+"pivot_weight": 0.65,
+"feedback_count": 0,
+"updated_at": None,
+},
+"regime_profiles": {},
+"sector_profiles": {},
+"symbols": {},
+"history": [],
 }
 
 YAHOO_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "application/json, text/plain, */*",
-    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+"Accept": "application/json, text/plain, */*",
+"Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 NAVER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Referer": "https://finance.naver.com/",
-    "Accept": "application/json, text/plain, */*",
+"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+"Referer": "https://finance.naver.com/",
+"Accept": "application/json, text/plain, */*",
 }
 
 
 def _quote_sort_key(item: dict) -> tuple:
     return (
-        str(item.get("submission_date") or ""),
-        int(item.get("created_seq") or 0),
-        str(item.get("created_at") or ""),
-        str(item.get("id") or ""),
+    str(item.get("submission_date") or ""),
+    int(item.get("created_seq") or 0),
+    str(item.get("created_at") or ""),
+    str(item.get("id") or ""),
     )
 
 
@@ -167,7 +167,7 @@ def _load_deleted_ids() -> set[str]:
                 if isinstance(data, list):
                     return {str(x) for x in data if x}
         except Exception:
-            pass
+                    pass
     return set()
 
 
@@ -187,10 +187,10 @@ DELETED_QUOTE_IDS: set[str] = _load_deleted_ids()
 
 def _github_headers() -> dict:
     return {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "JCCorp-MLCC-Dashboard-Sync",
+    "Authorization": f"Bearer {GITHUB_TOKEN}",
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "JCCorp-MLCC-Dashboard-Sync",
     }
 
 
@@ -206,12 +206,12 @@ def _github_contents_url() -> str:
 async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
     if not (GITHUB_TOKEN and GITHUB_REPO):
         return None, None
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+            _github_contents_url_for(repo_path),
+            headers=_github_headers(),
+            params={"ref": GITHUB_BRANCH},
             )
             if resp.status_code != 200:
                 return None, None
@@ -220,8 +220,8 @@ async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional
             raw_b64 = body.get("content", "")
             decoded = base64.b64decode(raw_b64).decode("utf-8")
             return json.loads(decoded), sha
-    except Exception:
-        return None, None
+        except Exception:
+            return None, None
 
 
 async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: str) -> bool:
@@ -233,29 +233,29 @@ async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: s
         async with httpx.AsyncClient(timeout=12.0) as client:
             sha = None
             get_resp = await client.get(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
+            _github_contents_url_for(repo_path),
+            headers=_github_headers(),
+            params={"ref": GITHUB_BRANCH},
             )
             if get_resp.status_code == 200:
                 sha = get_resp.json().get("sha")
 
             put_body = {
-                "message": commit_message,
-                "content": encoded_b64,
-                "branch": GITHUB_BRANCH,
+            "message": commit_message,
+            "content": encoded_b64,
+            "branch": GITHUB_BRANCH,
             }
             if sha:
                 put_body["sha"] = sha
 
             put_resp = await client.put(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                json=put_body,
+            _github_contents_url_for(repo_path),
+            headers=_github_headers(),
+            json=put_body,
             )
             return put_resp.status_code in (200, 201)
     except Exception:
-        return False
+            return False
 
 
 async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
@@ -265,24 +265,24 @@ async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
-                _github_contents_url(),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
+            _github_contents_url(),
+            headers=_github_headers(),
+            params={"ref": GITHUB_BRANCH},
             )
             if resp.status_code == 404:
                 GITHUB_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "last_error": None,
-                    "last_sha": None,
+                "last_pull_at": now_str,
+                "last_pull_ok": True,
+                "last_error": None,
+                "last_sha": None,
                 })
                 return [], None
-            if resp.status_code != 200:
-                err_msg = f"GitHub PULL 실패 ({resp.status_code}): {resp.text[:180]}"
+                if resp.status_code != 200:
+                    err_msg = f"GitHub PULL 실패 ({resp.status_code}): {resp.text[:180]}"
                 GITHUB_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": False,
-                    "last_error": err_msg,
+                "last_pull_at": now_str,
+                "last_pull_ok": False,
+                "last_error": err_msg,
                 })
                 return None, None
 
@@ -294,20 +294,20 @@ async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
             if not isinstance(data, list):
                 data = []
 
-            GITHUB_SYNC_STATE.update({
+                GITHUB_SYNC_STATE.update({
                 "last_pull_at": now_str,
                 "last_pull_ok": True,
                 "last_error": None,
                 "last_sha": sha,
-            })
+                })
             return data, sha
     except Exception as e:
-        GITHUB_SYNC_STATE.update({
+            GITHUB_SYNC_STATE.update({
             "last_pull_at": now_str,
             "last_pull_ok": False,
             "last_error": f"GitHub PULL 예외: {str(e)}",
-        })
-        return None, None
+            })
+            return None, None
 
 
 async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] = None) -> bool:
@@ -322,9 +322,9 @@ async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] =
         async with httpx.AsyncClient(timeout=12.0) as client:
             sha = GITHUB_SYNC_STATE.get("last_sha")
             get_resp = await client.get(
-                _github_contents_url(),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
+            _github_contents_url(),
+            headers=_github_headers(),
+            params={"ref": GITHUB_BRANCH},
             )
             if get_resp.status_code == 200:
                 sha = get_resp.json().get("sha")
@@ -332,42 +332,42 @@ async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] =
                 sha = None
 
             put_body = {
-                "message": msg,
-                "content": encoded_b64,
-                "branch": GITHUB_BRANCH,
+            "message": msg,
+            "content": encoded_b64,
+            "branch": GITHUB_BRANCH,
             }
             if sha:
                 put_body["sha"] = sha
 
             put_resp = await client.put(
-                _github_contents_url(),
-                headers=_github_headers(),
-                json=put_body,
+            _github_contents_url(),
+            headers=_github_headers(),
+            json=put_body,
             )
             if put_resp.status_code in (200, 201):
                 new_sha = (put_resp.json().get("content") or {}).get("sha")
                 GITHUB_SYNC_STATE.update({
-                    "last_push_at": now_str,
-                    "last_push_ok": True,
-                    "last_error": None,
-                    "last_sha": new_sha or sha,
+                "last_push_at": now_str,
+                "last_push_ok": True,
+                "last_error": None,
+                "last_sha": new_sha or sha,
                 })
                 return True
 
             err_msg = f"GitHub PUSH 실패 ({put_resp.status_code}): {put_resp.text[:180]}"
             GITHUB_SYNC_STATE.update({
-                "last_push_at": now_str,
-                "last_push_ok": False,
-                "last_error": err_msg,
+            "last_push_at": now_str,
+            "last_push_ok": False,
+            "last_error": err_msg,
             })
             return False
     except Exception as e:
-        GITHUB_SYNC_STATE.update({
+            GITHUB_SYNC_STATE.update({
             "last_push_at": now_str,
             "last_push_ok": False,
             "last_error": f"GitHub PUSH 예외: {str(e)}",
-        })
-        return False
+            })
+            return False
 
 
 def _read_json_quotes(path: str) -> List[dict]:
@@ -378,7 +378,7 @@ def _read_json_quotes(path: str) -> List[dict]:
                 if isinstance(data, list):
                     return data
         except Exception:
-            pass
+                    pass
     return []
 
 
@@ -440,11 +440,11 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
 
         if raw_type not in stats_by_type:
             stats_by_type[raw_type] = {
-                "mlcc_type": raw_type,
-                "count": 1,
-                "latest_date": sub_date,
-                "latest_vendor": vendor,
-                "vendors": [vendor] if vendor else [],
+            "mlcc_type": raw_type,
+            "count": 1,
+            "latest_date": sub_date,
+            "latest_vendor": vendor,
+            "vendors": [vendor] if vendor else [],
             }
         else:
             entry = stats_by_type[raw_type]
@@ -453,16 +453,16 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-                if vendor:
-                    entry["latest_vendor"] = vendor
+            if vendor:
+                entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
         result = [
-            r for r in result
-            if needle in r["mlcc_type"].lower()
-            or needle in r["latest_vendor"].lower()
-            or any(needle in v.lower() for v in r["vendors"])
+        r for r in result
+        if needle in r["mlcc_type"].lower()
+        or needle in r["latest_vendor"].lower()
+        or any(needle in v.lower() for v in r["vendors"])
         ]
     return result
 
@@ -541,9 +541,9 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     ws.row_dimensions[2].height = 22
 
     headers = [
-        "No.", "제출일자", "MLCC 종류 (Part No.)", "업체명", "적용 환율",
-        "매입통화", "매입금액", "매입 원화환산(KRW)", "부대비(%)",
-        "매출통화", "매출금액", "매출 원화환산(KRW)", "정산 이익금액(기준)", "매출이익률(%)",
+    "No.", "제출일자", "MLCC 종류 (Part No.)", "업체명", "적용 환율",
+    "매입통화", "매입금액", "매입 원화환산(KRW)", "부대비(%)",
+    "매출통화", "매출금액", "매출 원화환산(KRW)", "정산 이익금액(기준)", "매출이익률(%)",
     ]
     header_row = 4
     ws.row_dimensions[header_row].height = 26
@@ -578,10 +578,10 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         else:
             rate_str = str(q.get("applied_rates") or "")
 
-        if s_curr == "KRW":
-            profit_val = _to_float_safe(q.get("net_profit_krw"))
+            if s_curr == "KRW":
+                profit_val = _to_float_safe(q.get("net_profit_krw"))
             profit_fmt = '#,##0.00" 원"'
-        elif s_curr == "JPY":
+elif s_curr == "JPY":
             if q.get("net_profit_jpy") is not None:
                 profit_val = _to_float_safe(q.get("net_profit_jpy"))
             else:
@@ -595,9 +595,9 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         s_fmt = "#,##0.000" if s_curr == "JPY" else ("#,##0.000000" if s_curr == "USD" else "#,##0.00")
 
         row_values = [
-            idx, str(q.get("submission_date") or ""), str(q.get("mlcc_type") or ""),
-            str(q.get("vendor") or ""), rate_str, p_curr, p_amt, p_krw, overhead_pct,
-            s_curr, s_amt, s_krw, profit_val, margin_rate,
+        idx, str(q.get("submission_date") or ""), str(q.get("mlcc_type") or ""),
+        str(q.get("vendor") or ""), rate_str, p_curr, p_amt, p_krw, overhead_pct,
+        s_curr, s_amt, s_krw, profit_val, margin_rate,
         ]
 
         is_even = (idx % 2 == 0)
@@ -614,7 +614,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
                 cell.alignment = Alignment(horizontal="left", vertical="center")
                 if c_idx == 3:
                     cell.font = bold_font
-            else:
+                else:
                 cell.alignment = Alignment(horizontal="right", vertical="center")
 
         ws.cell(row=r, column=7).number_format = p_fmt
@@ -656,8 +656,8 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         ws.cell(row=total_row, column=14).alignment = Alignment(horizontal="right", vertical="center")
 
     col_widths = {
-        1: 7, 2: 14, 3: 25, 4: 18, 5: 26, 6: 10, 7: 16,
-        8: 18, 9: 12, 10: 10, 11: 16, 12: 18, 13: 19, 14: 14,
+    1: 7, 2: 14, 3: 25, 4: 18, 5: 26, 6: 10, 7: 16,
+    8: 18, 9: 12, 10: 10, 11: 16, 12: 18, 13: 19, 14: 14,
     }
     for col_idx, width in col_widths.items():
         ws.column_dimensions[get_column_letter(col_idx)].width = width
@@ -675,16 +675,16 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
 # ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진 + 누적 학습자료 통합) ====================
 
 DEFAULT_FOCUS10_LIST = [
-    {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
-    {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
-    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
-    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
-    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
-    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
-    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
-    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
-    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
-    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
+{"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
+{"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
+{"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
+{"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
+{"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
+{"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
+{"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+{"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
+{"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
+{"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
 ]
 
 
@@ -695,12 +695,12 @@ def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
             sym = str(s["symbol"]).strip().upper()
             if sym not in dedup and len(dedup) < MAX_WATCHLIST_STOCKS:
                 dedup[sym] = {
-                    "symbol": sym,
-                    "code": sym.split(".")[0],
-                    "name": str(s.get("name") or sym.split(".")[0]).strip(),
-                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                    "sector": str(s.get("sector") or "지정종목").strip(),
-                    "custom": True,
+                "symbol": sym,
+                "code": sym.split(".")[0],
+                "name": str(s.get("name") or sym.split(".")[0]).strip(),
+                "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                "sector": str(s.get("sector") or "지정종목").strip(),
+                "custom": True,
                 }
     return list(dedup.values())
 
@@ -713,8 +713,8 @@ def load_stock_watchlist() -> List[dict]:
                 data = json.load(f)
                 if isinstance(data, list) and data:
                     items = data
-        except Exception:
-            pass
+                except Exception:
+                    pass
 
     if not items:
         items = [dict(x) for x in DEFAULT_FOCUS10_LIST]
@@ -730,7 +730,7 @@ def save_stock_watchlist(watchlist: List[dict]) -> None:
             os.makedirs(parent, exist_ok=True)
         with open(STOCK_WATCHLIST_FILE, "w", encoding="utf-8") as f:
             json.dump(trimmed, f, ensure_ascii=False, indent=2)
-    except Exception as e:
+        except Exception as e:
         print(f"Stock watchlist save warning: {e}")
 
 
@@ -741,20 +741,20 @@ def _read_single_learning_file(path: str) -> Optional[dict]:
                 data = json.load(f)
                 if isinstance(data, dict):
                     return data
-        except Exception:
-            pass
-    return None
+                except Exception:
+                    pass
+                    return None
 
 
 def _recompute_learning_corpus_aggregates(model: dict) -> dict:
     """
-    누적된 전체 학습 이력(history)과 종목별 보정값(symbols)을 모아서
-    1) 전체 글로벌 파라미터(global_params) 시간가중 집계
-    2) 추세 레짐별(상승/하락/횡보) 학습 프로파일(regime_profiles)
-    3) 섹터별(반도체/바이오/자동차 등) 학습 프로파일(sector_profiles)
-    4) 종목별 누적 가중 평균(symbols)
-    을 자동 재구성하여 지속적 추세분석 학습자료로 활용합니다.
-    """
+ 누적된 전체 학습 이력(history)과 종목별 보정값(symbols)을 모아서
+ 1) 전체 글로벌 파라미터(global_params) 시간가중 집계
+ 2) 추세 레짐별(상승/하락/횡보) 학습 프로파일(regime_profiles)
+ 3) 섹터별(반도체/바이오/자동차 등) 학습 프로파일(sector_profiles)
+ 4) 종목별 누적 가중 평균(symbols)
+ 을 자동 재구성하여 지속적 추세분석 학습자료로 활용합니다.
+ """
     history = model.get("history") or []
     symbols_map = model.get("symbols") or {}
     g = model.setdefault("global_params", dict(DEFAULT_LEARNING_MODEL["global_params"]))
@@ -762,7 +762,7 @@ def _recompute_learning_corpus_aggregates(model: dict) -> dict:
     if not history and not symbols_map:
         model["regime_profiles"] = {}
         model["sector_profiles"] = {}
-        return model
+    return model
 
     # Deduplicate history entries by (timestamp, symbol, upper_mult, lower_mult, slope_bias, lookback_weeks)
     seen_keys = set()
@@ -770,91 +770,91 @@ def _recompute_learning_corpus_aggregates(model: dict) -> dict:
     for h in history:
         if not isinstance(h, dict) or not h.get("symbol"):
             continue
-        k = (
+            k = (
             str(h.get("timestamp") or ""),
             str(h.get("symbol") or "").upper(),
             round(float(h.get("upper_mult", 1.0)), 4),
             round(float(h.get("lower_mult", 1.0)), 4),
             round(float(h.get("slope_bias", 0.0)), 4),
             int(h.get("lookback_weeks", 52)),
-        )
-        if k not in seen_keys:
-            seen_keys.add(k)
-            dedup_history.append(h)
+            )
+            if k not in seen_keys:
+                seen_keys.add(k)
+                dedup_history.append(h)
 
-    dedup_history.sort(key=lambda x: str(x.get("timestamp") or ""))
-    dedup_history = dedup_history[-500:]
-    model["history"] = dedup_history
+                dedup_history.sort(key=lambda x: str(x.get("timestamp") or ""))
+                dedup_history = dedup_history[-500:]
+                model["history"] = dedup_history
 
-    # Recency-weighted global aggregation across all accumulated learning records
-    if dedup_history:
-        total_w = 0.0
-        sum_lb = 0.0
-        sum_um = 0.0
-        sum_lm = 0.0
-        sum_sb = 0.0
-        sum_as = 0.0
-        n_h = len(dedup_history)
-        for idx, h in enumerate(dedup_history):
-            # Newer feedback carries higher weight (0.5 -> 1.5)
-            w = 0.5 + (idx / max(1, n_h - 1)) if n_h > 1 else 1.0
-            total_w += w
-            sum_lb += float(h.get("lookback_weeks", 52)) * w
-            sum_um += float(h.get("upper_mult", 1.0)) * w
-            sum_lm += float(h.get("lower_mult", 1.0)) * w
-            sum_sb += float(h.get("slope_bias", 0.0)) * w
-            sum_as += float(h.get("anchor_shift_pct", 0.0)) * w
+                # Recency-weighted global aggregation across all accumulated learning records
+                if dedup_history:
+                    total_w = 0.0
+                    sum_lb = 0.0
+                    sum_um = 0.0
+                    sum_lm = 0.0
+                    sum_sb = 0.0
+                    sum_as = 0.0
+                    n_h = len(dedup_history)
+                    for idx, h in enumerate(dedup_history):
+                        # Newer feedback carries higher weight (0.5 -> 1.5)
+                        w = 0.5 + (idx / max(1, n_h - 1)) if n_h > 1 else 1.0
+                        total_w += w
+                        sum_lb += float(h.get("lookback_weeks", 52)) * w
+                        sum_um += float(h.get("upper_mult", 1.0)) * w
+                        sum_lm += float(h.get("lower_mult", 1.0)) * w
+                        sum_sb += float(h.get("slope_bias", 0.0)) * w
+                        sum_as += float(h.get("anchor_shift_pct", 0.0)) * w
 
-        g["lookback_weeks"] = int(round(sum_lb / total_w))
-        g["upper_mult"] = round(sum_um / total_w, 4)
-        g["lower_mult"] = round(sum_lm / total_w, 4)
-        g["slope_bias"] = round(sum_sb / total_w, 4)
-        g["anchor_shift_pct"] = round(sum_as / total_w, 3)
-        g["feedback_count"] = max(int(g.get("feedback_count") or 0), n_h)
-        g["updated_at"] = dedup_history[-1].get("timestamp") or g.get("updated_at")
+                        g["lookback_weeks"] = int(round(sum_lb / total_w))
+                        g["upper_mult"] = round(sum_um / total_w, 4)
+                        g["lower_mult"] = round(sum_lm / total_w, 4)
+                        g["slope_bias"] = round(sum_sb / total_w, 4)
+                        g["anchor_shift_pct"] = round(sum_as / total_w, 3)
+                        g["feedback_count"] = max(int(g.get("feedback_count") or 0), n_h)
+                        g["updated_at"] = dedup_history[-1].get("timestamp") or g.get("updated_at")
 
-    # Aggregate by trend regime (uptrend / downtrend / sideways)
-    regime_buckets: Dict[str, List[dict]] = {}
-    sector_buckets: Dict[str, List[dict]] = {}
-    wl_sector_map = {x["symbol"]: x.get("sector", "지정종목") for x in load_stock_watchlist()}
+                        # Aggregate by trend regime (uptrend / downtrend / sideways)
+                        regime_buckets: Dict[str, List[dict]] = {}
+                        sector_buckets: Dict[str, List[dict]] = {}
+                        wl_sector_map = {x["symbol"]: x.get("sector", "지정종목") for x in load_stock_watchlist()}
 
-    for h in dedup_history:
-        reg = str(h.get("regime") or "").strip()
-        if not reg:
-            sb_val = float(h.get("slope_bias", 0.0))
-            reg = "uptrend" if sb_val > 0.05 else ("downtrend" if sb_val < -0.05 else "sideways")
-        regime_buckets.setdefault(reg, []).append(h)
+                        for h in dedup_history:
+                            reg = str(h.get("regime") or "").strip()
+                            if not reg:
+                                sb_val = float(h.get("slope_bias", 0.0))
+                                reg = "uptrend" if sb_val > 0.05 else ("downtrend" if sb_val < -0.05 else "sideways")
+                                regime_buckets.setdefault(reg, []).append(h)
 
-        sym_u = str(h.get("symbol") or "").upper()
-        sec = str(h.get("sector") or wl_sector_map.get(sym_u) or "").strip()
-        if sec and sec != "지정종목":
-            sector_buckets.setdefault(sec, []).append(h)
+                                sym_u = str(h.get("symbol") or "").upper()
+                                sec = str(h.get("sector") or wl_sector_map.get(sym_u) or "").strip()
+                                if sec and sec != "지정종목":
+                                    sector_buckets.setdefault(sec, []).append(h)
 
-    regime_profiles = {}
-    for reg_key, items in regime_buckets.items():
-        cnt = len(items)
-        regime_profiles[reg_key] = {
-            "count": cnt,
-            "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
-            "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
-            "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
-            "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
-            "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
-        }
-    model["regime_profiles"] = regime_profiles
+                                    regime_profiles = {}
+                                    for reg_key, items in regime_buckets.items():
+                                        cnt = len(items)
+                                        regime_profiles[reg_key] = {
+                                        "count": cnt,
+                                        "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
+                                        "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
+                                        "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
+                                        "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
+                                        "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
+                                        }
+                                        model["regime_profiles"] = regime_profiles
 
-    sector_profiles = {}
-    for sec_key, items in sector_buckets.items():
-        cnt = len(items)
-        sector_profiles[sec_key] = {
-            "count": cnt,
-            "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
-            "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
-            "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
-            "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
-            "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
-        }
-    model["sector_profiles"] = sector_profiles
+                                        sector_profiles = {}
+                                        for sec_key, items in sector_buckets.items():
+                                            cnt = len(items)
+                                            sector_profiles[sec_key] = {
+                                            "count": cnt,
+                                            "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
+                                            "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
+                                            "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
+                                            "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
+                                            "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
+                                            }
+                                            model["sector_profiles"] = sector_profiles
 
     return model
 
@@ -865,29 +865,29 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
     for src in (local_model, remote_model):
         if not isinstance(src, dict):
             continue
-        if isinstance(src.get("global_params"), dict):
-            base["global_params"].update(src["global_params"])
-        if isinstance(src.get("symbols"), dict):
-            for sym, entry in src["symbols"].items():
-                if not isinstance(entry, dict):
-                    continue
-                prev = base["symbols"].get(sym)
-                if not prev:
-                    base["symbols"][sym] = dict(entry)
-                else:
-                    prev_cnt = int(prev.get("feedback_count") or 0)
-                    curr_cnt = int(entry.get("feedback_count") or 0)
-                    prev_ts = str(prev.get("updated_at") or "")
-                    curr_ts = str(entry.get("updated_at") or "")
-                    if curr_cnt > prev_cnt or curr_ts >= prev_ts:
-                        merged_entry = dict(prev)
-                        merged_entry.update(entry)
-                        merged_entry["feedback_count"] = max(prev_cnt, curr_cnt)
-                        base["symbols"][sym] = merged_entry
-        if isinstance(src.get("history"), list):
-            base["history"].extend(src["history"])
+            if isinstance(src.get("global_params"), dict):
+                base["global_params"].update(src["global_params"])
+                if isinstance(src.get("symbols"), dict):
+                    for sym, entry in src["symbols"].items():
+                        if not isinstance(entry, dict):
+                            continue
+                            prev = base["symbols"].get(sym)
+                            if not prev:
+                                base["symbols"][sym] = dict(entry)
+                            else:
+                                prev_cnt = int(prev.get("feedback_count") or 0)
+                                curr_cnt = int(entry.get("feedback_count") or 0)
+                                prev_ts = str(prev.get("updated_at") or "")
+                                curr_ts = str(entry.get("updated_at") or "")
+                                if curr_cnt > prev_cnt or curr_ts >= prev_ts:
+                                    merged_entry = dict(prev)
+                                    merged_entry.update(entry)
+                                    merged_entry["feedback_count"] = max(prev_cnt, curr_cnt)
+                                    base["symbols"][sym] = merged_entry
+                                    if isinstance(src.get("history"), list):
+                                        base["history"].extend(src["history"])
 
-    return _recompute_learning_corpus_aggregates(base)
+                                        return _recompute_learning_corpus_aggregates(base)
 
 
 def load_stock_learning() -> dict:
@@ -910,7 +910,7 @@ def save_stock_learning(model: dict) -> dict:
             os.replace(tmp_path, target)
         except Exception as e:
             print(f"Stock learning save warning ({target}): {e}")
-    return normalized
+            return normalized
 
 
 def build_learning_corpus_summary(model: dict) -> dict:
@@ -922,36 +922,36 @@ def build_learning_corpus_summary(model: dict) -> dict:
     sector_profiles = model.get("sector_profiles") or {}
 
     learned_symbols_list = sorted(
-        [
-            {
-                "symbol": sym,
-                "name": entry.get("name") or sym,
-                "sector": entry.get("sector") or "지정종목",
-                "lookback_weeks": int(entry.get("lookback_weeks", 52)),
-                "upper_mult": round(float(entry.get("upper_mult", 1.0)), 3),
-                "lower_mult": round(float(entry.get("lower_mult", 1.0)), 3),
-                "slope_bias": round(float(entry.get("slope_bias", 0.0)), 3),
-                "anchor_shift_pct": round(float(entry.get("anchor_shift_pct", 0.0)), 2),
-                "feedback_count": int(entry.get("feedback_count", 0)),
-                "updated_at": entry.get("updated_at") or "",
-            }
-            for sym, entry in symbols.items()
-            if isinstance(entry, dict)
-        ],
-        key=lambda x: (x["feedback_count"], x["updated_at"]),
-        reverse=True,
+    [
+    {
+    "symbol": sym,
+    "name": entry.get("name") or sym,
+    "sector": entry.get("sector") or "지정종목",
+    "lookback_weeks": int(entry.get("lookback_weeks", 52)),
+    "upper_mult": round(float(entry.get("upper_mult", 1.0)), 3),
+    "lower_mult": round(float(entry.get("lower_mult", 1.0)), 3),
+    "slope_bias": round(float(entry.get("slope_bias", 0.0)), 3),
+    "anchor_shift_pct": round(float(entry.get("anchor_shift_pct", 0.0)), 2),
+    "feedback_count": int(entry.get("feedback_count", 0)),
+    "updated_at": entry.get("updated_at") or "",
+    }
+    for sym, entry in symbols.items()
+    if isinstance(entry, dict)
+    ],
+    key=lambda x: (x["feedback_count"], x["updated_at"]),
+    reverse=True,
     )
 
     return {
-        "total_records": len(history),
-        "global_feedback_count": int(g.get("feedback_count") or len(history)),
-        "learned_symbol_count": len(learned_symbols_list),
-        "global_params": g,
-        "regime_profiles": regime_profiles,
-        "sector_profiles": sector_profiles,
-        "learned_symbols": learned_symbols_list,
-        "recent_history": history[-30:][::-1],
-        "github_sync": STOCK_LEARNING_SYNC_STATE,
+    "total_records": len(history),
+    "global_feedback_count": int(g.get("feedback_count") or len(history)),
+    "learned_symbol_count": len(learned_symbols_list),
+    "global_params": g,
+    "regime_profiles": regime_profiles,
+    "sector_profiles": sector_profiles,
+    "learned_symbols": learned_symbols_list,
+    "recent_history": history[-30:][::-1],
+    "github_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
 
@@ -965,19 +965,19 @@ def normalize_kr_symbol(raw_input: str) -> str:
             if item["code"] == digits:
                 return item["symbol"]
         return f"{digits}.KS"
-    return s
+        return s
 
 
 async def search_naver_kr_stocks(query: str, client: httpx.AsyncClient) -> List[dict]:
     results: List[dict] = []
     try:
         resp = await client.get(
-            "https://ac.stock.naver.com/ac",
-            params={"q": query, "target": "stock,index,marketindicator"},
-            headers={
-                "User-Agent": NAVER_HEADERS["User-Agent"],
-                "Referer": "https://m.stock.naver.com/",
-            },
+        "https://ac.stock.naver.com/ac",
+        params={"q": query, "target": "stock,index,marketindicator"},
+        headers={
+        "User-Agent": NAVER_HEADERS["User-Agent"],
+        "Referer": "https://m.stock.naver.com/",
+        },
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -997,13 +997,13 @@ async def search_naver_kr_stocks(query: str, client: httpx.AsyncClient) -> List[
                 else:
                     continue
                 results.append({
-                    "symbol": f"{code}{suffix}",
-                    "code": code,
-                    "name": str(it.get("name") or code).strip(),
-                    "market": mkt,
-                    "sector": str(it.get("typeName") or mkt).strip(),
+                "symbol": f"{code}{suffix}",
+                "code": code,
+                "name": str(it.get("name") or code).strip(),
+                "market": mkt,
+                "sector": str(it.get("typeName") or mkt).strip(),
                 })
-    except Exception as e:
+            except Exception as e:
         print(f"Naver stock autocomplete fallback: {e}")
     return results
 
@@ -1017,17 +1017,17 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
     q_upper = q.upper()
     for item in watchlist:
         if (
-            item["symbol"].upper() == q_upper
-            or item["code"] == q_upper
-            or item["name"].upper() == q_upper
+        item["symbol"].upper() == q_upper
+        or item["code"] == q_upper
+        or item["name"].upper() == q_upper
         ):
             return item
 
     naver_hits = await search_naver_kr_stocks(q, client)
     if naver_hits:
         exact = next(
-            (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
-            naver_hits[0],
+        (h for h in naver_hits if h["name"].upper() == q_upper or h["code"] == q_upper),
+        naver_hits[0],
         )
         return exact
 
@@ -1042,8 +1042,8 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
             for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
                 try:
                     resp = await client.get(
-                        f"https://{host}/v8/finance/chart/{sym}",
-                        params={"interval": "1d", "range": "5d"},
+                    f"https://{host}/v8/finance/chart/{sym}",
+                    params={"interval": "1d", "range": "5d"},
                     )
                     if resp.status_code == 200:
                         res_list = (resp.json().get("chart") or {}).get("result") or []
@@ -1051,13 +1051,13 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
                             meta = res_list[0].get("meta") or {}
                             name = meta.get("shortName") or meta.get("longName") or digits
                             return {"symbol": sym, "code": digits, "name": name, "market": mkt, "sector": "지정종목"}
-                except Exception:
-                    continue
+                        except Exception:
+                            continue
 
-    try:
+                            try:
         s_resp = await client.get(
-            "https://query2.finance.yahoo.com/v1/finance/search",
-            params={"q": q, "quotesCount": 10, "newsCount": 0},
+        "https://query2.finance.yahoo.com/v1/finance/search",
+        params={"q": q, "quotesCount": 10, "newsCount": 0},
         )
         if s_resp.status_code == 200:
             quotes = s_resp.json().get("quotes") or []
@@ -1065,14 +1065,14 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
                 sym = str(item.get("symbol") or "").upper()
                 if sym.endswith(".KS") or sym.endswith(".KQ"):
                     return {
-                        "symbol": sym,
-                        "code": sym.split(".")[0],
-                        "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
-                        "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                        "sector": item.get("sectorDisp") or "지정종목",
+                    "symbol": sym,
+                    "code": sym.split(".")[0],
+                    "name": item.get("shortname") or item.get("longname") or sym.split(".")[0],
+                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                    "sector": item.get("sectorDisp") or "지정종목",
                     }
-    except Exception:
-        pass
+                except Exception:
+                    pass
 
     raise HTTPException(status_code=404, detail=f"한국 주식시장(.KS/.KQ)에서 '{q}' 종목을 찾지 못했습니다. 정확한 한글 종목명 또는 6자리 코드를 입력해 주세요.")
 
@@ -1086,15 +1086,15 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
     count = 260 if interval == "1wk" else 520
     try:
         resp = await client.get(
-            "https://api.finance.naver.com/siseJson.naver",
-            params={
-                "symbol": code,
-                "requestType": "1",
-                "startTime": (datetime.now(KST).date() - timedelta(days=2000 if interval == "1wk" else 800)).strftime("%Y%m%d"),
-                "endTime": datetime.now(KST).strftime("%Y%m%d"),
-                "timeframe": timeframe,
-            },
-            headers=NAVER_HEADERS,
+        "https://api.finance.naver.com/siseJson.naver",
+        params={
+        "symbol": code,
+        "requestType": "1",
+        "startTime": (datetime.now(KST).date() - timedelta(days=2000 if interval == "1wk" else 800)).strftime("%Y%m%d"),
+        "endTime": datetime.now(KST).strftime("%Y%m%d"),
+        "timeframe": timeframe,
+        },
+        headers=NAVER_HEADERS,
         )
         if resp.status_code != 200:
             return None
@@ -1102,7 +1102,7 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
         rows = ast.literal_eval(raw_text)
         if not isinstance(rows, list) or len(rows) < 2:
             return None
-        candles = []
+            candles = []
         for row in rows[1:]:
             if not isinstance(row, list) or len(row) < 6:
                 continue
@@ -1114,26 +1114,26 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
             o, h, l, c, v = float(row[1]), float(row[2]), float(row[3]), float(row[4]), int(float(row[5] or 0))
             if c <= 0 or o <= 0 or h <= 0 or l <= 0:
                 continue
-            candles.append({
+                candles.append({
                 "date": dt_str,
                 "open": round(o, 2),
                 "high": round(h, 2),
                 "low": round(l, 2),
                 "close": round(c, 2),
                 "volume": v,
-            })
-        if not candles:
-            return None
+                })
+                if not candles:
+                    return None
         candles = candles[-count:]
         last_c = candles[-1]["close"]
         prev_c = candles[-2]["close"] if len(candles) >= 2 else last_c
         return {
-            "meta": {
-                "regularMarketPrice": last_c,
-                "previousClose": prev_c,
-                "source": "naver_fallback",
-            },
-            "candles": candles,
+        "meta": {
+        "regularMarketPrice": last_c,
+        "previousClose": prev_c,
+        "source": "naver_fallback",
+        },
+        "candles": candles,
         }
     except Exception as e:
         print(f"Naver fallback chart error ({symbol}, {interval}): {e}")
@@ -1152,8 +1152,8 @@ async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client
             if resp.status_code == 200:
                 payload = resp.json()
                 break
-        except Exception:
-            continue
+            except Exception:
+                continue
 
     if payload is None:
         naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
@@ -1198,15 +1198,15 @@ async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client
             continue
         dt_str = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
         candles.append({
-            "date": dt_str,
-            "open": round(float(o), 2),
-            "high": round(float(h), 2),
-            "low": round(float(l), 2),
-            "close": round(float(c), 2),
-            "volume": int(v or 0),
+        "date": dt_str,
+        "open": round(float(o), 2),
+        "high": round(float(h), 2),
+        "low": round(float(l), 2),
+        "close": round(float(c), 2),
+        "volume": int(v or 0),
         })
 
-    if not candles:
+        if not candles:
         naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
         if naver_data and naver_data.get("candles"):
             return naver_data
@@ -1224,7 +1224,7 @@ def _calc_sma_series(closes: List[float], period: int) -> List[Optional[float]]:
     for i in range(period, n):
         window_sum += closes[i] - closes[i - period]
         out[i] = round(window_sum / period, 2)
-    return out
+        return out
 
 
 def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[dict]:
@@ -1255,42 +1255,42 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
 
     if has_all_200:
         is_full_bullish = (
-            curr_price > latest_ma[5] > latest_ma[10] > latest_ma[20] > latest_ma[60] > latest_ma[120] > latest_ma[200]
+        curr_price > latest_ma[5] > latest_ma[10] > latest_ma[20] > latest_ma[60] > latest_ma[120] > latest_ma[200]
         )
         is_full_bearish = (
-            curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
+        curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-        lookback = min(15, len(candles) - 1)
-        idx_now = len(candles) - 1
-        idx_past = idx_now - lookback
+    lookback = min(15, len(candles) - 1)
+    idx_now = len(candles) - 1
+    idx_past = idx_now - lookback
 
-        short_above_long_now = (
-            latest_ma[5] > latest_ma[60]
-            and latest_ma[10] > latest_ma[120]
-            and latest_ma[20] > latest_ma[200]
-            and curr_price > latest_ma[20]
-        )
-        was_below_recently = False
-        for k in range(idx_past, idx_now):
-            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-            if None not in (m5, m10, m20, m60, m120, m200):
-                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
-                    was_below_recently = True
-                    break
+    short_above_long_now = (
+    latest_ma[5] > latest_ma[60]
+    and latest_ma[10] > latest_ma[120]
+    and latest_ma[20] > latest_ma[200]
+    and curr_price > latest_ma[20]
+    )
+    was_below_recently = False
+    for k in range(idx_past, idx_now):
+        m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+        m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+        if None not in (m5, m10, m20, m60, m120, m200):
+            if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                was_below_recently = True
+                break
 
-        long_ma_cross_recent = False
-        for k in range(idx_past, idx_now):
-            m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-            if None not in (m60_k, m120_k, m200_k):
-                if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
-                    long_ma_cross_recent = True
-                    break
+    long_ma_cross_recent = False
+    for k in range(idx_past, idx_now):
+        m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+        if None not in (m60_k, m120_k, m200_k):
+            if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
+                long_ma_cross_recent = True
+                break
 
-        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
-            is_grand_golden_cross = True
-            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
+        is_grand_golden_cross = True
+        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -1303,7 +1303,7 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
     if is_grand_golden_cross:
         tags.append("그랜드골든크로스")
 
-    return {
+        return {
         "symbol": symbol_info["symbol"],
         "code": symbol_info["code"],
         "name": symbol_info["name"],
@@ -1324,22 +1324,22 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
         "tags": tags,
         "candles_recent": candles[-120:],
         "ma_series_recent": {str(p): ma_series[p][-120:] for p in periods},
-    }
+        }
 
 
 def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -> dict:
     periods = [5, 10, 20, 60, 120, 200]
     if not weekly_candles:
         return {
-            "ma": {str(p): None for p in periods},
-            "ma_series": {str(p): [] for p in periods},
-            "is_full_bullish": False,
-            "is_full_bearish": False,
-            "is_grand_golden_cross": False,
-            "ggc_detail": "",
-            "gap_200_pct": None,
-            "tags": [],
-            "status_label": "데이터 부족",
+        "ma": {str(p): None for p in periods},
+        "ma_series": {str(p): [] for p in periods},
+        "is_full_bullish": False,
+        "is_full_bearish": False,
+        "is_grand_golden_cross": False,
+        "ggc_detail": "",
+        "gap_200_pct": None,
+        "tags": [],
+        "status_label": "데이터 부족",
         }
 
     closes = [c["close"] for c in weekly_candles]
@@ -1361,10 +1361,10 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
         long_ref_1 = latest_ma[120] or latest_ma[60]
         long_ref_2 = latest_ma[200] or latest_ma[120] or latest_ma[60]
         short_above_long_now = (
-            latest_ma[5] > latest_ma[60]
-            and latest_ma[10] > long_ref_1
-            and latest_ma[20] > long_ref_2
-            and curr_price > latest_ma[20]
+        latest_ma[5] > latest_ma[60]
+        and latest_ma[10] > long_ref_1
+        and latest_ma[20] > long_ref_2
+        and curr_price > latest_ma[20]
         )
         lookback = min(8, len(weekly_candles) - 1)
         idx_now = len(weekly_candles) - 1
@@ -1397,28 +1397,28 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
     status_label = " · ".join(tags) if tags else "주봉 이평선 수렴/혼조 구간"
 
     return {
-        "ma": {str(p): (round(latest_ma[p], 0) if latest_ma[p] is not None else None) for p in periods},
-        "ma_series": ma_series,
-        "is_full_bullish": is_full_bullish,
-        "is_full_bearish": is_full_bearish,
-        "is_grand_golden_cross": is_grand_golden_cross,
-        "ggc_detail": ggc_detail,
-        "gap_200_pct": gap_200_pct,
-        "tags": tags,
-        "status_label": status_label,
+    "ma": {str(p): (round(latest_ma[p], 0) if latest_ma[p] is not None else None) for p in periods},
+    "ma_series": ma_series,
+    "is_full_bullish": is_full_bullish,
+    "is_full_bearish": is_full_bearish,
+    "is_grand_golden_cross": is_grand_golden_cross,
+    "ggc_detail": ggc_detail,
+    "gap_200_pct": gap_200_pct,
+    "tags": tags,
+    "status_label": status_label,
     }
 
 
 def _resolve_prior_learning_params(
-    symbol: str,
-    weekly_candles: List[dict],
-    learning_model: dict,
-    sector: str = "",
+symbol: str,
+weekly_candles: List[dict],
+learning_model: dict,
+sector: str = "",
 ) -> tuple[dict, str]:
     """
-    누적 학습자료(종목별 학습 + 섹터별 프로파일 + 추세 레짐 프로파일 + 전체 글로벌 누적 학습)를
-    계층적 베이지안 블렌딩으로 결합하여 초기/지속 추세분석 파라미터를 산출합니다.
-    """
+ 누적 학습자료(종목별 학습 + 섹터별 프로파일 + 추세 레짐 프로파일 + 전체 글로벌 누적 학습)를
+ 계층적 베이지안 블렌딩으로 결합하여 초기/지속 추세분석 파라미터를 산출합니다.
+ """
     global_p = learning_model.get("global_params") or {}
     sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
     sector_profiles = learning_model.get("sector_profiles") or {}
@@ -1439,72 +1439,72 @@ def _resolve_prior_learning_params(
         elif slp_pct < -0.25:
             raw_regime = "downtrend"
 
-    reg_p = regime_profiles.get(raw_regime) or {}
-    sec_p = sector_profiles.get(sector) or {}
+            reg_p = regime_profiles.get(raw_regime) or {}
+            sec_p = sector_profiles.get(sector) or {}
 
-    # Base prior starts from global accumulated corpus
-    base_lb = float(global_p.get("lookback_weeks") or 52)
-    base_um = float(global_p.get("upper_mult") or 1.0)
-    base_lm = float(global_p.get("lower_mult") or 1.0)
-    base_sb = float(global_p.get("slope_bias") or 0.0)
-    base_as = float(global_p.get("anchor_shift_pct") or 0.0)
-    source_parts = []
+            # Base prior starts from global accumulated corpus
+            base_lb = float(global_p.get("lookback_weeks") or 52)
+            base_um = float(global_p.get("upper_mult") or 1.0)
+            base_lm = float(global_p.get("lower_mult") or 1.0)
+            base_sb = float(global_p.get("slope_bias") or 0.0)
+            base_as = float(global_p.get("anchor_shift_pct") or 0.0)
+            source_parts = []
 
-    glob_cnt = int(global_p.get("feedback_count") or 0)
-    if glob_cnt > 0:
-        source_parts.append(f"전체누적({glob_cnt}회)")
+            glob_cnt = int(global_p.get("feedback_count") or 0)
+            if glob_cnt > 0:
+                source_parts.append(f"전체누적({glob_cnt}회)")
 
-    # Blend regime profile (up to 35% weight if regime samples exist)
-    reg_cnt = int(reg_p.get("count") or 0)
-    if reg_cnt > 0:
-        w_reg = min(0.35, 0.12 * reg_cnt)
-        base_lb = base_lb * (1 - w_reg) + float(reg_p.get("lookback_weeks", base_lb)) * w_reg
-        base_um = base_um * (1 - w_reg) + float(reg_p.get("upper_mult", base_um)) * w_reg
-        base_lm = base_lm * (1 - w_reg) + float(reg_p.get("lower_mult", base_lm)) * w_reg
-        base_sb = base_sb * (1 - w_reg) + float(reg_p.get("slope_bias", base_sb)) * w_reg
-        base_as = base_as * (1 - w_reg) + float(reg_p.get("anchor_shift_pct", base_as)) * w_reg
-        reg_kor = {"uptrend": "상승추세", "downtrend": "하락추세", "sideways": "횡보추세"}.get(raw_regime, raw_regime)
-        source_parts.append(f"{reg_kor}레짐({reg_cnt}회)")
+                # Blend regime profile (up to 35% weight if regime samples exist)
+                reg_cnt = int(reg_p.get("count") or 0)
+                if reg_cnt > 0:
+                    w_reg = min(0.35, 0.12 * reg_cnt)
+                    base_lb = base_lb * (1 - w_reg) + float(reg_p.get("lookback_weeks", base_lb)) * w_reg
+                    base_um = base_um * (1 - w_reg) + float(reg_p.get("upper_mult", base_um)) * w_reg
+                    base_lm = base_lm * (1 - w_reg) + float(reg_p.get("lower_mult", base_lm)) * w_reg
+                    base_sb = base_sb * (1 - w_reg) + float(reg_p.get("slope_bias", base_sb)) * w_reg
+                    base_as = base_as * (1 - w_reg) + float(reg_p.get("anchor_shift_pct", base_as)) * w_reg
+                    reg_kor = {"uptrend": "상승추세", "downtrend": "하락추세", "sideways": "횡보추세"}.get(raw_regime, raw_regime)
+                    source_parts.append(f"{reg_kor}레짐({reg_cnt}회)")
 
-    # Blend sector profile (up to 35% weight if sector samples exist)
-    sec_cnt = int(sec_p.get("count") or 0)
-    if sec_cnt > 0:
-        w_sec = min(0.35, 0.15 * sec_cnt)
-        base_lb = base_lb * (1 - w_sec) + float(sec_p.get("lookback_weeks", base_lb)) * w_sec
-        base_um = base_um * (1 - w_sec) + float(sec_p.get("upper_mult", base_um)) * w_sec
-        base_lm = base_lm * (1 - w_sec) + float(sec_p.get("lower_mult", base_lm)) * w_sec
-        base_sb = base_sb * (1 - w_sec) + float(sec_p.get("slope_bias", base_sb)) * w_sec
-        base_as = base_as * (1 - w_sec) + float(sec_p.get("anchor_shift_pct", base_as)) * w_sec
-        source_parts.append(f"{sector}섹터({sec_cnt}회)")
+                    # Blend sector profile (up to 35% weight if sector samples exist)
+                    sec_cnt = int(sec_p.get("count") or 0)
+                    if sec_cnt > 0:
+                        w_sec = min(0.35, 0.15 * sec_cnt)
+                        base_lb = base_lb * (1 - w_sec) + float(sec_p.get("lookback_weeks", base_lb)) * w_sec
+                        base_um = base_um * (1 - w_sec) + float(sec_p.get("upper_mult", base_um)) * w_sec
+                        base_lm = base_lm * (1 - w_sec) + float(sec_p.get("lower_mult", base_lm)) * w_sec
+                        base_sb = base_sb * (1 - w_sec) + float(sec_p.get("slope_bias", base_sb)) * w_sec
+                        base_as = base_as * (1 - w_sec) + float(sec_p.get("anchor_shift_pct", base_as)) * w_sec
+                        source_parts.append(f"{sector}섹터({sec_cnt}회)")
 
-    # Blend symbol-specific learned parameters (dominant weight when symbol has direct feedback)
-    sym_cnt = int(sym_p.get("feedback_count") or 0)
-    if sym_cnt > 0:
-        w_sym = min(0.92, 0.65 + 0.08 * (sym_cnt - 1))
-        base_lb = base_lb * (1 - w_sym) + float(sym_p.get("lookback_weeks", base_lb)) * w_sym
-        base_um = base_um * (1 - w_sym) + float(sym_p.get("upper_mult", base_um)) * w_sym
-        base_lm = base_lm * (1 - w_sym) + float(sym_p.get("lower_mult", base_lm)) * w_sym
-        base_sb = base_sb * (1 - w_sym) + float(sym_p.get("slope_bias", base_sb)) * w_sym
-        base_as = base_as * (1 - w_sym) + float(sym_p.get("anchor_shift_pct", base_as)) * w_sym
-        source_parts.insert(0, f"종목전용({sym_cnt}회)")
+                        # Blend symbol-specific learned parameters (dominant weight when symbol has direct feedback)
+                        sym_cnt = int(sym_p.get("feedback_count") or 0)
+                        if sym_cnt > 0:
+                            w_sym = min(0.92, 0.65 + 0.08 * (sym_cnt - 1))
+                            base_lb = base_lb * (1 - w_sym) + float(sym_p.get("lookback_weeks", base_lb)) * w_sym
+                            base_um = base_um * (1 - w_sym) + float(sym_p.get("upper_mult", base_um)) * w_sym
+                            base_lm = base_lm * (1 - w_sym) + float(sym_p.get("lower_mult", base_lm)) * w_sym
+                            base_sb = base_sb * (1 - w_sym) + float(sym_p.get("slope_bias", base_sb)) * w_sym
+                            base_as = base_as * (1 - w_sym) + float(sym_p.get("anchor_shift_pct", base_as)) * w_sym
+                            source_parts.insert(0, f"종목전용({sym_cnt}회)")
 
-    prior_source = " + ".join(source_parts) if source_parts else "기본 자동 회귀"
-    return {
-        "lookback_weeks": int(round(base_lb)),
-        "upper_mult": round(base_um, 4),
-        "lower_mult": round(base_lm, 4),
-        "slope_bias": round(base_sb, 4),
-        "anchor_shift_pct": round(base_as, 3),
-        "raw_regime": raw_regime,
-    }, prior_source
+                            prior_source = " + ".join(source_parts) if source_parts else "기본 자동 회귀"
+                            return {
+                            "lookback_weeks": int(round(base_lb)),
+                            "upper_mult": round(base_um, 4),
+                            "lower_mult": round(base_lm, 4),
+                            "slope_bias": round(base_sb, 4),
+                            "anchor_shift_pct": round(base_as, 3),
+                            "raw_regime": raw_regime,
+                            }, prior_source
 
 
 def compute_weekly_trend_channel(
-    symbol: str,
-    weekly_candles: List[dict],
-    learning_model: dict,
-    override_params: Optional[dict] = None,
-    sector: str = "",
+symbol: str,
+weekly_candles: List[dict],
+learning_model: dict,
+override_params: Optional[dict] = None,
+sector: str = "",
 ) -> dict:
     if not weekly_candles:
         raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
@@ -1514,31 +1514,31 @@ def compute_weekly_trend_channel(
     prior_p, prior_source = _resolve_prior_learning_params(symbol, weekly_candles, learning_model, sector=sector)
 
     lookback = int(
-        (override_params or {}).get("lookback_weeks")
-        if (override_params and override_params.get("lookback_weeks") is not None)
-        else prior_p["lookback_weeks"]
+    (override_params or {}).get("lookback_weeks")
+    if (override_params and override_params.get("lookback_weeks") is not None)
+    else prior_p["lookback_weeks"]
     )
     lookback = max(12, min(156, lookback))
 
     upper_mult = float(
-        (override_params or {}).get("upper_mult")
-        if (override_params and override_params.get("upper_mult") is not None)
-        else prior_p["upper_mult"]
+    (override_params or {}).get("upper_mult")
+    if (override_params and override_params.get("upper_mult") is not None)
+    else prior_p["upper_mult"]
     )
     lower_mult = float(
-        (override_params or {}).get("lower_mult")
-        if (override_params and override_params.get("lower_mult") is not None)
-        else prior_p["lower_mult"]
+    (override_params or {}).get("lower_mult")
+    if (override_params and override_params.get("lower_mult") is not None)
+    else prior_p["lower_mult"]
     )
     slope_bias = float(
-        (override_params or {}).get("slope_bias")
-        if (override_params and override_params.get("slope_bias") is not None)
-        else prior_p["slope_bias"]
+    (override_params or {}).get("slope_bias")
+    if (override_params and override_params.get("slope_bias") is not None)
+    else prior_p["slope_bias"]
     )
     anchor_shift_pct = float(
-        (override_params or {}).get("anchor_shift_pct")
-        if (override_params and override_params.get("anchor_shift_pct") is not None)
-        else prior_p["anchor_shift_pct"]
+    (override_params or {}).get("anchor_shift_pct")
+    if (override_params and override_params.get("anchor_shift_pct") is not None)
+    else prior_p["anchor_shift_pct"]
     )
 
     display_len = max(lookback, 75)
@@ -1630,8 +1630,8 @@ def compute_weekly_trend_channel(
 
     weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
     sliced_ma_series = {
-        p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
-        for p_str, series in weekly_ma_full["ma_series"].items()
+    p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
+    for p_str, series in weekly_ma_full["ma_series"].items()
     }
 
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
@@ -1645,43 +1645,43 @@ def compute_weekly_trend_channel(
     prev_upper = upper_line[-2] if (n_total >= 2 and upper_line[-2] is not None) else curr_upper
 
     touched_lower_zone = (
-        (curr_low <= curr_lower * 1.035)
-        or (prev_low <= prev_lower * 1.035)
-        or (prev_close <= prev_lower * 1.02)
+    (curr_low <= curr_lower * 1.035)
+    or (prev_low <= prev_lower * 1.035)
+    or (prev_close <= prev_lower * 1.02)
     )
     is_rebounding_up = (curr_close > curr_lower) and ((curr_close > curr_open) or (curr_close > prev_close))
     is_lower_rebound = bool(touched_lower_zone and is_rebounding_up)
 
     is_upper_breakout = bool(
-        (curr_close > curr_upper and prev_close <= prev_upper * 1.01)
-        or (curr_close > curr_upper * 1.002)
-        or (curr_high > curr_upper and curr_close >= curr_upper * 0.995 and curr_close > curr_open)
+    (curr_close > curr_upper and prev_close <= prev_upper * 1.01)
+    or (curr_close > curr_upper * 1.002)
+    or (curr_high > curr_upper and curr_close >= curr_upper * 0.995 and curr_close > curr_open)
     )
 
     trend_alerts = []
     if is_lower_rebound:
         trend_alerts.append({
-            "type": "LOWER_REBOUND",
-            "label": "🟢 추세 하단 반등",
-            "short_label": "하단반등",
-            "trigger_price": round(curr_lower, 0),
-            "detail": f"주봉 하한 지지선({round(curr_lower):,}원) 터치 후 반등 확인",
+        "type": "LOWER_REBOUND",
+        "label": "ð¢ 추세 하단 반등",
+        "short_label": "하단반등",
+        "trigger_price": round(curr_lower, 0),
+        "detail": f"주봉 하한 지지선({round(curr_lower):,}원) 터치 후 반등 확인",
         })
     if is_upper_breakout:
         trend_alerts.append({
-            "type": "UPPER_BREAKOUT",
-            "label": "🔥 추세 상단 돌파",
-            "short_label": "상단돌파",
-            "trigger_price": round(curr_upper, 0),
-            "detail": f"주봉 상한 저항선({round(curr_upper):,}원) 상향 돌파 포착",
+        "type": "UPPER_BREAKOUT",
+        "label": "ð¥ 추세 상단 돌파",
+        "short_label": "상단돌파",
+        "trigger_price": round(curr_upper, 0),
+        "detail": f"주봉 상한 저항선({round(curr_upper):,}원) 상향 돌파 포착",
         })
 
     if is_upper_breakout:
-        signal_text = f"🔥 추세 상단 돌파 발생! 상한선({round(curr_upper):,}원) 돌파 구간 · 추세추종 강세 전환"
+        signal_text = f"ð¥ 추세 상단 돌파 발생! 상한선({round(curr_upper):,}원) 돌파 구간 · 추세추종 강세 전환"
     elif is_lower_rebound:
-        signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
+        signal_text = f"ð¢ 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
-    return {
+        return {
         "trend_alerts": trend_alerts,
         "candles": display_candles,
         "fit_start_idx": fit_start_idx,
@@ -1695,43 +1695,43 @@ def compute_weekly_trend_channel(
         "w_ma120": sliced_ma_series["120"],
         "w_ma200": sliced_ma_series["200"],
         "weekly_ma_analysis": {
-            "ma": weekly_ma_full["ma"],
-            "is_full_bullish": weekly_ma_full["is_full_bullish"],
-            "is_full_bearish": weekly_ma_full["is_full_bearish"],
-            "is_grand_golden_cross": weekly_ma_full["is_grand_golden_cross"],
-            "ggc_detail": weekly_ma_full["ggc_detail"],
-            "gap_200_pct": weekly_ma_full["gap_200_pct"],
-            "tags": weekly_ma_full["tags"],
-            "status_label": weekly_ma_full["status_label"],
+        "ma": weekly_ma_full["ma"],
+        "is_full_bullish": weekly_ma_full["is_full_bullish"],
+        "is_full_bearish": weekly_ma_full["is_full_bearish"],
+        "is_grand_golden_cross": weekly_ma_full["is_grand_golden_cross"],
+        "ggc_detail": weekly_ma_full["ggc_detail"],
+        "gap_200_pct": weekly_ma_full["gap_200_pct"],
+        "tags": weekly_ma_full["tags"],
+        "status_label": weekly_ma_full["status_label"],
         },
         "pivot_highs": pivot_highs[-8:],
         "pivot_lows": pivot_lows[-8:],
         "params": {
-            "lookback_weeks": lookback,
-            "upper_mult": round(upper_mult, 3),
-            "lower_mult": round(lower_mult, 3),
-            "slope_bias": round(slope_bias, 3),
-            "anchor_shift_pct": round(anchor_shift_pct, 2),
-            "learned_count": int(sym_p.get("feedback_count", 0)),
-            "global_learned_count": int(global_p.get("feedback_count", 0)),
-            "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
-            "regime_code": regime_code,
+        "lookback_weeks": lookback,
+        "upper_mult": round(upper_mult, 3),
+        "lower_mult": round(lower_mult, 3),
+        "slope_bias": round(slope_bias, 3),
+        "anchor_shift_pct": round(anchor_shift_pct, 2),
+        "learned_count": int(sym_p.get("feedback_count", 0)),
+        "global_learned_count": int(global_p.get("feedback_count", 0)),
+        "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
+        "regime_code": regime_code,
         },
         "summary": {
-            "current_price": round(curr_close, 0),
-            "upper_price": round(curr_upper, 0),
-            "mid_price": round(curr_mid, 0),
-            "lower_price": round(curr_lower, 0),
-            "channel_pos_pct": channel_pos_pct,
-            "weekly_slope_pct": weekly_slope_pct,
-            "trend_regime": trend_regime,
-            "regime_code": regime_code,
-            "signal_text": signal_text,
-            "is_lower_rebound": is_lower_rebound,
-            "is_upper_breakout": is_upper_breakout,
-            "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
+        "current_price": round(curr_close, 0),
+        "upper_price": round(curr_upper, 0),
+        "mid_price": round(curr_mid, 0),
+        "lower_price": round(curr_lower, 0),
+        "channel_pos_pct": channel_pos_pct,
+        "weekly_slope_pct": weekly_slope_pct,
+        "trend_regime": trend_regime,
+        "regime_code": regime_code,
+        "signal_text": signal_text,
+        "is_lower_rebound": is_lower_rebound,
+        "is_upper_breakout": is_upper_breakout,
+        "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
         },
-    }
+        }
 
 
 # ==================== Pydantic Models ====================
@@ -1824,14 +1824,18 @@ def get_previous_business_days(ref_date: date, count: int = 3) -> list[date]:
 
 def load_index_html(default_date: str) -> str:
     paths = [
-        os.path.join(BASE_DIR, "templates", "index.html"),
-        os.path.join(BASE_DIR, "index.html"),
+    os.path.join(BASE_DIR, "templates", "index.html"),
+    os.path.join(BASE_DIR, "index.html"),
     ]
     for p in paths:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-                return content.replace("{{ default_date }}", default_date)
+            content = content.replace("{{ default_date }}", default_date)
+
+            content = content.replace(\'value="2026-12-14"\', f\'value="{default_date}"\')
+
+            return content
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -1841,60 +1845,60 @@ async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, defaul
     fetched = False
     ts_now = int(datetime.now(KST).timestamp())
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Cache-Control": "no-cache",
-        "Pragma": "no-cache",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
     }
     async with httpx.AsyncClient(headers=headers, timeout=6.0, follow_redirects=True) as client:
         for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
             if fetched:
                 break
-            for interval, rng in (("1m", "1d"), ("1d", "5d")):
-                try:
-                    resp = await client.get(
+                for interval, rng in (("1m", "1d"), ("1d", "5d")):
+                    try:
+                        resp = await client.get(
                         f"https://{host}/v8/finance/chart/{ticker}",
                         params={"interval": interval, "range": rng, "_": str(ts_now)},
-                    )
-                    if resp.status_code == 200:
-                        res_list = (resp.json().get("chart") or {}).get("result") or []
-                        if res_list:
-                            meta = res_list[0].get("meta") or {}
-                            closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-                            valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
+                        )
+                        if resp.status_code == 200:
+                            res_list = (resp.json().get("chart") or {}).get("result") or []
+                            if res_list:
+                                meta = res_list[0].get("meta") or {}
+                                closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+                                valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
                             live_p = meta.get("regularMarketPrice") or (valid_closes[-1] if valid_closes else None) or meta.get("chartPreviousClose")
                             live_prev = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
                             if live_p and float(live_p) > 0:
                                 price = round(float(live_p), decimals)
                                 if live_prev and float(live_prev) > 0:
                                     prev_close = round(float(live_prev), decimals)
-                                fetched = True
-                                break
-                except Exception:
-                    continue
+                                    fetched = True
+                                    break
+                                except Exception:
+                                    continue
 
-        if not fetched and naver_code:
-            try:
-                n_resp = await client.get(
-                    "https://m.stock.naver.com/front-api/marketIndex/productDetail",
-                    params={"category": "exchange", "reutersCode": naver_code},
-                    headers={
-                        "User-Agent": headers["User-Agent"],
-                        "Referer": "https://m.stock.naver.com/",
-                    },
-                )
-                if n_resp.status_code == 200:
-                    res_obj = (n_resp.json().get("result") or {})
-                    raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
-                    raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
+                                    if not fetched and naver_code:
+                                        try:
+                                            n_resp = await client.get(
+                                            "https://m.stock.naver.com/front-api/marketIndex/productDetail",
+                                            params={"category": "exchange", "reutersCode": naver_code},
+                                            headers={
+                                            "User-Agent": headers["User-Agent"],
+                                            "Referer": "https://m.stock.naver.com/",
+                                            },
+                                            )
+                                            if n_resp.status_code == 200:
+                                                res_obj = (n_resp.json().get("result") or {})
+                                                raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
+                                                raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
                     if raw_p:
                         p_val = float(raw_p)
                         if p_val > 0:
                             price = round(p_val, decimals)
                             if raw_fluct:
                                 prev_close = round(p_val - float(raw_fluct), decimals)
-                            fetched = True
-            except Exception:
-                pass
+                                fetched = True
+                            except Exception:
+                                pass
 
     return price, prev_close
 
@@ -1904,8 +1908,8 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
 
     try:
         resp = await client.get(
-            f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}",
-            params={"from": "USD", "to": "KRW,JPY"},
+        f"{FRANKFURTER_BASE}/{fetch_start}..{fetch_end}",
+        params={"from": "USD", "to": "KRW,JPY"},
         )
         if resp.status_code == 200:
             rates_map = (resp.json().get("rates") or {})
@@ -1919,15 +1923,15 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                     u_jpy = float(usd_jpy) if (usd_jpy and float(usd_jpy) > 0) else None
                     j_krw = (u_krw / u_jpy) if u_jpy else None
                     series[d_str] = {
-                        "usd_krw": u_krw,
-                        "usd_jpy": u_jpy,
-                        "jpy_krw": j_krw,
-                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
+                    "usd_krw": u_krw,
+                    "usd_jpy": u_jpy,
+                    "jpy_krw": j_krw,
+                    "jpy100_krw": (j_krw * 100.0) if j_krw else None,
                     }
-    except Exception as e:
+                except Exception as e:
         print(f"Historical Frankfurter USD cross fallback: {e}")
 
-    try:
+        try:
         dt_start = datetime.strptime(fetch_start, "%Y-%m-%d") - timedelta(days=3)
         dt_end = datetime.strptime(fetch_end, "%Y-%m-%d") + timedelta(days=2)
         p1 = int(dt_start.timestamp())
@@ -1938,9 +1942,9 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
             for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
                 try:
                     r = await client.get(
-                        f"https://{host}/v8/finance/chart/{ticker}",
-                        params={"interval": "1d", "period1": str(p1), "period2": str(p2)},
-                        headers=YAHOO_HEADERS,
+                    f"https://{host}/v8/finance/chart/{ticker}",
+                    params={"interval": "1d", "period1": str(p1), "period2": str(p2)},
+                    headers=YAHOO_HEADERS,
                     )
                     if r.status_code == 200:
                         res0 = ((r.json().get("chart") or {}).get("result") or [None])[0]
@@ -1953,13 +1957,13 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                                     out[d_k] = float(c)
                             if out:
                                 return out
-                except Exception:
-                    continue
-            return out
+                            except Exception:
+                                continue
+                                return out
 
         krw_map, jpy_map = await asyncio.gather(
-            _fetch_yahoo_daily_map("KRW=X"),
-            _fetch_yahoo_daily_map("USDJPY=X"),
+        _fetch_yahoo_daily_map("KRW=X"),
+        _fetch_yahoo_daily_map("USDJPY=X"),
         )
         all_days = sorted(set(krw_map.keys()) | set(jpy_map.keys()))
         for d_str in all_days:
@@ -1969,12 +1973,12 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                 if u_krw and u_krw > 0:
                     j_krw = (u_krw / u_jpy) if (u_jpy and u_jpy > 0) else None
                     series[d_str] = {
-                        "usd_krw": u_krw,
-                        "usd_jpy": u_jpy,
-                        "jpy_krw": j_krw,
-                        "jpy100_krw": (j_krw * 100.0) if j_krw else None,
+                    "usd_krw": u_krw,
+                    "usd_jpy": u_jpy,
+                    "jpy_krw": j_krw,
+                    "jpy100_krw": (j_krw * 100.0) if j_krw else None,
                     }
-    except Exception as e:
+                except Exception as e:
         print(f"Historical Yahoo FX series fallback: {e}")
 
     return series
@@ -1982,38 +1986,38 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
 
 async def fetch_realtime_usd_jpy() -> dict:
     price, prev_close = await fetch_live_fx_pair(
-        "USDJPY=X", "FX_USDJPY", 3, DEFAULT_USD_JPY, DEFAULT_PREV_USD_JPY
+    "USDJPY=X", "FX_USDJPY", 3, DEFAULT_USD_JPY, DEFAULT_PREV_USD_JPY
     )
     diff = round(price - prev_close, 3)
     rate = (diff / prev_close * 100.0) if prev_close else 0.0
     sign = "+" if diff > 0 else ""
     return {
-        "rate": f"{price:,.3f}",
-        "d1_rate": f"{price:,.3f}",
-        "prev_rate": f"{prev_close:,.3f}",
-        "change_val": f"{sign}{diff:,.3f}",
-        "change_rate": f"{sign}{rate:.2f}%",
-        "display_val": f"{price:,.3f} JPY",
-        "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
-        "is_up": diff > 0,
-        "is_down": diff < 0,
+    "rate": f"{price:,.3f}",
+    "d1_rate": f"{price:,.3f}",
+    "prev_rate": f"{prev_close:,.3f}",
+    "change_val": f"{sign}{diff:,.3f}",
+    "change_rate": f"{sign}{rate:.2f}%",
+    "display_val": f"{price:,.3f} JPY",
+    "display_change": f"전일비 {sign}{diff:,.3f}엔 ({sign}{rate:.2f}%)",
+    "is_up": diff > 0,
+    "is_down": diff < 0,
     }
 
 
 async def fetch_real_oil_prices(ref_date_str: str) -> dict:
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Cache-Control": "no-cache",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Cache-Control": "no-cache",
     }
     oil_result = {
-        "date": ref_date_str,
-        "wti": {"close": "78.29", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
-        "brent": {"close": "85.43", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
+    "date": ref_date_str,
+    "wti": {"close": "78.29", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
+    "brent": {"close": "85.43", "change_val": "0.00", "change_rate": "0.00%", "is_up": False, "is_down": False},
     }
     ts_now = int(datetime.now(KST).timestamp())
     targets = (
-        ("wti", "CL=F", "OIL_CL"),
-        ("brent", "BZ=F", "OIL_BRT"),
+    ("wti", "CL=F", "OIL_CL"),
+    ("brent", "BZ=F", "OIL_BRT"),
     )
     try:
         async with httpx.AsyncClient(headers=headers, timeout=6.0, follow_redirects=True) as client:
@@ -2022,18 +2026,18 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
                 for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
                     if fetched:
                         break
-                    for interval, rng in (("1m", "1d"), ("1d", "5d")):
-                        try:
-                            resp = await client.get(
+                        for interval, rng in (("1m", "1d"), ("1d", "5d")):
+                            try:
+                                resp = await client.get(
                                 f"https://{host}/v8/finance/chart/{ticker}",
                                 params={"interval": interval, "range": rng, "_": str(ts_now)},
-                            )
-                            if resp.status_code == 200:
-                                res_list = (resp.json().get("chart") or {}).get("result") or []
-                                if res_list:
-                                    meta = res_list[0].get("meta") or {}
-                                    closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-                                    valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
+                                )
+                                if resp.status_code == 200:
+                                    res_list = (resp.json().get("chart") or {}).get("result") or []
+                                    if res_list:
+                                        meta = res_list[0].get("meta") or {}
+                                        closes = (((res_list[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+                                        valid_closes = [float(c) for c in closes if c is not None and float(c) > 0]
                                     price = meta.get("regularMarketPrice") or (valid_closes[-1] if valid_closes else None) or meta.get("chartPreviousClose")
                                     prev_close = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
                                     if price and prev_close and float(price) > 0:
@@ -2042,28 +2046,28 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
                                         rate = (diff / prev_val) * 100.0 if prev_val else 0.0
                                         sign = "+" if diff > 0 else ""
                                         oil_result[key] = {
-                                            "close": fmt_num(p_val, 2),
-                                            "change_val": f"{sign}{fmt_num(diff, 2)}",
-                                            "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                                            "is_up": diff > 0,
-                                            "is_down": diff < 0,
+                                        "close": fmt_num(p_val, 2),
+                                        "change_val": f"{sign}{fmt_num(diff, 2)}",
+                                        "change_rate": f"{sign}{fmt_num(rate, 2)}%",
+                                        "is_up": diff > 0,
+                                        "is_down": diff < 0,
                                         }
                                         fetched = True
                                         break
-                        except Exception:
-                            continue
+                                    except Exception:
+                                        continue
 
-                if not fetched and naver_code:
-                    try:
-                        n_resp = await client.get(
-                            "https://m.stock.naver.com/front-api/marketIndex/productDetail",
-                            params={"category": "energy", "reutersCode": naver_code},
-                            headers={"User-Agent": headers["User-Agent"], "Referer": "https://m.stock.naver.com/"},
-                        )
-                        if n_resp.status_code == 200:
-                            res_obj = (n_resp.json().get("result") or {})
-                            raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
-                            raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
+                                        if not fetched and naver_code:
+                                            try:
+                                                n_resp = await client.get(
+                                                "https://m.stock.naver.com/front-api/marketIndex/productDetail",
+                                                params={"category": "energy", "reutersCode": naver_code},
+                                                headers={"User-Agent": headers["User-Agent"], "Referer": "https://m.stock.naver.com/"},
+                                                )
+                                                if n_resp.status_code == 200:
+                                                    res_obj = (n_resp.json().get("result") or {})
+                                                    raw_p = str(res_obj.get("closePrice") or "").replace(",", "").strip()
+                                                    raw_fluct = str(res_obj.get("fluctuations") or "").replace(",", "").strip()
                             raw_ratio = str(res_obj.get("fluctuationsRatio") or "").replace(",", "").replace("%", "").strip()
                             if raw_p and float(raw_p) > 0:
                                 p_val = float(raw_p)
@@ -2071,15 +2075,15 @@ async def fetch_real_oil_prices(ref_date_str: str) -> dict:
                                 rate = float(raw_ratio) if raw_ratio else ((diff / (p_val - diff) * 100.0) if (p_val - diff) else 0.0)
                                 sign = "+" if diff > 0 else ""
                                 oil_result[key] = {
-                                    "close": fmt_num(p_val, 2),
-                                    "change_val": f"{sign}{fmt_num(diff, 2)}",
-                                    "change_rate": f"{sign}{fmt_num(rate, 2)}%",
-                                    "is_up": diff > 0,
-                                    "is_down": diff < 0,
+                                "close": fmt_num(p_val, 2),
+                                "change_val": f"{sign}{fmt_num(diff, 2)}",
+                                "change_rate": f"{sign}{fmt_num(rate, 2)}%",
+                                "is_up": diff > 0,
+                                "is_down": diff < 0,
                                 }
-                    except Exception:
-                        pass
-    except Exception as e:
+                            except Exception:
+                                pass
+                            except Exception as e:
         print(f"Oil price fetch error: {e}")
     return oil_result
 
@@ -2091,12 +2095,12 @@ async def home(request: Request):
         default_date = today.isoformat()
         html_content = load_index_html(default_date)
         return HTMLResponse(
-            content=html_content,
-            headers={
-                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            },
+        content=html_content,
+        headers={
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        },
         )
     except Exception as e:
         return HTMLResponse(content=f"<h3>서버 내부 오류: {str(e)}</h3>", status_code=500)
@@ -2105,20 +2109,20 @@ async def home(request: Request):
 @app.get("/health")
 async def health_check():
     return {
-        "status": "ok",
-        "logo_configured": bool(LOGO_DATA_URI),
-        "excel_export_enabled": HAS_OPENPYXL,
-        "github_sync": GITHUB_SYNC_STATE,
-        "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
+    "status": "ok",
+    "logo_configured": bool(LOGO_DATA_URI),
+    "excel_export_enabled": HAS_OPENPYXL,
+    "github_sync": GITHUB_SYNC_STATE,
+    "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
 
 @app.get("/api/sync/status")
 async def get_sync_status():
     return {
-        "status": "ok",
-        "github_sync": GITHUB_SYNC_STATE,
-        "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
+    "status": "ok",
+    "github_sync": GITHUB_SYNC_STATE,
+    "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
 
@@ -2126,31 +2130,31 @@ async def get_sync_status():
 async def manual_or_auto_pull():
     if not GITHUB_SYNC_STATE["enabled"]:
         return {
-            "status": "disabled",
-            "message": "GITHUB_TOKEN 또는 GITHUB_REPO 환경변수가 설정되지 않았습니다.",
-            "github_sync": GITHUB_SYNC_STATE,
-            "quotes": sorted(load_quotes(), key=_quote_sort_key, reverse=True),
+        "status": "disabled",
+        "message": "GITHUB_TOKEN 또는 GITHUB_REPO 환경변수가 설정되지 않았습니다.",
+        "github_sync": GITHUB_SYNC_STATE,
+        "quotes": sorted(load_quotes(), key=_quote_sort_key, reverse=True),
         }
-    remote_quotes, _ = await github_pull_quotes()
+        remote_quotes, _ = await github_pull_quotes()
     local_quotes = load_quotes()
     if remote_quotes is not None:
         merged = _merge_quote_lists(local_quotes, remote_quotes)
         if DELETED_QUOTE_IDS:
             merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-        save_quotes(merged)
+            save_quotes(merged)
         sorted_quotes = sorted(merged, key=_quote_sort_key, reverse=True)
         return {
-            "status": "success",
-            "message": f"GitHub PULL 완료 ({len(sorted_quotes)}건 동기화)",
-            "github_sync": GITHUB_SYNC_STATE,
-            "quotes": sorted_quotes,
+        "status": "success",
+        "message": f"GitHub PULL 완료 ({len(sorted_quotes)}건 동기화)",
+        "github_sync": GITHUB_SYNC_STATE,
+        "quotes": sorted_quotes,
         }
-    return {
+        return {
         "status": "error",
         "message": GITHUB_SYNC_STATE.get("last_error") or "GitHub PULL 실패",
         "github_sync": GITHUB_SYNC_STATE,
         "quotes": sorted(local_quotes, key=_quote_sort_key, reverse=True),
-    }
+        }
 
 
 @app.post("/api/sync/push")
@@ -2159,27 +2163,27 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
         for did in req.deleted_ids:
             if did:
                 DELETED_QUOTE_IDS.add(str(did))
-        _save_deleted_ids(DELETED_QUOTE_IDS)
+                _save_deleted_ids(DELETED_QUOTE_IDS)
 
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
         if DELETED_QUOTE_IDS:
-            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
     sorted_quotes = sorted(local_quotes, key=_quote_sort_key, reverse=True)
     return {
-        "status": "success" if pushed else ("disabled" if not GITHUB_SYNC_STATE["enabled"] else "error"),
-        "pushed": pushed,
-        "message": (
-            f"GitHub 자동 PUSH 완료 ({len(sorted_quotes)}건)"
-            if pushed
-            else ("GITHUB_TOKEN/GITHUB_REPO 미설정으로 로컬만 저장됨" if not GITHUB_SYNC_STATE["enabled"] else (GITHUB_SYNC_STATE.get("last_error") or "GitHub PUSH 실패"))
-        ),
-        "github_sync": GITHUB_SYNC_STATE,
-        "quotes": sorted_quotes,
+    "status": "success" if pushed else ("disabled" if not GITHUB_SYNC_STATE["enabled"] else "error"),
+    "pushed": pushed,
+    "message": (
+    f"GitHub 자동 PUSH 완료 ({len(sorted_quotes)}건)"
+    if pushed
+    else ("GITHUB_TOKEN/GITHUB_REPO 미설정으로 로컬만 저장됨" if not GITHUB_SYNC_STATE["enabled"] else (GITHUB_SYNC_STATE.get("last_error") or "GitHub PUSH 실패"))
+    ),
+    "github_sync": GITHUB_SYNC_STATE,
+    "quotes": sorted_quotes,
     }
 
 
@@ -2190,10 +2194,10 @@ async def get_current_rate_dict() -> dict:
     live_usd_jpy = float(str(usd_jpy_info["rate"]).replace(",", "")) or DEFAULT_USD_JPY
     jpy_krw = (live_usd_krw / live_usd_jpy) if live_usd_jpy else 8.21
     return {
-        "USD_KRW": live_usd_krw,
-        "USD_JPY": live_usd_jpy,
-        "JPY_KRW": jpy_krw,
-        "JPY100_KRW": jpy_krw * 100.0,
+    "USD_KRW": live_usd_krw,
+    "USD_JPY": live_usd_jpy,
+    "JPY_KRW": jpy_krw,
+    "JPY100_KRW": jpy_krw * 100.0,
     }
 
 
@@ -2203,7 +2207,7 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
     except ValueError:
         raise HTTPException(status_code=400, detail="올바른 날짜 형식이 아닙니다 (YYYY-MM-DD).")
 
-    today = datetime.now(KST).date()
+        today = datetime.now(KST).date()
     query_date = dt if dt <= today else today
     start_search = query_date - timedelta(days=12)
 
@@ -2235,14 +2239,14 @@ async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull:
             merged = _merge_quote_lists(load_quotes(), remote_quotes)
             if DELETED_QUOTE_IDS:
                 merged = [item for item in merged if str(item.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
+                save_quotes(merged)
 
     all_quotes = load_quotes()
     items = extract_submitted_mlcc_types(all_quotes, q_filter=q)
     return {
-        "mlcc_types": [entry["mlcc_type"] for entry in items],
-        "items": items,
-        "total_quotes": len(all_quotes),
+    "mlcc_types": [entry["mlcc_type"] for entry in items],
+    "items": items,
+    "total_quotes": len(all_quotes),
     }
 
 
@@ -2255,7 +2259,7 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
             merged = _merge_quote_lists(local_before, remote_quotes)
             if DELETED_QUOTE_IDS:
                 merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
+                save_quotes(merged)
             remote_ids = {str(q.get("id")) for q in remote_quotes if q.get("id")}
             merged_ids = {str(q.get("id")) for q in merged if q.get("id")}
             if merged_ids != remote_ids:
@@ -2268,10 +2272,10 @@ async def get_quotes(mlcc_type: Optional[str] = Query(default=None), pull: bool 
         quotes = [q for q in quotes if q.get("mlcc_type") == mlcc_type]
     sorted_quotes = sorted(quotes, key=_quote_sort_key, reverse=True)
     return {
-        "quotes": sorted_quotes,
-        "submitted_mlcc_types": [entry["mlcc_type"] for entry in submitted_mlcc_items],
-        "submitted_mlcc_items": submitted_mlcc_items,
-        "github_sync": GITHUB_SYNC_STATE,
+    "quotes": sorted_quotes,
+    "submitted_mlcc_types": [entry["mlcc_type"] for entry in submitted_mlcc_items],
+    "submitted_mlcc_items": submitted_mlcc_items,
+    "github_sync": GITHUB_SYNC_STATE,
     }
 
 
@@ -2285,9 +2289,9 @@ async def export_quotes_excel_get(mlcc_type: Optional[str] = Query(default=None)
     today_tag = datetime.now(KST).strftime("%Y%m%d")
     filename = f"MLCC_Quotes_{today_tag}.xlsx"
     return StreamingResponse(
-        io.BytesIO(xlsx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    io.BytesIO(xlsx_bytes),
+    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -2304,19 +2308,19 @@ async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None
     today_tag = datetime.now(KST).strftime("%Y%m%d")
     filename = f"MLCC_Quotes_{today_tag}.xlsx"
     return StreamingResponse(
-        io.BytesIO(xlsx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    io.BytesIO(xlsx_bytes),
+    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
 async def calculate_quote_metrics(
-    purchase_curr: str,
-    purchase_amt: float,
-    sales_curr: str,
-    sales_amt: float,
-    overhead_pct: float,
-    custom_purchase_rate: Optional[float] = None,
+purchase_curr: str,
+purchase_amt: float,
+sales_curr: str,
+sales_amt: float,
+overhead_pct: float,
+custom_purchase_rate: Optional[float] = None,
 ):
     rates = await get_current_rate_dict()
     usd_krw = rates["USD_KRW"]
@@ -2387,33 +2391,33 @@ async def calculate_quote_metrics(
     rate_desc = f"1 USD = {fmt_num(market_usd_jpy, 3)} JPY (1 USD = {fmt_num(usd_krw, 2)} KRW)"
 
     return {
-        "purchase_krw": fmt_num(purchase_krw, 2),
-        "purchase_usd": fmt_num(purchase_usd, 6),
-        "sales_krw": fmt_num(sales_krw, 2),
-        "sales_usd": fmt_num(sales_usd, 6),
-        "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
-        "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
-        "net_profit_jpy": fmt_num(net_profit_jpy_val, 3),
-        "net_profit_main_raw": net_profit_main,
-        "margin_rate": fmt_num(margin_rate, 2),
-        "margin_rate_raw": round(margin_rate, 2),
-        "calc_basis": calc_basis,
-        "purchase_formatted": format_by_currency(purchase_amt, p_curr),
-        "sales_formatted": format_by_currency(sales_amt, s_curr),
-        "applied_rates": rate_desc,
-        "usd_krw_rate": fmt_num(usd_krw, 2),
-        "usd_jpy_rate": fmt_num(market_usd_jpy, 3),
-        "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
+    "purchase_krw": fmt_num(purchase_krw, 2),
+    "purchase_usd": fmt_num(purchase_usd, 6),
+    "sales_krw": fmt_num(sales_krw, 2),
+    "sales_usd": fmt_num(sales_usd, 6),
+    "net_profit_krw": fmt_num(sales_krw - total_cost_krw, 2),
+    "net_profit_usd": fmt_num(sales_usd - total_cost_usd, 6),
+    "net_profit_jpy": fmt_num(net_profit_jpy_val, 3),
+    "net_profit_main_raw": net_profit_main,
+    "margin_rate": fmt_num(margin_rate, 2),
+    "margin_rate_raw": round(margin_rate, 2),
+    "calc_basis": calc_basis,
+    "purchase_formatted": format_by_currency(purchase_amt, p_curr),
+    "sales_formatted": format_by_currency(sales_amt, s_curr),
+    "applied_rates": rate_desc,
+    "usd_krw_rate": fmt_num(usd_krw, 2),
+    "usd_jpy_rate": fmt_num(market_usd_jpy, 3),
+    "jpy100_krw_rate": fmt_num(jpy100_krw, 2),
     }
 
 
 @app.post("/api/quotes/preview")
 async def preview_quote(req: QuotePreviewRequest):
     metrics = await calculate_quote_metrics(
-        req.purchase_currency, req.purchase_amount,
-        req.sales_currency, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
+    req.purchase_currency, req.purchase_amount,
+    req.sales_currency, req.sales_amount,
+    req.overhead_pct,
+    req.purchase_rate,
     )
     return {"status": "success", "metrics": metrics}
 
@@ -2424,10 +2428,10 @@ async def create_quote(req: QuoteRequest):
     sales_curr = req.sales_currency.upper()
 
     metrics = await calculate_quote_metrics(
-        purchase_curr, req.purchase_amount,
-        sales_curr, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
+    purchase_curr, req.purchase_amount,
+    sales_curr, req.sales_amount,
+    req.overhead_pct,
+    req.purchase_rate,
     )
 
     quote_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
@@ -2436,32 +2440,32 @@ async def create_quote(req: QuoteRequest):
         _save_deleted_ids(DELETED_QUOTE_IDS)
 
     new_quote = {
-        "id": quote_id,
-        "submission_date": req.submission_date,
-        "created_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-        "mlcc_type": req.mlcc_type.strip(),
-        "vendor": req.vendor.strip(),
-        "purchase_currency": purchase_curr,
-        "purchase_amount": req.purchase_amount,
-        "purchase_formatted": metrics["purchase_formatted"],
-        "purchase_rate": req.purchase_rate,
-        "rate_mode": req.rate_mode,
-        "purchase_krw": metrics["purchase_krw"],
-        "purchase_usd": metrics["purchase_usd"],
-        "sales_currency": sales_curr,
-        "sales_amount": req.sales_amount,
-        "sales_formatted": metrics["sales_formatted"],
-        "sales_krw": metrics["sales_krw"],
-        "sales_usd": metrics["sales_usd"],
-        "overhead_pct": fmt_num(req.overhead_pct, 2),
-        "net_profit_krw": metrics["net_profit_krw"],
-        "net_profit_usd": metrics["net_profit_usd"],
-        "net_profit_jpy": metrics["net_profit_jpy"],
-        "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": req.applied_rates or metrics["applied_rates"],
-        "created_seq": req.created_seq,
-        "notes": req.notes or ""
+    "id": quote_id,
+    "submission_date": req.submission_date,
+    "created_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+    "mlcc_type": req.mlcc_type.strip(),
+    "vendor": req.vendor.strip(),
+    "purchase_currency": purchase_curr,
+    "purchase_amount": req.purchase_amount,
+    "purchase_formatted": metrics["purchase_formatted"],
+    "purchase_rate": req.purchase_rate,
+    "rate_mode": req.rate_mode,
+    "purchase_krw": metrics["purchase_krw"],
+    "purchase_usd": metrics["purchase_usd"],
+    "sales_currency": sales_curr,
+    "sales_amount": req.sales_amount,
+    "sales_formatted": metrics["sales_formatted"],
+    "sales_krw": metrics["sales_krw"],
+    "sales_usd": metrics["sales_usd"],
+    "overhead_pct": fmt_num(req.overhead_pct, 2),
+    "net_profit_krw": metrics["net_profit_krw"],
+    "net_profit_usd": metrics["net_profit_usd"],
+    "net_profit_jpy": metrics["net_profit_jpy"],
+    "margin_rate": metrics["margin_rate"],
+    "calc_basis": metrics["calc_basis"],
+    "applied_rates": req.applied_rates or metrics["applied_rates"],
+    "created_seq": req.created_seq,
+    "notes": req.notes or ""
     }
 
     quotes = load_quotes()
@@ -2470,15 +2474,15 @@ async def create_quote(req: QuoteRequest):
     save_quotes(quotes)
 
     github_pushed = await github_push_quotes(
-        quotes,
-        f"feat(quotes): add {req.mlcc_type} ({req.vendor})"
+    quotes,
+    f"feat(quotes): add {req.mlcc_type} ({req.vendor})"
     )
 
     return {
-        "status": "success",
-        "quote": new_quote,
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
+    "status": "success",
+    "quote": new_quote,
+    "github_pushed": github_pushed,
+    "github_sync": GITHUB_SYNC_STATE,
     }
 
 
@@ -2508,50 +2512,50 @@ async def update_quote(quote_id: str, req: QuoteUpdateRequest):
     sales_curr = req.sales_currency.upper()
 
     metrics = await calculate_quote_metrics(
-        purchase_curr, req.purchase_amount,
-        sales_curr, req.sales_amount,
-        req.overhead_pct,
-        req.purchase_rate,
+    purchase_curr, req.purchase_amount,
+    sales_curr, req.sales_amount,
+    req.overhead_pct,
+    req.purchase_rate,
     )
 
     quotes[idx].update({
-        "submission_date": req.submission_date,
-        "mlcc_type": req.mlcc_type.strip(),
-        "vendor": req.vendor.strip(),
-        "purchase_currency": purchase_curr,
-        "purchase_amount": req.purchase_amount,
-        "purchase_formatted": metrics["purchase_formatted"],
-        "purchase_rate": req.purchase_rate,
-        "rate_mode": req.rate_mode,
-        "purchase_krw": metrics["purchase_krw"],
-        "purchase_usd": metrics["purchase_usd"],
-        "sales_currency": sales_curr,
-        "sales_amount": req.sales_amount,
-        "sales_formatted": metrics["sales_formatted"],
-        "sales_krw": metrics["sales_krw"],
-        "sales_usd": metrics["sales_usd"],
-        "overhead_pct": fmt_num(req.overhead_pct, 2),
-        "net_profit_krw": metrics["net_profit_krw"],
-        "net_profit_usd": metrics["net_profit_usd"],
-        "net_profit_jpy": metrics["net_profit_jpy"],
-        "margin_rate": metrics["margin_rate"],
-        "calc_basis": metrics["calc_basis"],
-        "applied_rates": req.applied_rates or metrics["applied_rates"],
-        "notes": req.notes or "",
-        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    "submission_date": req.submission_date,
+    "mlcc_type": req.mlcc_type.strip(),
+    "vendor": req.vendor.strip(),
+    "purchase_currency": purchase_curr,
+    "purchase_amount": req.purchase_amount,
+    "purchase_formatted": metrics["purchase_formatted"],
+    "purchase_rate": req.purchase_rate,
+    "rate_mode": req.rate_mode,
+    "purchase_krw": metrics["purchase_krw"],
+    "purchase_usd": metrics["purchase_usd"],
+    "sales_currency": sales_curr,
+    "sales_amount": req.sales_amount,
+    "sales_formatted": metrics["sales_formatted"],
+    "sales_krw": metrics["sales_krw"],
+    "sales_usd": metrics["sales_usd"],
+    "overhead_pct": fmt_num(req.overhead_pct, 2),
+    "net_profit_krw": metrics["net_profit_krw"],
+    "net_profit_usd": metrics["net_profit_usd"],
+    "net_profit_jpy": metrics["net_profit_jpy"],
+    "margin_rate": metrics["margin_rate"],
+    "calc_basis": metrics["calc_basis"],
+    "applied_rates": req.applied_rates or metrics["applied_rates"],
+    "notes": req.notes or "",
+    "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     })
 
     save_quotes(quotes)
     github_pushed = await github_push_quotes(
-        quotes,
-        f"chore(quotes): update {req.mlcc_type} ({req.vendor})"
+    quotes,
+    f"chore(quotes): update {req.mlcc_type} ({req.vendor})"
     )
 
     return {
-        "status": "success",
-        "quote": quotes[idx],
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
+    "status": "success",
+    "quote": quotes[idx],
+    "github_pushed": github_pushed,
+    "github_sync": GITHUB_SYNC_STATE,
     }
 
 
@@ -2568,22 +2572,22 @@ async def delete_quote(quote_id: str):
 
     label = target.get("mlcc_type", quote_id) if target else quote_id
     github_pushed = await github_push_quotes(
-        new_quotes,
-        f"chore(quotes): delete {label}"
+    new_quotes,
+    f"chore(quotes): delete {label}"
     )
 
     return {
-        "status": "success",
-        "message": "견적 내역이 삭제되었습니다.",
-        "github_pushed": github_pushed,
-        "github_sync": GITHUB_SYNC_STATE,
+    "status": "success",
+    "message": "견적 내역이 삭제되었습니다.",
+    "github_pushed": github_pushed,
+    "github_sync": GITHUB_SYNC_STATE,
     }
 
 
 @app.get("/api/rates")
 async def get_rates(
-    end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD (기준일)"),
-    base: str = Query(default="KRW", min_length=3, max_length=3),
+end_date: Optional[str] = Query(default=None, description="YYYY-MM-DD (기준일)"),
+base: str = Query(default="KRW", min_length=3, max_length=3),
 ):
     base_currency = base.upper()
     today = datetime.now(KST).date()
@@ -2609,39 +2613,39 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-    if not fx_series:
-        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+        if not fx_series:
+            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-    target_iso = target_end_date.isoformat()
-    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
+        target_iso = target_end_date.isoformat()
+        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-    if end_date:
-        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-    else:
-        target_d1_str = d1_date.isoformat()
-        target_d2_str = d2_date.isoformat()
-        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-        d2_match = (
+        if end_date:
+            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+        else:
+            target_d1_str = d1_date.isoformat()
+            target_d2_str = d2_date.isoformat()
+            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+            d2_match = (
             target_d2_str
             if (target_d2_str in fx_series and target_d2_str != d1_match)
             else next((d for d in prior_dates if d != d1_match), None)
-        )
+            )
 
-    d1_entry = fx_series.get(d1_match) if d1_match else None
-    d2_entry = fx_series.get(d2_match) if d2_match else None
+        d1_entry = fx_series.get(d1_match) if d1_match else None
+        d2_entry = fx_series.get(d2_match) if d2_match else None
 
-    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
+        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-    usd_summary = None
-    if d1_usd_krw is not None:
-        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-        change_val = d1_usd_krw - ref_prev_krw
-        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-        sign = "+" if change_val > 0 else ""
-        usd_summary = {
+        usd_summary = None
+        if d1_usd_krw is not None:
+            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+            change_val = d1_usd_krw - ref_prev_krw
+            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+            sign = "+" if change_val > 0 else ""
+            usd_summary = {
             "today_date": target_iso,
             "d1_date": d1_match,
             "d2_date": d2_match or d1_match,
@@ -2651,50 +2655,50 @@ async def get_rates(
             "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
             "is_up": change_val > 0,
             "is_down": change_val < 0,
-        }
+            }
 
-    usd_jpy_summary = await fetch_realtime_usd_jpy()
-    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+        usd_jpy_summary = await fetch_realtime_usd_jpy()
+        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
 
-    target_items = [("D-1", d1_match), ("D-2", d2_match)]
-    rows = []
+        target_items = [("D-1", d1_match), ("D-2", d2_match)]
+        rows = []
 
-    for gubun, d in target_items:
-        if not d or d not in fx_series:
-            continue
+        for gubun, d in target_items:
+            if not d or d not in fx_series:
+                continue
 
-        day_data = fx_series[d]
-        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+            day_data = fx_series[d]
+            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
 
-        usd_krw = day_data.get("usd_krw")
-        jpy_krw = day_data.get("jpy_krw")
-        jpy100_krw = day_data.get("jpy100_krw")
-        usd_jpy = day_data.get("usd_jpy")
+            usd_krw = day_data.get("usd_krw")
+            jpy_krw = day_data.get("jpy_krw")
+            jpy100_krw = day_data.get("jpy100_krw")
+            usd_jpy = day_data.get("usd_jpy")
 
-        row["usd_krw"] = fmt_num(usd_krw, 2)
-        row["jpy_krw"] = fmt_num(jpy_krw, 4)
-        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
+            row["usd_krw"] = fmt_num(usd_krw, 2)
+            row["jpy_krw"] = fmt_num(jpy_krw, 4)
+            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
 
-        rows.append(row)
+            rows.append(row)
 
-    if not end_date:
-        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+        if not end_date:
+            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
             "KRW=X", "FX_USDKRW", 2,
             float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
             float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-        )
-        if live_usd_krw > 0:
-            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-            krw_sign = "+" if krw_diff > 0 else ""
-            if usd_summary is None:
-                usd_summary = {
+            )
+            if live_usd_krw > 0:
+                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+                krw_sign = "+" if krw_diff > 0 else ""
+                if usd_summary is None:
+                    usd_summary = {
                     "today_date": target_iso,
                     "d1_date": d1_match or target_iso,
                     "d2_date": d2_match or target_iso,
-                }
-            usd_summary.update({
+                    }
+                usd_summary.update({
                 "today_date": today.isoformat(),
                 "d1_rate": fmt_num(live_usd_krw, 2),
                 "d2_rate": fmt_num(live_prev_usd_krw, 2),
@@ -2702,23 +2706,23 @@ async def get_rates(
                 "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
                 "is_up": krw_diff > 0,
                 "is_down": krw_diff < 0,
-            })
+                })
 
-    return {
-        "base": base_currency,
-        "rate_type": RATE_LABEL,
-        "reference_date": today.isoformat() if not end_date else target_iso,
-        "matched_date": d1_match,
-        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-        "start_date": s_date,
-        "end_date": e_date,
-        "count": len(rows),
-        "usd_summary": usd_summary,
-        "usd_jpy_summary": usd_jpy_summary,
-        "usd_jpy_rate": usd_jpy_summary["rate"],
-        "oil_summary": oil_summary,
-        "rows": rows,
-    }
+                return {
+                "base": base_currency,
+                "rate_type": RATE_LABEL,
+                "reference_date": today.isoformat() if not end_date else target_iso,
+                "matched_date": d1_match,
+                "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+                "start_date": s_date,
+                "end_date": e_date,
+                "count": len(rows),
+                "usd_summary": usd_summary,
+                "usd_jpy_summary": usd_jpy_summary,
+                "usd_jpy_rate": usd_jpy_summary["rate"],
+                "oil_summary": oil_summary,
+                "rows": rows,
+                }
 
 
 @app.post("/api/calculate-trade")
@@ -2740,19 +2744,19 @@ async def calculate_trade(req: TradeRequest):
     margin_rate = (net_profit / krw_sales * 100.0) if krw_sales > 0 else 0.0
 
     return {
-        "rate_type": req.rate_type or RATE_LABEL,
-        "purchase_date": req.purchase_date,
-        "sales_date": req.sales_date,
-        "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
-        "applied_usd_rate": fmt_num(applied_usd_rate, 2),
-        "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),
-        "krw_purchase": fmt_num(krw_purchase, 2),
-        "total_usd_sales": fmt_num(total_usd_sales, 6),
-        "krw_sales": fmt_num(krw_sales, 2),
-        "other_expenses": fmt_num(other_expenses, 2),
-        "net_profit": fmt_num(net_profit, 2),
-        "net_profit_raw": round(net_profit, 2),
-        "margin_rate": fmt_num(margin_rate, 2),
+    "rate_type": req.rate_type or RATE_LABEL,
+    "purchase_date": req.purchase_date,
+    "sales_date": req.sales_date,
+    "applied_jpy100_rate": fmt_num(applied_jpy100_rate, 2),
+    "applied_usd_rate": fmt_num(applied_usd_rate, 2),
+    "total_jpy_purchase": fmt_num(total_jpy_purchase, 3),
+    "krw_purchase": fmt_num(krw_purchase, 2),
+    "total_usd_sales": fmt_num(total_usd_sales, 6),
+    "krw_sales": fmt_num(krw_sales, 2),
+    "other_expenses": fmt_num(other_expenses, 2),
+    "net_profit": fmt_num(net_profit, 2),
+    "net_profit_raw": round(net_profit, 2),
+    "margin_rate": fmt_num(margin_rate, 2),
     }
 
 
@@ -2762,13 +2766,13 @@ stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 
 
 async def fetch_kr_stock_candles(
-    symbol: str, interval: str, range_str: str, client: httpx.AsyncClient
+symbol: str, interval: str, range_str: str, client: httpx.AsyncClient
 ) -> dict:
     """한국주식 시세: 네이버 금융 1순위 조회 -> 실패 시 야후 파이낸스 폴백"""
-    naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-    if naver_data and naver_data.get("candles"):
-        return naver_data
-    return await fetch_yahoo_candles(symbol, interval, range_str, client)
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
+            return await fetch_yahoo_candles(symbol, interval, range_str, client)
 
 
 @stock_router.get("/search")
@@ -2779,17 +2783,17 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
             wl = load_stock_watchlist()
             q_up = q.strip().upper()
             hits = [
-                x for x in wl
-                if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
+            x for x in wl
+            if q_up in x["name"].upper() or q_up in x["code"] or q_up in x["symbol"]
             ]
         return {"status": "ok", "results": hits[:15]}
 
 
 @stock_router.get("/candles")
 async def get_korean_stock_candles_endpoint(
-    symbol: str = Query(..., description="종목코드 또는 심볼 (예: 005930, 005930.KS)"),
-    interval: str = Query(default="1d", description="1d 또는 1wk"),
-    range_str: str = Query(default="2y", description="조회 기간 (예: 2y, 5y)"),
+symbol: str = Query(..., description="종목코드 또는 심볼 (예: 005930, 005930.KS)"),
+interval: str = Query(default="1d", description="1d 또는 1wk"),
+range_str: str = Query(default="2y", description="조회 기간 (예: 2y, 5y)"),
 ):
     sym = normalize_kr_symbol(symbol)
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
@@ -2801,10 +2805,10 @@ async def get_korean_stock_candles_endpoint(
 async def get_stocks_watchlist():
     wl = load_stock_watchlist()
     return {
-        "status": "ok",
-        "count": len(wl),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": wl,
+    "status": "ok",
+    "count": len(wl),
+    "max_limit": MAX_WATCHLIST_STOCKS,
+    "watchlist": wl,
     }
 
 
@@ -2819,25 +2823,25 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest, background_tasks: Bac
         exists = any(x["symbol"] == info["symbol"] for x in wl)
         if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
             raise HTTPException(
-                status_code=400,
-                detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+            status_code=400,
+            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
             )
 
         updated = [x for x in wl if x["symbol"] != info["symbol"]]
         updated.append(info)
         save_stock_watchlist(updated)
         background_tasks.add_task(
-            github_push_json_file,
-            GITHUB_STOCK_WATCHLIST_PATH,
-            updated,
-            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
+        github_push_json_file,
+        GITHUB_STOCK_WATCHLIST_PATH,
+        updated,
+        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
         )
         return {
-            "status": "success",
-            "stock": info,
-            "count": len(updated),
-            "max_limit": MAX_WATCHLIST_STOCKS,
-            "watchlist": updated,
+        "status": "success",
+        "stock": info,
+        "count": len(updated),
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "watchlist": updated,
         }
 
 
@@ -2847,16 +2851,16 @@ async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundT
     wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
     save_stock_watchlist(wl)
     background_tasks.add_task(
-        github_push_json_file,
-        GITHUB_STOCK_WATCHLIST_PATH,
-        wl,
-        f"chore(stocks): remove watchlist {sym}",
+    github_push_json_file,
+    GITHUB_STOCK_WATCHLIST_PATH,
+    wl,
+    f"chore(stocks): remove watchlist {sym}",
     )
     return {
-        "status": "success",
-        "count": len(wl),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": wl,
+    "status": "success",
+    "count": len(wl),
+    "max_limit": MAX_WATCHLIST_STOCKS,
+    "watchlist": wl,
     }
 
 
@@ -2865,29 +2869,29 @@ async def get_stock_learning_corpus(pull: bool = Query(default=False)):
     """누적된 JSON·GitHub 학습자료 전체 조회 및 집계 요약 반환"""
     local_model = load_stock_learning()
     if pull and STOCK_LEARNING_SYNC_STATE["enabled"]:
-        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict):
-            local_model = merge_learning_models(local_model, remote_learn)
-            save_stock_learning(local_model)
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-            })
-        else:
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": False,
-                "last_error": "GitHub 학습자료 파일이 없거나 조회 실패",
-            })
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+    if isinstance(remote_learn, dict):
+        local_model = merge_learning_models(local_model, remote_learn)
+        save_stock_learning(local_model)
+        STOCK_LEARNING_SYNC_STATE.update({
+        "last_pull_at": now_str,
+        "last_pull_ok": True,
+        "last_error": None,
+        })
+    else:
+        STOCK_LEARNING_SYNC_STATE.update({
+        "last_pull_at": now_str,
+        "last_pull_ok": False,
+        "last_error": "GitHub 학습자료 파일이 없거나 조회 실패",
+        })
 
-    summary = build_learning_corpus_summary(local_model)
-    return {
+        summary = build_learning_corpus_summary(local_model)
+        return {
         "status": "success",
         "model": local_model,
         "summary": summary,
-    }
+        }
 
 
 @stock_router.post("/learning/sync")
@@ -2899,37 +2903,37 @@ async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] =
     if req and isinstance(req.model, dict):
         local_model = merge_learning_models(local_model, req.model)
 
-    if STOCK_LEARNING_SYNC_STATE["enabled"]:
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict):
-            local_model = merge_learning_models(local_model, remote_learn)
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-            })
+        if STOCK_LEARNING_SYNC_STATE["enabled"]:
+    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+    if isinstance(remote_learn, dict):
+        local_model = merge_learning_models(local_model, remote_learn)
+        STOCK_LEARNING_SYNC_STATE.update({
+        "last_pull_at": now_str,
+        "last_pull_ok": True,
+        "last_error": None,
+        })
 
-    saved_model = save_stock_learning(local_model)
-    pushed = False
-    if STOCK_LEARNING_SYNC_STATE["enabled"] and (not req or req.push_github):
-        pushed = await github_push_json_file(
+        saved_model = save_stock_learning(local_model)
+        pushed = False
+        if STOCK_LEARNING_SYNC_STATE["enabled"] and (not req or req.push_github):
+            pushed = await github_push_json_file(
             GITHUB_STOCK_LEARNING_PATH,
             saved_model,
             f"chore(stocks-ai): sync accumulated learning corpus ({len(saved_model.get('history') or [])} records)",
-        )
-        STOCK_LEARNING_SYNC_STATE.update({
+            )
+            STOCK_LEARNING_SYNC_STATE.update({
             "last_push_at": now_str,
             "last_push_ok": pushed,
             "last_error": None if pushed else "GitHub PUSH 실패",
-        })
+            })
 
-    summary = build_learning_corpus_summary(saved_model)
-    return {
-        "status": "success",
-        "github_pushed": pushed,
-        "model": saved_model,
-        "summary": summary,
-    }
+            summary = build_learning_corpus_summary(saved_model)
+            return {
+            "status": "success",
+            "github_pushed": pushed,
+            "model": saved_model,
+            "summary": summary,
+            }
 
 
 @stock_router.get("/scan")
@@ -2944,31 +2948,31 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                 resolved_list.append(wl_map[sym])
             else:
                 resolved_list.append({
-                    "symbol": sym,
-                    "code": sym.split(".")[0],
-                    "name": sym.split(".")[0],
-                    "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
-                    "sector": "지정종목",
+                "symbol": sym,
+                "code": sym.split(".")[0],
+                "name": sym.split(".")[0],
+                "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
+                "sector": "지정종목",
                 })
         watchlist = resolved_list
 
     if not watchlist:
         return {
-            "status": "success",
-            "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
-            "total_pool": 0,
-            "max_limit": MAX_WATCHLIST_STOCKS,
-            "scanned_count": 0,
-            "counts": {"full_bullish": 0, "full_bearish": 0, "grand_golden_cross": 0},
-            "full_bullish": [],
-            "full_bearish": [],
-            "grand_golden_cross": [],
-            "all_stocks": [],
+        "status": "success",
+        "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+        "total_pool": 0,
+        "max_limit": MAX_WATCHLIST_STOCKS,
+        "scanned_count": 0,
+        "counts": {"full_bullish": 0, "full_bearish": 0, "grand_golden_cross": 0},
+        "full_bullish": [],
+        "full_bearish": [],
+        "grand_golden_cross": [],
+        "all_stocks": [],
         }
 
-    shared_learning_model = load_stock_learning()
-    corpus_summary = build_learning_corpus_summary(shared_learning_model)
-    sem = asyncio.Semaphore(3)
+        shared_learning_model = load_stock_learning()
+        corpus_summary = build_learning_corpus_summary(shared_learning_model)
+        sem = asyncio.Semaphore(3)
 
     async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
         async with sem:
@@ -2985,10 +2989,10 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                     try:
                         wk_candles = weekly_data.get("candles") or daily_data.get("candles") or []
                         wk_ch = compute_weekly_trend_channel(
-                            item["symbol"],
-                            wk_candles,
-                            shared_learning_model,
-                            sector=item.get("sector", ""),
+                        item["symbol"],
+                        wk_candles,
+                        shared_learning_model,
+                        sector=item.get("sector", ""),
                         )
                         res["trend_channel_summary"] = wk_ch.get("summary") or {}
                         res["trend_channel_params"] = wk_ch.get("params") or {}
@@ -3005,7 +3009,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             except Exception:
                 return None
 
-    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=16.0, follow_redirects=True) as client:
+                async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=16.0, follow_redirects=True) as client:
         tasks = [_scan_one(item, client) for item in watchlist]
         raw_results = await asyncio.gather(*tasks)
 
@@ -3015,32 +3019,32 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
     grand_gc = [r for r in valid_items if r["is_grand_golden_cross"]]
 
     return {
-        "status": "success",
-        "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
-        "total_pool": len(watchlist),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "scanned_count": len(valid_items),
-        "counts": {
-            "full_bullish": len(full_bullish),
-            "full_bearish": len(full_bearish),
-            "grand_golden_cross": len(grand_gc),
-        },
-        "full_bullish": sorted(full_bullish, key=lambda x: x["change_pct"], reverse=True),
-        "full_bearish": sorted(full_bearish, key=lambda x: x["change_pct"]),
-        "grand_golden_cross": sorted(grand_gc, key=lambda x: x["change_pct"], reverse=True),
-        "all_stocks": valid_items,
-        "learning_summary": corpus_summary,
+    "status": "success",
+    "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+    "total_pool": len(watchlist),
+    "max_limit": MAX_WATCHLIST_STOCKS,
+    "scanned_count": len(valid_items),
+    "counts": {
+    "full_bullish": len(full_bullish),
+    "full_bearish": len(full_bearish),
+    "grand_golden_cross": len(grand_gc),
+    },
+    "full_bullish": sorted(full_bullish, key=lambda x: x["change_pct"], reverse=True),
+    "full_bearish": sorted(full_bearish, key=lambda x: x["change_pct"]),
+    "grand_golden_cross": sorted(grand_gc, key=lambda x: x["change_pct"], reverse=True),
+    "all_stocks": valid_items,
+    "learning_summary": corpus_summary,
     }
 
 
 @stock_router.get("/analyze")
 async def analyze_korean_stock_detail(
-    query: str = Query(..., description="종목명 또는 종목코드 (예: 삼성전자, 005930, 009150.KS)"),
-    lookback_weeks: Optional[int] = Query(default=None),
-    upper_mult: Optional[float] = Query(default=None),
-    lower_mult: Optional[float] = Query(default=None),
-    slope_bias: Optional[float] = Query(default=None),
-    anchor_shift_pct: Optional[float] = Query(default=None),
+query: str = Query(..., description="종목명 또는 종목코드 (예: 삼성전자, 005930, 009150.KS)"),
+lookback_weeks: Optional[int] = Query(default=None),
+upper_mult: Optional[float] = Query(default=None),
+lower_mult: Optional[float] = Query(default=None),
+slope_bias: Optional[float] = Query(default=None),
+anchor_shift_pct: Optional[float] = Query(default=None),
 ):
     try:
         async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=16.0, follow_redirects=True) as client:
@@ -3069,26 +3073,26 @@ async def analyze_korean_stock_detail(
                 weekly_candles = daily_data["candles"]
 
             weekly_analysis = compute_weekly_trend_channel(
-                info["symbol"],
-                weekly_candles,
-                learning_model,
-                override_params=overrides if overrides else None,
-                sector=info.get("sector", ""),
+            info["symbol"],
+            weekly_candles,
+            learning_model,
+            override_params=overrides if overrides else None,
+            sector=info.get("sector", ""),
             )
 
             corpus_summary = build_learning_corpus_summary(learning_model)
 
             return {
-                "status": "success",
-                "stock": info,
-                "daily": daily_analysis,
-                "weekly": weekly_analysis,
-                "learning_state": {
-                    "global": learning_model.get("global_params"),
-                    "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
-                    "recent_history": (learning_model.get("history") or [])[-20:][::-1],
-                    "summary": corpus_summary,
-                },
+            "status": "success",
+            "stock": info,
+            "daily": daily_analysis,
+            "weekly": weekly_analysis,
+            "learning_state": {
+            "global": learning_model.get("global_params"),
+            "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
+            "recent_history": (learning_model.get("history") or [])[-20:][::-1],
+            "summary": corpus_summary,
+            },
             }
     except HTTPException:
         raise
@@ -3109,15 +3113,15 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
         regime_val = "uptrend" if req.slope_bias > 0.05 else ("downtrend" if req.slope_bias < -0.05 else "sideways")
 
     sym_entry = model["symbols"].get(sym) or {
-        "symbol": sym,
-        "name": req.name or (wl_match.get("name") if wl_match else sym),
-        "sector": sector_val,
-        "lookback_weeks": req.lookback_weeks,
-        "upper_mult": req.upper_mult,
-        "lower_mult": req.lower_mult,
-        "slope_bias": req.slope_bias,
-        "anchor_shift_pct": req.anchor_shift_pct,
-        "feedback_count": 0,
+    "symbol": sym,
+    "name": req.name or (wl_match.get("name") if wl_match else sym),
+    "sector": sector_val,
+    "lookback_weeks": req.lookback_weeks,
+    "upper_mult": req.upper_mult,
+    "lower_mult": req.lower_mult,
+    "slope_bias": req.slope_bias,
+    "anchor_shift_pct": req.anchor_shift_pct,
+    "feedback_count": 0,
     }
     sym_lr = 0.65
     if int(sym_entry.get("feedback_count") or 0) == 0:
@@ -3140,38 +3144,38 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
     model["symbols"][sym] = sym_entry
 
     model["history"].append({
-        "timestamp": now_str,
-        "symbol": sym,
-        "name": sym_entry["name"],
-        "sector": sector_val,
-        "regime": regime_val,
-        "lookback_weeks": int(req.lookback_weeks),
-        "upper_mult": round(req.upper_mult, 3),
-        "lower_mult": round(req.lower_mult, 3),
-        "slope_bias": round(req.slope_bias, 3),
-        "anchor_shift_pct": round(req.anchor_shift_pct, 2),
-        "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
+    "timestamp": now_str,
+    "symbol": sym,
+    "name": sym_entry["name"],
+    "sector": sector_val,
+    "regime": regime_val,
+    "lookback_weeks": int(req.lookback_weeks),
+    "upper_mult": round(req.upper_mult, 3),
+    "lower_mult": round(req.lower_mult, 3),
+    "slope_bias": round(req.slope_bias, 3),
+    "anchor_shift_pct": round(req.anchor_shift_pct, 2),
+    "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
     })
 
     saved_model = save_stock_learning(model)
     corpus_summary = build_learning_corpus_summary(saved_model)
 
     background_tasks.add_task(
-        github_push_json_file,
-        GITHUB_STOCK_LEARNING_PATH,
-        saved_model,
-        f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
+    github_push_json_file,
+    GITHUB_STOCK_LEARNING_PATH,
+    saved_model,
+    f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
     )
 
     return {
-        "status": "success",
-        "github_pushed": STOCK_LEARNING_SYNC_STATE["enabled"],
-        "learning_state": {
-            "global": saved_model["global_params"],
-            "symbol": sym_entry,
-            "recent_history": (saved_model["history"] or [])[-20:][::-1],
-            "summary": corpus_summary,
-        },
+    "status": "success",
+    "github_pushed": STOCK_LEARNING_SYNC_STATE["enabled"],
+    "learning_state": {
+    "global": saved_model["global_params"],
+    "symbol": sym_entry,
+    "recent_history": (saved_model["history"] or [])[-20:][::-1],
+    "summary": corpus_summary,
+    },
     }
 
 
@@ -3182,49 +3186,49 @@ app.include_router(stock_router)
 async def on_startup():
     # 1) 무역 손익 정산 · MLCC 견적 모듈 독립 초기화
     try:
-        local_quotes = load_quotes(persist_if_missing=True)
-        if GITHUB_SYNC_STATE["enabled"]:
-            remote_quotes, _ = await github_pull_quotes()
-            if remote_quotes is not None:
-                merged = _merge_quote_lists(local_quotes, remote_quotes)
-                if DELETED_QUOTE_IDS:
-                    merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+    local_quotes = load_quotes(persist_if_missing=True)
+    if GITHUB_SYNC_STATE["enabled"]:
+        remote_quotes, _ = await github_pull_quotes()
+        if remote_quotes is not None:
+            merged = _merge_quote_lists(local_quotes, remote_quotes)
+            if DELETED_QUOTE_IDS:
+                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
                 save_quotes(merged)
-                if len(merged) != len(remote_quotes):
-                    await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
-    except Exception as e:
-        print(f"[Startup Warning - Trade/MLCC]: {e}")
+            if len(merged) != len(remote_quotes):
+                await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
+            except Exception as e:
+                print(f"[Startup Warning - Trade/MLCC]: {e}")
 
-    # 2) 한국주식 추세추종 모듈 독립 초기화 (워치리스트 + 누적 학습자료 병합 복원)
-    try:
-        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-        if isinstance(remote_wl, list) and remote_wl:
-            if os.path.exists(STOCK_WATCHLIST_FILE):
-                local_wl = load_stock_watchlist()
-                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
-            else:
-                merged_wl = _normalize_watchlist_items(remote_wl)
-            save_stock_watchlist(merged_wl)
+                # 2) 한국주식 추세추종 모듈 독립 초기화 (워치리스트 + 누적 학습자료 병합 복원)
+                try:
+    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+    if isinstance(remote_wl, list) and remote_wl:
+        if os.path.exists(STOCK_WATCHLIST_FILE):
+            local_wl = load_stock_watchlist()
+            merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
+        else:
+            merged_wl = _normalize_watchlist_items(remote_wl)
+        save_stock_watchlist(merged_wl)
 
         local_learn = load_stock_learning()
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict) and (remote_learn.get("global_params") or remote_learn.get("history")):
-            merged_learn = merge_learning_models(local_learn, remote_learn)
-            save_stock_learning(merged_learn)
-            if len(merged_learn.get("history") or []) > len(remote_learn.get("history") or []):
-                await github_push_json_file(
-                    GITHUB_STOCK_LEARNING_PATH,
-                    merged_learn,
-                    "chore(stocks-ai): startup reconcile accumulated learning corpus",
-                )
+    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+    if isinstance(remote_learn, dict) and (remote_learn.get("global_params") or remote_learn.get("history")):
+        merged_learn = merge_learning_models(local_learn, remote_learn)
+        save_stock_learning(merged_learn)
+        if len(merged_learn.get("history") or []) > len(remote_learn.get("history") or []):
+            await github_push_json_file(
+            GITHUB_STOCK_LEARNING_PATH,
+            merged_learn,
+            "chore(stocks-ai): startup reconcile accumulated learning corpus",
+            )
         elif local_learn.get("history"):
             await github_push_json_file(
-                GITHUB_STOCK_LEARNING_PATH,
-                local_learn,
-                "chore(stocks-ai): startup push local learning corpus",
+            GITHUB_STOCK_LEARNING_PATH,
+            local_learn,
+            "chore(stocks-ai): startup push local learning corpus",
             )
-    except Exception as e:
-        print(f"[Startup Warning - Stocks]: {e}")
+        except Exception as e:
+            print(f"[Startup Warning - Stocks]: {e}")
 
 
 if __name__ == "__main__":
