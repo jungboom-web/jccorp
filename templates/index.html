@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드 (20261215-V3.20)</title>
+<title>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드 (20261215-V3.23)</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
@@ -819,6 +819,103 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 .ma-box .m-title { font-size: 0.75rem; color: #94a3b8; font-weight: 700; }
 .ma-box .m-val { font-size: 0.98rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
+
+.learning-corpus-bar {
+ background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+ border: 1px solid #6366f1;
+ border-radius: 10px;
+ padding: 12px 14px;
+ margin-top: 10px;
+ display: flex;
+ flex-direction: column;
+ gap: 10px;
+}
+
+.learning-corpus-top {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ flex-wrap: wrap;
+ gap: 8px;
+}
+
+.learning-stat-pills {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 6px;
+ align-items: center;
+}
+
+.l-pill {
+ font-size: 0.75rem;
+ font-weight: 700;
+ padding: 4px 9px;
+ border-radius: 6px;
+ background: #1e293b;
+ border: 1px solid #475569;
+ color: #e2e8f0;
+ font-variant-numeric: tabular-nums;
+}
+
+.l-pill.highlight {
+ background: #312e81;
+ border-color: #818cf8;
+ color: #c7d2fe;
+}
+
+.l-pill.prior-active {
+ background: #064e3b;
+ border-color: #10b981;
+ color: #a7f3d0;
+}
+
+.learning-action-btns {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 6px;
+ align-items: center;
+}
+
+.l-btn {
+ padding: 6px 11px;
+ font-size: 0.77rem;
+ font-weight: 700;
+ border-radius: 6px;
+ cursor: pointer;
+ border: 1px solid #475569;
+ background: #1e293b;
+ color: #e2e8f0;
+ min-height: 32px;
+}
+.l-btn:hover {
+ border-color: #38bdf8;
+ color: #38bdf8;
+}
+.l-btn.sync {
+ background: #1d4ed8;
+ border-color: #3b82f6;
+ color: #fff;
+}
+.l-btn.sync:hover {
+ background: #1e40af;
+}
+.l-btn.backup {
+ background: #0f766e;
+ border-color: #14b8a6;
+ color: #fff;
+}
+.l-btn.backup:hover {
+ background: #115e59;
+}
+
+.learning-profiles-strip {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 6px;
+ font-size: 0.74rem;
+ color: #cbd5e1;
+}
+
 @media (max-width: 1080px) {
  .dual-weekly-charts-grid {
  grid-template-columns: 1fr;
@@ -849,7 +946,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <div class="title-area">
  <img src="data:image/png;base64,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" alt="JC 로고" class="header-logo" />
  <span>무역 손익 정산 · MLCC 견적 · 한국주식 추세추종 대시보드</span>
- <span class="version-badge" id="appVersionDisplay">20261215-V3.20</span>
+ <span class="version-badge" id="appVersionDisplay">20261215-V3.23</span>
  </div>
  <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -913,7 +1010,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <span class="date-status-hint" id="tPurchaseDateStatus"></span>
  </label>
  <label>매입 일자 (해당 일자 환율 적용)
- <input type="date" id="tPurchaseDate" value="{{ default_date }}" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
+ <input type="date" id="tPurchaseDate" value="2026-12-14" onchange="onTradeDateChange('purchase')" oninput="onTradeDateChange('purchase')" required />
  </label>
  <label>달러 총 매출 금액 (USD)
  <input type="number" step="any" id="tUsdPrice" class="num-input" placeholder="달러 총 매출 금액 입력 (소수점 6자리)" required />
@@ -927,7 +1024,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <span class="date-status-hint" id="tSalesDateStatus"></span>
  </label>
  <label>매출 일자 (해당 일자 환율 적용)
- <input type="date" id="tSalesDate" value="{{ default_date }}" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
+ <input type="date" id="tSalesDate" value="2026-12-14" onchange="onTradeDateChange('sales')" oninput="onTradeDateChange('sales')" required />
  </label>
  <label>기타 발생 비용 (KRW)
  <input type="number" step="any" id="tOtherExpenses" class="num-input" value="0" placeholder="원화 비용 (소수점 2자리)" />
@@ -970,7 +1067,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <form id="quoteForm" onsubmit="return submitQuote(event);">
  <div class="form-grid">
  <label>제출 날짜 선택
- <input type="date" id="qSubmissionDate" value="{{ default_date }}" required />
+ <input type="date" id="qSubmissionDate" value="2026-12-14" required />
  </label>
  <label style="position:relative;">MLCC 종류 입력 (직접 타이핑 검색/입력)
  <input type="text" id="qMlccType" list="mlccPartList" autocomplete="off" placeholder="품명 타이핑 시 제출견적·추천 품목 표시" oninput="handleMlccTyping()" onfocus="showMlccDropdown()" required />
@@ -1096,7 +1193,6 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <span>🎯 지정 10종목 집중 모드 · 일봉 MA 스캔 &amp; 듀얼 주봉 차트 (추세 채널 + 주봉 6개 이평선)</span>
  <div style="display:flex; gap:8px; flex-wrap:wrap;">
  <button type="button" class="preview-btn" style="padding:8px 16px; font-size:0.85rem; min-height:36px;" onclick="runKoreanStockScan()">🔄 지정 10종목 일봉·주봉 스캔 실행</button>
- <button type="button" class="mini-reset-btn" style="padding:8px 12px; font-size:0.82rem; min-height:36px;" onclick="resetFocus10ToDefault()">지정 10종목 초기값 복원</button>
  </div>
  </div>
 
@@ -1106,14 +1202,19 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <div>
  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
  <span class="focus10-badge">FOCUS 10 · 지정 10종목 집중 모드</span>
- <strong style="font-size:1rem; color:#f8fafc;">삼성전자 · SK하이닉스 · 셀트리온 · 기아 · 코스모신소재 · HLB · 케이씨 · 비엠티 · 케이엠더블유 · 코리아써키트</strong>
+ <strong id="focus10HeaderNames" style="font-size:1rem; color:#f8fafc;">삼성전자 · SK하이닉스 · 셀트리온 · 기아 · 코스모신소재 · HLB · 케이씨 · 비엠티 · 케이엠더블유 · 코리아써키트</strong>
  </div>
  <div style="font-size:0.8rem; color:#93c5fd;">
  카드를 클릭하면 해당 종목의 <strong>일봉 6개 이평선(5·10·20·60·120·200일)</strong>과 <strong>주봉 추세추종 채널 차트</strong> + <strong>주봉 6개 이동평균선(5·10·20·60·120·200주선) 차트</strong>가 동시에 표시됩니다.
  </div>
  </div>
+ <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
  <div id="focus10SummaryBadge" style="font-size:0.82rem; font-weight:700; color:#fbbf24; background:#0f172a; padding:8px 12px; border-radius:8px; border:1px solid #334155;">
  지정 10종목 대기 중
+ </div>
+ <div id="globalLearningCorpusHeaderBadge" style="font-size:0.76rem; font-weight:700; color:#c7d2fe; background:#1e1b4b; padding:5px 10px; border-radius:7px; border:1px solid #6366f1; cursor:pointer;" onclick="syncLearningCorpusFromGitHub(false)" title="클릭 시 GitHub 및 로컬 누적 학습자료를 양방향 동기화합니다">
+ 🧠 누적 학습자료: 조회 대기 중
+ </div>
  </div>
  </div>
 
@@ -1247,8 +1348,28 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <div id="wkSignalBanner" style="margin-top:14px; padding:10px 14px; border-radius:8px; background:#1e293b; border-left:4px solid #fbbf24; font-size:0.88rem; font-weight:700; color:#fde68a;"></div>
 
  <div class="section-title" style="margin-top:22px; font-size:1.02rem;">
- <span>🧠 주봉 상한선·하한선 하이브리드 학습 컨트롤 (자동 회귀 + 사용자 피벗 보정 누적 저장)</span>
+ <span>🧠 주봉 상한선·하한선 하이브리드 학습 컨트롤 (계층적 베이지안 누적 학습자료 통합 엔진)</span>
  <span id="learningCountTag" style="font-size:0.8rem; color:#4ade80;">누적 학습 0회</span>
+ </div>
+
+ <div class="learning-corpus-bar" id="learningCorpusPanel">
+ <div class="learning-corpus-top">
+ <div class="learning-stat-pills">
+ <span class="l-pill highlight" id="lStatTotalRecords">총 누적 학습: 0건</span>
+ <span class="l-pill" id="lStatLearnedSymbols">학습 완료: 0종목</span>
+ <span class="l-pill" id="lStatGlobalParams">글로벌 기준: 52주 · 상한 1.00x · 하한 1.00x</span>
+ <span class="l-pill prior-active" id="lStatPriorSource">현재 적용 결합: 기본 자동 회귀</span>
+ </div>
+ <div class="learning-action-btns">
+ <button type="button" class="l-btn sync" onclick="syncLearningCorpusFromGitHub(false)">🔄 GitHub 학습자료 불러오기·병합</button>
+ <button type="button" class="l-btn backup" onclick="exportLearningCorpusJson()">📤 학습 JSON 백업</button>
+ <button type="button" class="l-btn" onclick="triggerImportLearningJson()">📥 학습 JSON 복원</button>
+ <input type="file" id="learningJsonFileInput" accept=".json,application/json" style="display:none;" onchange="handleImportLearningJsonFile(event)" />
+ </div>
+ </div>
+ <div class="learning-profiles-strip" id="learningProfilesStrip">
+ <span>📊 레짐·섹터별 학습 프로파일 집계 대기 중...</span>
+ </div>
  </div>
 
  <div class="learning-grid">
@@ -1288,7 +1409,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 </div>
 
 <script>
-const APP_VERSION = "20261215-V3.20";
+const APP_VERSION = "20261215-V3.23";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
  'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -1387,55 +1508,25 @@ function getTodayLocalIso() {
  return `${y}-${m}-${d}`;
 }
 
-let activeTabId = 'tradeTab';
-
-function startLiveMarketPolling() {
- if (liveMarketTimer) clearInterval(liveMarketTimer);
- liveMarketTimer = setInterval(() => {
-  if (!document.hidden && activeTabId !== 'stockTab') {
-   loadDashboardRates(false);
-  }
- }, 15000);
-}
-
-function stopLiveMarketPolling() {
- if (liveMarketTimer) {
-  clearInterval(liveMarketTimer);
-  liveMarketTimer = null;
- }
-}
-
 function openTab(tabId, evt) {
- activeTabId = tabId;
  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
  const btn = evt && evt.target ? evt.target.closest('.tab-btn') : null;
  if (btn) {
-  btn.classList.add('active');
+ btn.classList.add('active');
  } else {
-  const mapBtn = { tradeTab: 'tabBtnTrade', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock' };
-  const fallbackBtn = document.getElementById(mapBtn[tabId] || 'tabBtnTrade');
-  if (fallbackBtn) fallbackBtn.classList.add('active');
+ const mapBtn = { tradeTab: 'tabBtnTrade', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock' };
+ const fallbackBtn = document.getElementById(mapBtn[tabId] || 'tabBtnTrade');
+ if (fallbackBtn) fallbackBtn.classList.add('active');
  }
  const targetTab = document.getElementById(tabId);
  if (targetTab) targetTab.classList.add('active');
-
- const topDash = document.querySelector('.top-dashboard');
- if (tabId === 'stockTab') {
-  if (topDash) topDash.style.display = 'none';
-  stopLiveMarketPolling();
-  requestAnimationFrame(() => {
-   if (window.StockTrendModule && typeof window.StockTrendModule.onActivate === 'function') {
-    window.StockTrendModule.onActivate();
-   }
-  });
- } else {
-  if (topDash) topDash.style.display = '';
-  loadDashboardRates(false);
-  startLiveMarketPolling();
-  if (tabId === 'mlccTab') {
-   loadSavedQuotes(true, false);
-  }
+ if (tabId === 'mlccTab') {
+ loadSavedQuotes(true, false);
+ } else if (tabId === 'stockTab') {
+ requestAnimationFrame(() => {
+ initStockTabIfNeeded();
+ });
  }
 }
 
@@ -1688,93 +1779,107 @@ function formatNowTimeKst() {
 }
 
 async function loadDashboardRates(refreshPreview = false) {
-    const statusEl = document.getElementById('dashLiveSyncStatus');
-    if (statusEl) statusEl.innerText = '실시간 환율·유가 시세 조회 중...';
+ const statusEl = document.getElementById('dashLiveSyncStatus');
+ if (statusEl) statusEl.innerText = '실시간 환율·유가 시세 조회 중...';
 
-    let sourceLabel = '';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+ let sourceLabel = '';
+ const controller = new AbortController();
+ const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    try {
-        const res = await fetch(`/api/rates?_=${Date.now()}`, {
-            cache: 'no-store',
-            signal: controller.signal
-        });
-        if (res.ok) {
-            const data = await res.json();
-            if (data.usd_summary) {
-                const u = data.usd_summary;
-                const displayDate = data.reference_date || u.today_date || getTodayLocalIso();
-                const dateEl = document.getElementById('dashRateDate');
-                if (dateEl) dateEl.innerText = `(${displayDate})`;
-                const parsedUsd = parseRateNum(u.d1_rate);
-                if (isFinite(parsedUsd) && parsedUsd > 0) {
-                    marketUsdKrw = Number(parsedUsd.toFixed(2));
-                    const diffVal = parseRateNum(u.change_val);
-                    if (isFinite(diffVal)) {
-                        prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
-                    }
-                    sourceLabel = '서울 외환시장·원자재 실시간';
-                }
-            }
+ try {
+ if (!isHttpOrigin()) throw new Error('local-file');
+ const res = await fetch(`/api/rates?_=${Date.now()}`, {
+ cache: 'no-store',
+ signal: controller.signal
+ });
+ if (res.ok) {
+ const data = await res.json();
+ if (data.usd_summary) {
+ const u = data.usd_summary;
+ const displayDate = data.reference_date || u.today_date || getTodayLocalIso();
+ const dateEl = document.getElementById('dashRateDate');
+ if (dateEl) dateEl.innerText = `(${displayDate})`;
+ const parsedUsd = parseRateNum(u.d1_rate);
+ if (isFinite(parsedUsd) && parsedUsd > 0) {
+ marketUsdKrw = Number(parsedUsd.toFixed(2));
+ const diffVal = parseRateNum(u.change_val);
+ if (isFinite(diffVal)) {
+ prevMarketUsdKrw = Number((marketUsdKrw - diffVal).toFixed(2));
+ }
+ sourceLabel = '서울 외환시장·원자재 실시간';
+ }
+ }
 
-            const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
-            if (rawJpyObj && typeof rawJpyObj === 'object') {
-                const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
-                if (isFinite(jpyVal) && jpyVal > 0) {
-                    marketUsdJpy = Number(jpyVal.toFixed(3));
-                    const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
-                    if (isFinite(jDiff)) {
-                        prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
-                    } else {
-                        const jPrev = parseRateNum(rawJpyObj.prev_rate ?? rawJpyObj.previousClose);
-                        if (isFinite(jPrev) && jPrev > 0) prevMarketUsdJpy = Number(jPrev.toFixed(3));
-                    }
-                }
-            } else if (data.usd_jpy_rate || data.usdjpy) {
-                const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
-                if (isFinite(parsedJpy) && parsedJpy > 0) {
-                    marketUsdJpy = Number(parsedJpy.toFixed(3));
-                }
-            }
+ const rawJpyObj = data.usd_jpy_summary || data.usdjpy_summary;
+ if (rawJpyObj && typeof rawJpyObj === 'object') {
+ const jpyVal = parseRateNum(rawJpyObj.rate ?? rawJpyObj.d1_rate ?? rawJpyObj.close);
+ if (isFinite(jpyVal) && jpyVal > 0) {
+ marketUsdJpy = Number(jpyVal.toFixed(3));
+ const jDiff = parseRateNum(rawJpyObj.change_val ?? rawJpyObj.diff);
+ if (isFinite(jDiff)) {
+ prevMarketUsdJpy = Number((marketUsdJpy - jDiff).toFixed(3));
+ } else {
+ const jPrev = parseRateNum(rawJpyObj.prev_rate ?? rawJpyObj.previousClose);
+ if (isFinite(jPrev) && jPrev > 0) prevMarketUsdJpy = Number(jPrev.toFixed(3));
+ }
+ }
+ } else if (data.usd_jpy_rate || data.usdjpy) {
+ const parsedJpy = parseRateNum(data.usd_jpy_rate ?? data.usdjpy);
+ if (isFinite(parsedJpy) && parsedJpy > 0) {
+ marketUsdJpy = Number(parsedJpy.toFixed(3));
+ }
+ }
 
-            if (data.oil_summary) {
-                const wti = data.oil_summary.wti || {};
-                const brent = data.oil_summary.brent || {};
+ if (data.oil_summary) {
+ const wti = data.oil_summary.wti || {};
+ const brent = data.oil_summary.brent || {};
 
-                const wtiClose = parseRateNum(wti.close);
-                if (isFinite(wtiClose) && wtiClose > 0) {
-                    marketWti = Number(wtiClose.toFixed(2));
-                    const wDiff = parseRateNum(wti.change_val);
-                    if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
-                }
+ const wtiClose = parseRateNum(wti.close);
+ if (isFinite(wtiClose) && wtiClose > 0) {
+ marketWti = Number(wtiClose.toFixed(2));
+ const wDiff = parseRateNum(wti.change_val);
+ if (isFinite(wDiff)) prevMarketWti = Number((marketWti - wDiff).toFixed(2));
+ }
 
-                const brentClose = parseRateNum(brent.close);
-                if (isFinite(brentClose) && brentClose > 0) {
-                    marketBrent = Number(brentClose.toFixed(2));
-                    const bDiff = parseRateNum(brent.change_val);
-                    if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
-                }
-            }
-        }
-    } catch (e) {
-        const erFallback = await fetchOpenExchangeRateFallback();
-        if (erFallback) {
-            marketUsdKrw = erFallback.usdKrw;
-            marketUsdJpy = erFallback.usdJpy;
-            sourceLabel = '보조 FX 피드';
-        }
-    } finally {
-        clearTimeout(timeoutId);
-    }
+ const brentClose = parseRateNum(brent.close);
+ if (isFinite(brentClose) && brentClose > 0) {
+ marketBrent = Number(brentClose.toFixed(2));
+ const bDiff = parseRateNum(brent.change_val);
+ if (isFinite(bDiff)) prevMarketBrent = Number((marketBrent - bDiff).toFixed(2));
+ }
+ }
+ }
+ } catch (e) {
+ const extOk = await fetchExternalLiveQuotes();
+ if (extOk) {
+ const dateEl = document.getElementById('dashRateDate');
+ if (dateEl && dateEl.innerText.includes('조회 중')) {
+ dateEl.innerText = `(${getTodayLocalIso()})`;
+ }
+ sourceLabel = '외부 실시간 시세 피드';
+ }
+ } finally {
+ clearTimeout(timeoutId);
+ }
 
-    recomputeAndRenderAllMarketMetrics(refreshPreview);
+ if (!sourceLabel) {
+ const extOk = await fetchExternalLiveQuotes();
+ if (extOk) {
+ const dateEl = document.getElementById('dashRateDate');
+ if (dateEl && dateEl.innerText.includes('조회 중')) {
+ dateEl.innerText = `(${getTodayLocalIso()})`;
+ }
+ sourceLabel = '외부 실시간 시세 피드';
+ }
+ }
 
-    if (statusEl) {
-        statusEl.innerText = sourceLabel
-            ? `● 실시간 연동 완료 (${sourceLabel} · 최종 갱신 ${formatNowTimeKst()})`
-            : `▲ 서버 응답 지연으로 직전 기준가 표시 중 (${formatNowTimeKst()})`;
-    }
+ recomputeAndRenderAllMarketMetrics(refreshPreview);
+
+ if (statusEl) {
+ statusEl.innerText = sourceLabel
+ ? `● 실시간 연동 완료 (${sourceLabel} · 최종 갱신 ${formatNowTimeKst()})`
+ : `▲ 서버 응답 지연으로 직전 기준가 표시 중 (${formatNowTimeKst()})`;
+ }
 }
 
 async function manualRefreshDashboardRates() {
@@ -1793,13 +1898,18 @@ async function manualRefreshDashboardRates() {
  }
 }
 
+function isHttpOrigin() {
+ return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+}
+
 async function fetchRatesForDate(targetDate) {
  if (historicalRateCache.has(targetDate)) {
  return historicalRateCache.get(targetDate);
  }
 
+ if (isHttpOrigin()) {
  try {
- const res = await fetch(`/api/rates?end_date=${encodeURIComponent(targetDate)}&base=KRW&_=${Date.now()}`, { cache: 'no-store' });
+ const res = await fetch(`/api/rates?date=${encodeURIComponent(targetDate)}&end_date=${encodeURIComponent(targetDate)}&base=KRW&_=${Date.now()}`, { cache: 'no-store' });
  if (res.ok) {
  const data = await res.json();
  let jpy100 = parseRateNum(data.jpy100_rate ?? data.jpy_rate);
@@ -1830,8 +1940,9 @@ async function fetchRatesForDate(targetDate) {
  }
  }
  } catch (e) {}
+ }
 
- // 2순위: Frankfurter USD 기준 교차 환산 (base=KRW 미지원 대응)
+ // 2순위: Frankfurter USD 기준 교차 환산
  try {
  const startDate = shiftIsoDate(targetDate, -12);
  const ffUrl = `https://api.frankfurter.app/${startDate}..${targetDate}?from=USD&to=KRW,JPY`;
@@ -2460,6 +2571,7 @@ async function syncWithServerQuotes(forcePull = false) {
  const deletedIds = getDeletedIds();
 
  try {
+ if (!isHttpOrigin()) return localQuotes;
  const res = await fetch(`/api/quotes?pull=${forcePull ? 'true' : 'false'}`);
  if (!res.ok) return localQuotes;
  const data = await res.json();
@@ -2740,7 +2852,6 @@ function startEditQuoteById(quoteId) {
 
 function resetQuoteForm() {
  document.getElementById('editingQuoteId').value = '';
- document.getElementById('qSubmissionDate').value = getTodayLocalIso();
  document.getElementById('qMlccType').value = '';
  document.getElementById('qVendor').value = '';
  document.getElementById('qPurchaseAmt').value = '';
@@ -2980,6 +3091,10 @@ function renderFocus10Cards() {
  const grid = document.getElementById('focus10CardsGrid');
  if (!grid) return;
  syncSlotSelectorOptions();
+ const headerNamesEl = document.getElementById('focus10HeaderNames');
+ if (headerNamesEl && Array.isArray(focus10Stocks) && focus10Stocks.length) {
+ headerNamesEl.innerText = focus10Stocks.map(s => s.name).join(' · ');
+ }
 
  const selectedSym = currentStockDetail?.stock?.symbol || '';
 
@@ -3116,6 +3231,7 @@ async function replaceFocus10SlotFromInput() {
  sector: resolved.sector || '지정종목'
  };
  saveFocus10StocksToStorage();
+ persistFocus10SlotsToServer();
  renderFocus10Cards();
  showStockBanner(`슬롯 #${slotIdx + 1}이 '${resolved.name} (${resolved.code})' 종목으로 교체되었습니다.`);
  await runKoreanStockScan();
@@ -3125,12 +3241,227 @@ async function replaceFocus10SlotFromInput() {
  }
 }
 
-async function resetFocus10ToDefault() {
- focus10Stocks = DEFAULT_FOCUS10_STOCKS.map(x => ({ ...x }));
+async function syncFocus10WithServerWatchlist() {
+ try {
+ const res = await fetch('/api/stocks/watchlist?pull=true');
+ if (res.ok) {
+ const data = await res.json();
+ if (Array.isArray(data.watchlist) && data.watchlist.length > 0) {
+ focus10Stocks = data.watchlist.slice(0, 10);
+ while (focus10Stocks.length < 10) {
+ const fallback = DEFAULT_FOCUS10_STOCKS.find(d => !focus10Stocks.some(x => x.symbol === d.symbol)) || DEFAULT_FOCUS10_STOCKS[focus10Stocks.length];
+ focus10Stocks.push({ ...fallback });
+ }
  saveFocus10StocksToStorage();
- renderFocus10Cards();
- showStockBanner('지정 10종목이 기본 목록(삼성전자·SK하이닉스·셀트리온·기아·코스모신소재·HLB·케이씨·비엠티·케이엠더블유·코리아써키트)으로 복원되었습니다.');
- await runKoreanStockScan();
+ }
+ }
+ } catch (e) {}
+}
+
+async function persistFocus10SlotsToServer() {
+ try {
+ await fetch('/api/stocks/watchlist/sync', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ watchlist: focus10Stocks.slice(0, 10) })
+ });
+ } catch (e) {}
+}
+
+let latestLearningCorpusSummary = null;
+
+function renderLearningCorpusSummaryUI(summary, priorSourceText = null) {
+ if (summary && typeof summary === 'object') {
+ latestLearningCorpusSummary = summary;
+ }
+ const s = latestLearningCorpusSummary || {};
+ const totalRec = Number(s.total_records ?? s.global_feedback_count ?? 0);
+ const symCnt = Number(s.learned_symbol_count ?? 0);
+ const gp = s.global_params || {};
+ const lb = gp.lookback_weeks ?? 52;
+ const um = Number(gp.upper_mult ?? 1.0).toFixed(2);
+ const lm = Number(gp.lower_mult ?? 1.0).toFixed(2);
+ const sb = Number(gp.slope_bias ?? 0.0).toFixed(2);
+
+ const headerBadge = document.getElementById('globalLearningCorpusHeaderBadge');
+ if (headerBadge) {
+ const ghOk = s.github_sync?.enabled;
+ headerBadge.innerText = `🧠 누적 학습코퍼스: 총 ${totalRec}건 (${symCnt}종목) · ${ghOk ? 'GitHub 연동' : '로컬 저장'}`;
+ }
+
+ const elTotal = document.getElementById('lStatTotalRecords');
+ if (elTotal) elTotal.innerText = `총 누적 학습: ${totalRec}건`;
+
+ const elSyms = document.getElementById('lStatLearnedSymbols');
+ if (elSyms) elSyms.innerText = `학습 완료: ${symCnt}종목`;
+
+ const elGp = document.getElementById('lStatGlobalParams');
+ if (elGp) elGp.innerText = `글로벌 평균: ${lb}주 · 상한 ${um}x · 하한 ${lm}x · 기울기 ${sb}`;
+
+ const elPrior = document.getElementById('lStatPriorSource');
+ if (elPrior && priorSourceText) {
+ elPrior.innerText = `현재 적용 결합: ${priorSourceText}`;
+ }
+
+ const strip = document.getElementById('learningProfilesStrip');
+ if (strip) {
+ const regMap = s.regime_profiles || {};
+ const secMap = s.sector_profiles || {};
+ const regLabels = { uptrend: '상승추세', downtrend: '하락추세', sideways: '횡보추세' };
+ const pills = [];
+
+ Object.entries(regMap).forEach(([rk, rv]) => {
+ const rName = regLabels[rk] || rk;
+ pills.push(`<span class="l-pill" style="border-color:#0284c7; color:#7dd3fc;">레짐[${escapeHtml(rName)} ${rv.count}건]: 상한 ${Number(rv.upper_mult).toFixed(2)}x / 하한 ${Number(rv.lower_mult).toFixed(2)}x</span>`);
+ });
+ Object.entries(secMap).forEach(([sk, sv]) => {
+ pills.push(`<span class="l-pill" style="border-color:#7c3aed; color:#ddd6fe;">섹터[${escapeHtml(sk)} ${sv.count}건]: 상한 ${Number(sv.upper_mult).toFixed(2)}x / 하한 ${Number(sv.lower_mult).toFixed(2)}x</span>`);
+ });
+
+ strip.innerHTML = pills.length > 0
+ ? pills.join('')
+ : '<span>📊 아직 레짐·섹터별 누적 학습 프로파일이 없습니다. 종목별 상·하한 보정 후 [학습 저장]을 실행하면 전체 종목에 자동 전이·적용됩니다.</span>';
+ }
+}
+
+async function fetchLearningCorpusStatus(pullGithub = true) {
+ try {
+ const res = await fetch(`/api/stocks/learning?pull=${pullGithub ? 'true' : 'false'}`);
+ if (res.ok) {
+ const data = await res.json();
+ if (data.model) {
+ saveLocalLearningModel(data.model);
+ }
+ if (data.summary) {
+ renderLearningCorpusSummaryUI(data.summary);
+ }
+ return data;
+ }
+ } catch (e) {
+ console.warn('Learning corpus fetch fallback:', e);
+ }
+ const localM = loadLocalLearningModel();
+ renderLearningCorpusSummaryUI({
+ total_records: (localM.history || []).length,
+ global_feedback_count: localM.global_params?.feedback_count || (localM.history || []).length,
+ learned_symbol_count: Object.keys(localM.symbols || {}).length,
+ global_params: localM.global_params || {},
+ regime_profiles: localM.regime_profiles || {},
+ sector_profiles: localM.sector_profiles || {},
+ recent_history: (localM.history || []).slice(-30).reverse(),
+ github_sync: { enabled: false }
+ });
+ return null;
+}
+
+async function syncLearningCorpusFromGitHub(silent = false) {
+ if (!silent) {
+ showStockBanner('로컬 JSON과 GitHub 원격 학습자료(stock_trend_learning.json)를 병합·동기화하고 있습니다...');
+ }
+ const localModel = loadLocalLearningModel();
+ try {
+ const res = await fetch('/api/stocks/learning/sync', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ model: localModel, push_github: true })
+ });
+ if (res.ok) {
+ const data = await res.json();
+ if (data.model) {
+ saveLocalLearningModel(data.model);
+ }
+ if (data.summary) {
+ renderLearningCorpusSummaryUI(data.summary);
+ }
+ if (!silent) {
+ const tot = data.summary?.total_records ?? 0;
+ const syms = data.summary?.learned_symbol_count ?? 0;
+ showStockBanner(`학습자료 양방향 동기화 완료: 총 ${tot}건 (${syms}종목) 학습 코퍼스가 통합되어 추세추종 분석에 반영되었습니다.`);
+ }
+ if (currentStockDetail?.stock?.symbol) {
+ await analyzeSelectedStock(currentStockDetail.stock.symbol);
+ }
+ return;
+ }
+ } catch (e) {
+ console.warn('Learning corpus sync error:', e);
+ }
+ if (!silent) {
+ showStockBanner('서버 GitHub 동기화 연결이 지연되어 로컬 누적 학습자료를 유지합니다.', true);
+ }
+}
+
+async function exportLearningCorpusJson() {
+ let exportObj = loadLocalLearningModel();
+ try {
+ const res = await fetch('/api/stocks/learning?pull=true');
+ if (res.ok) {
+ const data = await res.json();
+ if (data.model) {
+ exportObj = data.model;
+ saveLocalLearningModel(exportObj);
+ }
+ }
+ } catch (e) {}
+
+ const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json;charset=utf-8' });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ const tag = getTodayLocalIso().replace(/-/g, '');
+ a.href = url;
+ a.download = `stock_trend_learning_backup_${tag}.json`;
+ document.body.appendChild(a);
+ a.click();
+ document.body.removeChild(a);
+ URL.revokeObjectURL(url);
+
+ const cnt = (exportObj.history || []).length;
+ showStockBanner(`누적 학습자료 JSON 백업 완료 (총 ${cnt}건 기록 포함 · stock_trend_learning_backup_${tag}.json)`);
+}
+
+function triggerImportLearningJson() {
+ const inp = document.getElementById('learningJsonFileInput');
+ if (inp) {
+ inp.value = '';
+ inp.click();
+ }
+}
+
+async function handleImportLearningJsonFile(evt) {
+ const file = evt?.target?.files?.[0];
+ if (!file) return;
+ try {
+ const text = await file.text();
+ const parsed = JSON.parse(text);
+ if (!parsed || typeof parsed !== 'object' || (!parsed.global_params && !parsed.symbols && !parsed.history)) {
+ alert('유효한 stock_trend_learning.json 형식의 학습자료 파일이 아닙니다.');
+ return;
+ }
+
+ showStockBanner(`'${file.name}' 학습자료를 기존 코퍼스와 손실 없이 병합 복원 중입니다...`);
+ const res = await fetch('/api/stocks/learning/sync', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ model: parsed, push_github: true })
+ });
+
+ if (res.ok) {
+ const data = await res.json();
+ if (data.model) saveLocalLearningModel(data.model);
+ if (data.summary) renderLearningCorpusSummaryUI(data.summary);
+ const tot = data.summary?.total_records ?? 0;
+ showStockBanner(`학습자료 JSON 병합 복원 완료: 총 ${tot}건의 누적 학습 데이터가 통합·동기화되었습니다.`);
+ if (currentStockDetail?.stock?.symbol) {
+ await analyzeSelectedStock(currentStockDetail.stock.symbol);
+ }
+ } else {
+ saveLocalLearningModel(parsed);
+ await fetchLearningCorpusStatus(false);
+ showStockBanner('로컬 브라우저에 학습자료 JSON 복원이 완료되었습니다.');
+ }
+ } catch (err) {
+ alert(`학습자료 JSON 복원 오류: ${err.message}`);
+ }
 }
 
 let stockTabInitialized = false;
@@ -3138,7 +3469,9 @@ async function initStockTabIfNeeded() {
  if (!stockTabInitialized) {
  stockTabInitialized = true;
  loadFocus10StocksFromStorage();
+ await syncFocus10WithServerWatchlist();
  renderFocus10Cards();
+ await fetchLearningCorpusStatus(true);
  await runKoreanStockScan();
  const firstSym = focus10Stocks[0]?.symbol || '005930.KS';
  await analyzeSelectedStock(firstSym);
@@ -3238,7 +3571,7 @@ async function resolveStockClientFallback(query) {
 }
 
 async function fetchYahooCandlesClient(symbol, interval, rangeStr) {
- // 1. Try backend candles endpoint (uses Yahoo + Naver Finance fallback with ast.literal_eval)
+ // 1. Try backend candles endpoint
  try {
  const apiRes = await fetch(`/api/stocks/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&range_str=${encodeURIComponent(rangeStr)}`);
  if (apiRes.ok) {
@@ -3557,9 +3890,13 @@ async function runKoreanStockScan() {
 
  let loadedFromApi = false;
  try {
+ if (!isHttpOrigin()) throw new Error('local-file');
  const res = await fetch(`/api/stocks/scan?symbols=${encodeURIComponent(symsParam)}`);
  if (res.ok) {
  const data = await res.json();
+ if (data.learning_summary) {
+ renderLearningCorpusSummaryUI(data.learning_summary);
+ }
  if (Array.isArray(data.all_stocks) && data.all_stocks.length > 0) {
  focus10ScanMap.clear();
  data.all_stocks.forEach(item => focus10ScanMap.set(item.symbol, item));
@@ -3623,12 +3960,16 @@ async function runKoreanStockScan() {
 
 function updateScanCategoryCounts() {
  const items = focus10Stocks.map(st => focus10ScanMap.get(st.symbol)).filter(Boolean);
- document.getElementById('cntAll').innerText = `(${items.length})`;
- document.getElementById('cntRebound').innerText = `(${items.filter(x => x.is_lower_rebound || x.trend_channel_summary?.is_lower_rebound).length})`;
- document.getElementById('cntBreakout').innerText = `(${items.filter(x => x.is_upper_breakout || x.trend_channel_summary?.is_upper_breakout).length})`;
- document.getElementById('cntBull').innerText = `(${items.filter(x => x.is_full_bullish).length})`;
- document.getElementById('cntGgc').innerText = `(${items.filter(x => x.is_grand_golden_cross).length})`;
- document.getElementById('cntBear').innerText = `(${items.filter(x => x.is_full_bearish).length})`;
+ const setCnt = (id, count) => {
+ const el = document.getElementById(id);
+ if (el) el.innerText = `(${count})`;
+ };
+ setCnt('cntAll', items.length);
+ setCnt('cntRebound', items.filter(x => x.is_lower_rebound || x.trend_channel_summary?.is_lower_rebound).length);
+ setCnt('cntBreakout', items.filter(x => x.is_upper_breakout || x.trend_channel_summary?.is_upper_breakout).length);
+ setCnt('cntBull', items.filter(x => x.is_full_bullish).length);
+ setCnt('cntGgc', items.filter(x => x.is_grand_golden_cross).length);
+ setCnt('cntBear', items.filter(x => x.is_full_bearish).length);
 }
 
 function switchScanCategory(cat) {
@@ -3741,6 +4082,7 @@ async function analyzeSelectedStock(queryOverride = null, overrides = null) {
  }
 
  try {
+ if (!isHttpOrigin()) throw new Error('local-file');
  const res = await fetch(`/api/stocks/analyze?${params.toString()}`);
  if (res.ok) {
  data = await res.json();
@@ -3874,7 +4216,9 @@ function renderSelectedStockWorkspace(data) {
  const lState = data.learning_state || {};
  const symCnt = lState.symbol?.feedback_count || params.learned_count || 0;
  const globCnt = lState.global?.feedback_count || params.global_learned_count || 0;
- document.getElementById('learningCountTag').innerText = `종목 학습 ${symCnt}회 · 전체 누적 ${globCnt}회`;
+ const priorSrc = params.prior_source || summary.prior_source || '기본 자동 회귀';
+ document.getElementById('learningCountTag').innerText = `종목 학습 ${symCnt}회 · 전체 누적 ${globCnt}회 (${priorSrc})`;
+ renderLearningCorpusSummaryUI(lState.summary || null, priorSrc);
 
  const histList = lState.recent_history || [];
  const histBox = document.getElementById('learningHistoryBox');
@@ -3933,9 +4277,14 @@ async function commitChannelLearning() {
  alert('먼저 분석할 종목을 선택해 주세요.');
  return;
  }
+ const stInfo = currentStockDetail.stock || {};
+ const wkSum = currentStockDetail.weekly?.summary || {};
+ const wkPar = currentStockDetail.weekly?.params || {};
  const payload = {
- symbol: currentStockDetail.stock.symbol,
- name: currentStockDetail.stock.name,
+ symbol: stInfo.symbol,
+ name: stInfo.name,
+ sector: stInfo.sector || '',
+ regime: wkSum.regime_code || wkPar.regime_code || '',
  lookback_weeks: Number(document.getElementById('rngLookback').value),
  upper_mult: Number(document.getElementById('rngUpperMult').value),
  lower_mult: Number(document.getElementById('rngLowerMult').value),
@@ -3966,12 +4315,16 @@ async function commitChannelLearning() {
  const data = await res.json();
  if (data.learning_state) {
  currentStockDetail.learning_state = data.learning_state;
+ if (data.learning_state.summary) {
+ renderLearningCorpusSummaryUI(data.learning_state.summary);
+ }
  renderSelectedStockWorkspace(currentStockDetail);
  }
  }
  } catch (e) {}
 
- showStockBanner(`'${payload.name}' 주봉 상·하한 채널 보정값이 학습 저장되었습니다.`);
+ await fetchLearningCorpusStatus(false);
+ showStockBanner(`'${payload.name}' 주봉 상·하한 채널 보정값이 누적 학습 코퍼스(JSON·GitHub)에 저장되어 전체 종목 분석에 반영되었습니다.`);
 }
 
 function setupCanvasDpi(canvas) {
@@ -4207,30 +4560,9 @@ function attachChartMouseEvents() {
  }
 }
 
-window.StockTrendModule = (() => {
- async function onActivate() {
-  try {
-   if (typeof initStockTabIfNeeded === 'function') {
-    await initStockTabIfNeeded();
-   }
-  } catch (err) {
-   console.warn('[StockTrendModule] isolated activation warning:', err);
-  }
- }
-
- function onResize() {
-  if (activeTabId !== 'stockTab') return;
-  if (typeof renderWeeklyDualCharts === 'function') {
-   renderWeeklyDualCharts();
-  }
- }
-
- return { onActivate, onResize };
-})();
-
 window.addEventListener('resize', () => {
- if (window.StockTrendModule) {
-  window.StockTrendModule.onResize();
+ if (document.getElementById('stockTab')?.classList.contains('active')) {
+ renderWeeklyDualCharts();
  }
 });
 
@@ -4240,25 +4572,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
  const todayIso = getTodayLocalIso();
  ['tPurchaseDate', 'tSalesDate', 'qSubmissionDate'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el && (!el.value || el.value.includes('default_date'))) el.value = todayIso;
+ const el = document.getElementById(id);
+ if (el && !el.value) el.value = todayIso;
  });
 
  attachChartMouseEvents();
  updateUndoButton();
  syncPurchaseRateInput(true);
  await loadDashboardRates(true);
- startLiveMarketPolling();
+
+ if (liveMarketTimer) clearInterval(liveMarketTimer);
+ liveMarketTimer = setInterval(() => {
+ loadDashboardRates(false);
+ }, 15000);
 
  document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && activeTabId !== 'stockTab') {
-   loadDashboardRates(false);
-  }
+ if (!document.hidden) {
+ loadDashboardRates(false);
+ }
  });
  window.addEventListener('focus', () => {
-  if (activeTabId !== 'stockTab') {
-   loadDashboardRates(false);
-  }
+ loadDashboardRates(false);
  });
 });
 </script>
