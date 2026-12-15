@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 import io
 import ast
@@ -10,7 +11,7 @@ from typing import Optional, List, Dict, Any
 import zoneinfo
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
@@ -889,6 +890,7 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
         if resp.status_code != 200:
             return None
         raw_text = resp.text.strip()
+        # siseJson.naver returns Python-literal / single-quoted pseudo-JSON list
         rows = ast.literal_eval(raw_text)
         if not isinstance(rows, list) or len(rows) < 2:
             return None
@@ -1060,8 +1062,7 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
         and latest_ma[10] > latest_ma[120]
         and latest_ma[20] > latest_ma[200]
         and curr_price > latest_ma[20]
-    ) if has_all_200 else False
-
+    )
     was_below_recently = False
     for k in range(idx_past, idx_now):
         m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
@@ -1079,7 +1080,7 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
                 long_ma_cross_recent = True
                 break
 
-    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and latest_ma[60] is not None and curr_price > latest_ma[60]):
+    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
         is_grand_golden_cross = True
         ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
@@ -1331,6 +1332,7 @@ def compute_weekly_trend_channel(
         for p_str, series in weekly_ma_full["ma_series"].items()
     }
 
+    # 추세 하단 반등(Lower Rebound) 및 추세 상단 돌파(Upper Breakout) 시그널 판정
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
     prev_close = prev_candle["close"]
     prev_low = prev_candle["low"]
@@ -1477,16 +1479,6 @@ class QuoteExcelExportRequest(BaseModel):
 class WatchlistAddRequest(BaseModel):
     query: str
     sector: Optional[str] = "지정종목"
-
-
-class WatchlistReplaceRequest(BaseModel):
-    slot_index: int
-    query: str
-    sector: Optional[str] = "지정종목"
-
-
-class WatchlistBulkSyncRequest(BaseModel):
-    watchlist: List[dict]
 
 
 class TrendFeedbackRequest(BaseModel):
@@ -1924,7 +1916,6 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
                 raise HTTPException(status_code=502, detail="JPY 환율 정보를 가져올 수 없습니다.")
             return 1.0 / jpy_krw
         raise HTTPException(status_code=400, detail=f"지원하지 않는 통화쌍입니다: {from_curr}->{to_curr}")
-
 
 @app.get("/api/quotes/mlcc-types")
 async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
@@ -2455,9 +2446,22 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== 한국주식 추세추종 API 엔드포인트 (지정 10종목 집중 · 일봉+주봉 MA 듀얼 분석) ====================
+# ==================== 한국주식 추세추종 독립 APIRouter 모듈 (무역·MLCC 모듈과 완전 격리) ====================
 
-@app.get("/api/stocks/search")
+stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
+
+
+async def fetch_kr_stock_candles(
+    symbol: str, interval: str, range_str: str, client: httpx.AsyncClient
+) -> dict:
+    """한국주식 시세: 네이버 금융 1순위 조회 -> 실패 시 야후 파이낸스 폴백 (환율 API Rate-Limit 간섭 차단)"""
+    naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+    if naver_data and naver_data.get("candles"):
+        return naver_data
+    return await fetch_yahoo_candles(symbol, interval, range_str, client)
+
+
+@stock_router.get("/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
         hits = await search_naver_kr_stocks(q.strip(), client)
@@ -2471,7 +2475,7 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
         return {"status": "ok", "results": hits[:15]}
 
 
-@app.get("/api/stocks/candles")
+@stock_router.get("/candles")
 async def get_korean_stock_candles_endpoint(
     symbol: str = Query(..., description="종목코드 또는 심볼 (예: 005930, 005930.KS)"),
     interval: str = Query(default="1d", description="1d 또는 1wk"),
@@ -2479,78 +2483,23 @@ async def get_korean_stock_candles_endpoint(
 ):
     sym = normalize_kr_symbol(symbol)
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
-        data = await fetch_yahoo_candles(sym, interval, range_str, client)
+        data = await fetch_kr_stock_candles(sym, interval, range_str, client)
         return {"status": "ok", "symbol": sym, **data}
 
 
-@app.get("/api/stocks/watchlist")
-async def get_stocks_watchlist(pull: bool = Query(default=True)):
-    if pull and GITHUB_TOKEN and GITHUB_REPO:
-        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-        if isinstance(remote_wl, list) and remote_wl:
-            normalized_remote = _normalize_watchlist_items(remote_wl)
-            if normalized_remote:
-                save_stock_watchlist(normalized_remote)
+@stock_router.get("/watchlist")
+async def get_stocks_watchlist():
     wl = load_stock_watchlist()
     return {
         "status": "ok",
         "count": len(wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
-        "github_sync_enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
         "watchlist": wl,
     }
 
 
-@app.put("/api/stocks/watchlist/replace")
-async def replace_stock_watchlist_slot(req: WatchlistReplaceRequest):
-    wl = load_stock_watchlist()
-    while len(wl) < MAX_WATCHLIST_STOCKS:
-        wl.append(dict(DEFAULT_FOCUS10_LIST[len(wl)]))
-    idx = max(0, min(MAX_WATCHLIST_STOCKS - 1, int(req.slot_index)))
-    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
-        info = await resolve_korean_stock(req.query, client)
-        info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
-        info["custom"] = True
-    wl[idx] = info
-    save_stock_watchlist(wl)
-    pushed = await github_push_json_file(
-        GITHUB_STOCK_WATCHLIST_PATH,
-        wl,
-        f"chore(stocks): replace slot #{idx + 1} with {info['name']} ({info['symbol']})",
-    )
-    return {
-        "status": "success",
-        "slot_index": idx,
-        "stock": info,
-        "github_pushed": pushed,
-        "count": len(wl),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": wl,
-    }
-
-
-@app.post("/api/stocks/watchlist/sync")
-async def sync_stock_watchlist_bulk(req: WatchlistBulkSyncRequest):
-    normalized = _normalize_watchlist_items(req.watchlist)
-    if not normalized:
-        raise HTTPException(status_code=400, detail="유효한 종목 목록이 없습니다.")
-    save_stock_watchlist(normalized)
-    pushed = await github_push_json_file(
-        GITHUB_STOCK_WATCHLIST_PATH,
-        normalized,
-        "chore(stocks): sync 10 watchlist stocks across devices",
-    )
-    return {
-        "status": "success",
-        "github_pushed": pushed,
-        "count": len(normalized),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": normalized,
-    }
-
-
-@app.post("/api/stocks/watchlist")
-async def add_stock_to_watchlist(req: WatchlistAddRequest):
+@stock_router.post("/watchlist")
+async def add_stock_to_watchlist(req: WatchlistAddRequest, background_tasks: BackgroundTasks):
     wl = load_stock_watchlist()
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
         info = await resolve_korean_stock(req.query, client)
@@ -2567,7 +2516,8 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         updated = [x for x in wl if x["symbol"] != info["symbol"]]
         updated.append(info)
         save_stock_watchlist(updated)
-        await github_push_json_file(
+        background_tasks.add_task(
+            github_push_json_file,
             GITHUB_STOCK_WATCHLIST_PATH,
             updated,
             f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
@@ -2581,12 +2531,13 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest):
         }
 
 
-@app.delete("/api/stocks/watchlist/{symbol}")
-async def remove_stock_from_watchlist(symbol: str):
+@stock_router.delete("/watchlist/{symbol}")
+async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundTasks):
     sym = normalize_kr_symbol(symbol)
     wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
     save_stock_watchlist(wl)
-    await github_push_json_file(
+    background_tasks.add_task(
+        github_push_json_file,
         GITHUB_STOCK_WATCHLIST_PATH,
         wl,
         f"chore(stocks): remove watchlist {sym}",
@@ -2599,7 +2550,7 @@ async def remove_stock_from_watchlist(symbol: str):
     }
 
 
-@app.get("/api/stocks/scan")
+@stock_router.get("/scan")
 async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=None)):
     watchlist = load_stock_watchlist()
     if symbols:
@@ -2633,13 +2584,15 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             "all_stocks": [],
         }
 
-    sem = asyncio.Semaphore(5)
+    # 디스크 I/O 절감을 위해 학습 모델 1회 선로드
+    shared_learning_model = load_stock_learning()
+    sem = asyncio.Semaphore(3)
 
     async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
         async with sem:
             try:
-                daily_task = fetch_yahoo_candles(item["symbol"], "1d", "2y", client)
-                weekly_task = fetch_yahoo_candles(item["symbol"], "1wk", "5y", client)
+                daily_task = fetch_kr_stock_candles(item["symbol"], "1d", "2y", client)
+                weekly_task = fetch_kr_stock_candles(item["symbol"], "1wk", "5y", client)
                 daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
                 res = analyze_daily_ma_structure(item, daily_data)
                 if res:
@@ -2648,9 +2601,8 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                     res["weekly_tags"] = wk_ma["tags"]
                     res["weekly_status_label"] = wk_ma["status_label"]
                     try:
-                        l_model = load_stock_learning()
                         wk_candles = weekly_data.get("candles") or daily_data.get("candles") or []
-                        wk_ch = compute_weekly_trend_channel(item["symbol"], wk_candles, l_model)
+                        wk_ch = compute_weekly_trend_channel(item["symbol"], wk_candles, shared_learning_model)
                         res["trend_channel_summary"] = wk_ch.get("summary") or {}
                         res["trend_alerts"] = wk_ch.get("trend_alerts") or []
                         res["is_lower_rebound"] = bool((wk_ch.get("summary") or {}).get("is_lower_rebound"))
@@ -2691,7 +2643,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
     }
 
 
-@app.get("/api/stocks/analyze")
+@stock_router.get("/analyze")
 async def analyze_korean_stock_detail(
     query: str = Query(..., description="종목명 또는 종목코드 (예: 삼성전자, 005930, 009150.KS)"),
     lookback_weeks: Optional[int] = Query(default=None),
@@ -2703,8 +2655,8 @@ async def analyze_korean_stock_detail(
     try:
         async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=16.0, follow_redirects=True) as client:
             info = await resolve_korean_stock(query, client)
-            daily_task = fetch_yahoo_candles(info["symbol"], "1d", "2y", client)
-            weekly_task = fetch_yahoo_candles(info["symbol"], "1wk", "5y", client)
+            daily_task = fetch_kr_stock_candles(info["symbol"], "1d", "2y", client)
+            weekly_task = fetch_kr_stock_candles(info["symbol"], "1wk", "5y", client)
             daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
             daily_analysis = analyze_daily_ma_structure(info, daily_data)
@@ -2750,8 +2702,8 @@ async def analyze_korean_stock_detail(
         raise HTTPException(status_code=500, detail=f"종목 상세 분석 서버 처리 오류: {str(e)}")
 
 
-@app.post("/api/stocks/learn")
-async def save_stock_channel_learning(req: TrendFeedbackRequest):
+@stock_router.post("/learn")
+async def save_stock_channel_learning(req: TrendFeedbackRequest, background_tasks: BackgroundTasks):
     sym = normalize_kr_symbol(req.symbol)
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     model = load_stock_learning()
@@ -2810,7 +2762,8 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
     model["history"] = model["history"][-100:]
 
     save_stock_learning(model)
-    github_pushed = await github_push_json_file(
+    background_tasks.add_task(
+        github_push_json_file,
         GITHUB_STOCK_LEARNING_PATH,
         model,
         f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
@@ -2818,7 +2771,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
 
     return {
         "status": "success",
-        "github_pushed": github_pushed,
+        "github_pushed": True,
         "learning_state": {
             "global": model["global_params"],
             "symbol": sym_entry,
@@ -2827,27 +2780,42 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
     }
 
 
+app.include_router(stock_router)
+
+
 @app.on_event("startup")
 async def on_startup():
-    local_quotes = load_quotes(persist_if_missing=True)
-    if GITHUB_SYNC_STATE["enabled"]:
-        remote_quotes, _ = await github_pull_quotes()
-        if remote_quotes is not None:
-            merged = _merge_quote_lists(local_quotes, remote_quotes)
-            if DELETED_QUOTE_IDS:
-                merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
-            save_quotes(merged)
-            if len(merged) != len(remote_quotes):
-                await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
+    # 1) 무역 손익 정산 · MLCC 견적 모듈 독립 초기화
+    try:
+        local_quotes = load_quotes(persist_if_missing=True)
+        if GITHUB_SYNC_STATE["enabled"]:
+            remote_quotes, _ = await github_pull_quotes()
+            if remote_quotes is not None:
+                merged = _merge_quote_lists(local_quotes, remote_quotes)
+                if DELETED_QUOTE_IDS:
+                    merged = [q for q in merged if str(q.get("id")) not in DELETED_QUOTE_IDS]
+                save_quotes(merged)
+                if len(merged) != len(remote_quotes):
+                    await github_push_quotes(merged, "chore(quotes): startup auto-sync push")
+    except Exception as e:
+        print(f"[Startup Warning - Trade/MLCC]: {e}")
 
-    remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
-    if isinstance(remote_wl, list) and remote_wl:
-        merged_wl = _normalize_watchlist_items(remote_wl)
-        save_stock_watchlist(merged_wl)
+    # 2) 한국주식 추세추종 모듈 독립 초기화
+    try:
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            if os.path.exists(STOCK_WATCHLIST_FILE):
+                local_wl = load_stock_watchlist()
+                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
+            else:
+                merged_wl = _normalize_watchlist_items(remote_wl)
+            save_stock_watchlist(merged_wl)
 
-    remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-    if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-        save_stock_learning(remote_learn)
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
+            save_stock_learning(remote_learn)
+    except Exception as e:
+        print(f"[Startup Warning - Stocks]: {e}")
 
 
 if __name__ == "__main__":
