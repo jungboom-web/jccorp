@@ -1387,25 +1387,55 @@ function getTodayLocalIso() {
  return `${y}-${m}-${d}`;
 }
 
+let activeTabId = 'tradeTab';
+
+function startLiveMarketPolling() {
+ if (liveMarketTimer) clearInterval(liveMarketTimer);
+ liveMarketTimer = setInterval(() => {
+  if (!document.hidden && activeTabId !== 'stockTab') {
+   loadDashboardRates(false);
+  }
+ }, 15000);
+}
+
+function stopLiveMarketPolling() {
+ if (liveMarketTimer) {
+  clearInterval(liveMarketTimer);
+  liveMarketTimer = null;
+ }
+}
+
 function openTab(tabId, evt) {
+ activeTabId = tabId;
  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
  const btn = evt && evt.target ? evt.target.closest('.tab-btn') : null;
  if (btn) {
- btn.classList.add('active');
+  btn.classList.add('active');
  } else {
- const mapBtn = { tradeTab: 'tabBtnTrade', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock' };
- const fallbackBtn = document.getElementById(mapBtn[tabId] || 'tabBtnTrade');
- if (fallbackBtn) fallbackBtn.classList.add('active');
+  const mapBtn = { tradeTab: 'tabBtnTrade', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock' };
+  const fallbackBtn = document.getElementById(mapBtn[tabId] || 'tabBtnTrade');
+  if (fallbackBtn) fallbackBtn.classList.add('active');
  }
  const targetTab = document.getElementById(tabId);
  if (targetTab) targetTab.classList.add('active');
- if (tabId === 'mlccTab') {
- loadSavedQuotes(true, false);
- } else if (tabId === 'stockTab') {
- requestAnimationFrame(() => {
- initStockTabIfNeeded();
- });
+
+ const topDash = document.querySelector('.top-dashboard');
+ if (tabId === 'stockTab') {
+  if (topDash) topDash.style.display = 'none';
+  stopLiveMarketPolling();
+  requestAnimationFrame(() => {
+   if (window.StockTrendModule && typeof window.StockTrendModule.onActivate === 'function') {
+    window.StockTrendModule.onActivate();
+   }
+  });
+ } else {
+  if (topDash) topDash.style.display = '';
+  loadDashboardRates(false);
+  startLiveMarketPolling();
+  if (tabId === 'mlccTab') {
+   loadSavedQuotes(true, false);
+  }
  }
 }
 
@@ -4177,9 +4207,30 @@ function attachChartMouseEvents() {
  }
 }
 
+window.StockTrendModule = (() => {
+ async function onActivate() {
+  try {
+   if (typeof initStockTabIfNeeded === 'function') {
+    await initStockTabIfNeeded();
+   }
+  } catch (err) {
+   console.warn('[StockTrendModule] isolated activation warning:', err);
+  }
+ }
+
+ function onResize() {
+  if (activeTabId !== 'stockTab') return;
+  if (typeof renderWeeklyDualCharts === 'function') {
+   renderWeeklyDualCharts();
+  }
+ }
+
+ return { onActivate, onResize };
+})();
+
 window.addEventListener('resize', () => {
- if (document.getElementById('stockTab')?.classList.contains('active')) {
- renderWeeklyDualCharts();
+ if (window.StockTrendModule) {
+  window.StockTrendModule.onResize();
  }
 });
 
@@ -4189,27 +4240,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
  const todayIso = getTodayLocalIso();
  ['tPurchaseDate', 'tSalesDate', 'qSubmissionDate'].forEach(id => {
- const el = document.getElementById(id);
- if (el && (!el.value || el.value.includes('default_date'))) el.value = todayIso;
+  const el = document.getElementById(id);
+  if (el && (!el.value || el.value.includes('default_date'))) el.value = todayIso;
  });
 
  attachChartMouseEvents();
  updateUndoButton();
  syncPurchaseRateInput(true);
  await loadDashboardRates(true);
-
- if (liveMarketTimer) clearInterval(liveMarketTimer);
- liveMarketTimer = setInterval(() => {
- loadDashboardRates(false);
- }, 15000);
+ startLiveMarketPolling();
 
  document.addEventListener('visibilitychange', () => {
- if (!document.hidden) {
- loadDashboardRates(false);
- }
+  if (!document.hidden && activeTabId !== 'stockTab') {
+   loadDashboardRates(false);
+  }
  });
  window.addEventListener('focus', () => {
- loadDashboardRates(false);
+  if (activeTabId !== 'stockTab') {
+   loadDashboardRates(false);
+  }
  });
 });
 </script>
