@@ -58,6 +58,7 @@ DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
+BACKUP_STOCK_LEARNING_FILE = os.path.join(BASE_DIR, "stock_trend_learning.json")
 
 GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
 GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
@@ -77,6 +78,18 @@ GITHUB_SYNC_STATE = {
     "last_push_ok": None,
     "last_error": None,
     "last_sha": None,
+}
+
+STOCK_LEARNING_SYNC_STATE = {
+    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+    "repo": GITHUB_REPO or None,
+    "branch": GITHUB_BRANCH,
+    "path": GITHUB_STOCK_LEARNING_PATH,
+    "last_pull_at": None,
+    "last_pull_ok": None,
+    "last_push_at": None,
+    "last_push_ok": None,
+    "last_error": None,
 }
 
 DEFAULT_SEED_QUOTES = [
@@ -107,16 +120,19 @@ DEFAULT_SEED_QUOTES = [
 ]
 
 DEFAULT_LEARNING_MODEL = {
-    "version": "1.0",
+    "version": "2.0",
     "global_params": {
         "lookback_weeks": 52,
         "upper_mult": 1.00,
         "lower_mult": 1.00,
         "slope_bias": 0.00,
+        "anchor_shift_pct": 0.00,
         "pivot_weight": 0.65,
         "feedback_count": 0,
         "updated_at": None,
     },
+    "regime_profiles": {},
+    "sector_profiles": {},
     "symbols": {},
     "history": [],
 }
@@ -437,8 +453,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-            if vendor:
-                entry["latest_vendor"] = vendor
+                if vendor:
+                    entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -656,7 +672,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     return buf.getvalue()
 
 
-# ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진) ====================
+# ==================== 한국 주식시장 (사용자 지정 최대 10종목 집중 엔진 + 누적 학습자료 통합) ====================
 
 DEFAULT_FOCUS10_LIST = [
     {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
@@ -718,32 +734,225 @@ def save_stock_watchlist(watchlist: List[dict]) -> None:
         print(f"Stock watchlist save warning: {e}")
 
 
-def load_stock_learning() -> dict:
-    model = json.loads(json.dumps(DEFAULT_LEARNING_MODEL))
-    if os.path.exists(STOCK_LEARNING_FILE):
+def _read_single_learning_file(path: str) -> Optional[dict]:
+    if os.path.exists(path):
         try:
-            with open(STOCK_LEARNING_FILE, "r", encoding="utf-8") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
-                    model["global_params"].update(data.get("global_params") or {})
-                    if isinstance(data.get("symbols"), dict):
-                        model["symbols"] = data["symbols"]
-                    if isinstance(data.get("history"), list):
-                        model["history"] = data["history"][-100:]
+                    return data
         except Exception:
             pass
+    return None
+
+
+def _recompute_learning_corpus_aggregates(model: dict) -> dict:
+    """
+    누적된 전체 학습 이력(history)과 종목별 보정값(symbols)을 모아서
+    1) 전체 글로벌 파라미터(global_params) 시간가중 집계
+    2) 추세 레짐별(상승/하락/횡보) 학습 프로파일(regime_profiles)
+    3) 섹터별(반도체/바이오/자동차 등) 학습 프로파일(sector_profiles)
+    4) 종목별 누적 가중 평균(symbols)
+    을 자동 재구성하여 지속적 추세분석 학습자료로 활용합니다.
+    """
+    history = model.get("history") or []
+    symbols_map = model.get("symbols") or {}
+    g = model.setdefault("global_params", dict(DEFAULT_LEARNING_MODEL["global_params"]))
+
+    if not history and not symbols_map:
+        model["regime_profiles"] = {}
+        model["sector_profiles"] = {}
+        return model
+
+    # Deduplicate history entries by (timestamp, symbol, upper_mult, lower_mult, slope_bias, lookback_weeks)
+    seen_keys = set()
+    dedup_history = []
+    for h in history:
+        if not isinstance(h, dict) or not h.get("symbol"):
+            continue
+        k = (
+            str(h.get("timestamp") or ""),
+            str(h.get("symbol") or "").upper(),
+            round(float(h.get("upper_mult", 1.0)), 4),
+            round(float(h.get("lower_mult", 1.0)), 4),
+            round(float(h.get("slope_bias", 0.0)), 4),
+            int(h.get("lookback_weeks", 52)),
+        )
+        if k not in seen_keys:
+            seen_keys.add(k)
+            dedup_history.append(h)
+
+    dedup_history.sort(key=lambda x: str(x.get("timestamp") or ""))
+    dedup_history = dedup_history[-500:]
+    model["history"] = dedup_history
+
+    # Recency-weighted global aggregation across all accumulated learning records
+    if dedup_history:
+        total_w = 0.0
+        sum_lb = 0.0
+        sum_um = 0.0
+        sum_lm = 0.0
+        sum_sb = 0.0
+        sum_as = 0.0
+        n_h = len(dedup_history)
+        for idx, h in enumerate(dedup_history):
+            # Newer feedback carries higher weight (0.5 -> 1.5)
+            w = 0.5 + (idx / max(1, n_h - 1)) if n_h > 1 else 1.0
+            total_w += w
+            sum_lb += float(h.get("lookback_weeks", 52)) * w
+            sum_um += float(h.get("upper_mult", 1.0)) * w
+            sum_lm += float(h.get("lower_mult", 1.0)) * w
+            sum_sb += float(h.get("slope_bias", 0.0)) * w
+            sum_as += float(h.get("anchor_shift_pct", 0.0)) * w
+
+        g["lookback_weeks"] = int(round(sum_lb / total_w))
+        g["upper_mult"] = round(sum_um / total_w, 4)
+        g["lower_mult"] = round(sum_lm / total_w, 4)
+        g["slope_bias"] = round(sum_sb / total_w, 4)
+        g["anchor_shift_pct"] = round(sum_as / total_w, 3)
+        g["feedback_count"] = max(int(g.get("feedback_count") or 0), n_h)
+        g["updated_at"] = dedup_history[-1].get("timestamp") or g.get("updated_at")
+
+    # Aggregate by trend regime (uptrend / downtrend / sideways)
+    regime_buckets: Dict[str, List[dict]] = {}
+    sector_buckets: Dict[str, List[dict]] = {}
+    wl_sector_map = {x["symbol"]: x.get("sector", "지정종목") for x in load_stock_watchlist()}
+
+    for h in dedup_history:
+        reg = str(h.get("regime") or "").strip()
+        if not reg:
+            sb_val = float(h.get("slope_bias", 0.0))
+            reg = "uptrend" if sb_val > 0.05 else ("downtrend" if sb_val < -0.05 else "sideways")
+        regime_buckets.setdefault(reg, []).append(h)
+
+        sym_u = str(h.get("symbol") or "").upper()
+        sec = str(h.get("sector") or wl_sector_map.get(sym_u) or "").strip()
+        if sec and sec != "지정종목":
+            sector_buckets.setdefault(sec, []).append(h)
+
+    regime_profiles = {}
+    for reg_key, items in regime_buckets.items():
+        cnt = len(items)
+        regime_profiles[reg_key] = {
+            "count": cnt,
+            "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
+            "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
+            "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
+            "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
+            "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
+        }
+    model["regime_profiles"] = regime_profiles
+
+    sector_profiles = {}
+    for sec_key, items in sector_buckets.items():
+        cnt = len(items)
+        sector_profiles[sec_key] = {
+            "count": cnt,
+            "lookback_weeks": int(round(sum(float(x.get("lookback_weeks", 52)) for x in items) / cnt)),
+            "upper_mult": round(sum(float(x.get("upper_mult", 1.0)) for x in items) / cnt, 4),
+            "lower_mult": round(sum(float(x.get("lower_mult", 1.0)) for x in items) / cnt, 4),
+            "slope_bias": round(sum(float(x.get("slope_bias", 0.0)) for x in items) / cnt, 4),
+            "anchor_shift_pct": round(sum(float(x.get("anchor_shift_pct", 0.0)) for x in items) / cnt, 3),
+        }
+    model["sector_profiles"] = sector_profiles
+
     return model
 
 
-def save_stock_learning(model: dict) -> None:
-    try:
-        parent = os.path.dirname(STOCK_LEARNING_FILE)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(STOCK_LEARNING_FILE, "w", encoding="utf-8") as f:
-            json.dump(model, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        print(f"Stock learning save warning: {e}")
+def merge_learning_models(local_model: Optional[dict], remote_model: Optional[dict]) -> dict:
+    """로컬 JSON과 GitHub 원격 JSON의 학습 데이터를 손실 없이 병합 및 재집계합니다."""
+    base = json.loads(json.dumps(DEFAULT_LEARNING_MODEL))
+    for src in (local_model, remote_model):
+        if not isinstance(src, dict):
+            continue
+        if isinstance(src.get("global_params"), dict):
+            base["global_params"].update(src["global_params"])
+        if isinstance(src.get("symbols"), dict):
+            for sym, entry in src["symbols"].items():
+                if not isinstance(entry, dict):
+                    continue
+                prev = base["symbols"].get(sym)
+                if not prev:
+                    base["symbols"][sym] = dict(entry)
+                else:
+                    prev_cnt = int(prev.get("feedback_count") or 0)
+                    curr_cnt = int(entry.get("feedback_count") or 0)
+                    prev_ts = str(prev.get("updated_at") or "")
+                    curr_ts = str(entry.get("updated_at") or "")
+                    if curr_cnt > prev_cnt or curr_ts >= prev_ts:
+                        merged_entry = dict(prev)
+                        merged_entry.update(entry)
+                        merged_entry["feedback_count"] = max(prev_cnt, curr_cnt)
+                        base["symbols"][sym] = merged_entry
+        if isinstance(src.get("history"), list):
+            base["history"].extend(src["history"])
+
+    return _recompute_learning_corpus_aggregates(base)
+
+
+def load_stock_learning() -> dict:
+    primary = _read_single_learning_file(STOCK_LEARNING_FILE)
+    backup = _read_single_learning_file(BACKUP_STOCK_LEARNING_FILE)
+    return merge_learning_models(backup, primary)
+
+
+def save_stock_learning(model: dict) -> dict:
+    normalized = _recompute_learning_corpus_aggregates(model)
+    payload = json.dumps(normalized, ensure_ascii=False, indent=2)
+    for target in {STOCK_LEARNING_FILE, BACKUP_STOCK_LEARNING_FILE}:
+        try:
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{target}.tmp.{os.getpid()}"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp_path, target)
+        except Exception as e:
+            print(f"Stock learning save warning ({target}): {e}")
+    return normalized
+
+
+def build_learning_corpus_summary(model: dict) -> dict:
+    """프론트엔드 및 추세추종 엔진에 전달할 학습자료 요약 통계 반환"""
+    g = model.get("global_params") or {}
+    symbols = model.get("symbols") or {}
+    history = model.get("history") or []
+    regime_profiles = model.get("regime_profiles") or {}
+    sector_profiles = model.get("sector_profiles") or {}
+
+    learned_symbols_list = sorted(
+        [
+            {
+                "symbol": sym,
+                "name": entry.get("name") or sym,
+                "sector": entry.get("sector") or "지정종목",
+                "lookback_weeks": int(entry.get("lookback_weeks", 52)),
+                "upper_mult": round(float(entry.get("upper_mult", 1.0)), 3),
+                "lower_mult": round(float(entry.get("lower_mult", 1.0)), 3),
+                "slope_bias": round(float(entry.get("slope_bias", 0.0)), 3),
+                "anchor_shift_pct": round(float(entry.get("anchor_shift_pct", 0.0)), 2),
+                "feedback_count": int(entry.get("feedback_count", 0)),
+                "updated_at": entry.get("updated_at") or "",
+            }
+            for sym, entry in symbols.items()
+            if isinstance(entry, dict)
+        ],
+        key=lambda x: (x["feedback_count"], x["updated_at"]),
+        reverse=True,
+    )
+
+    return {
+        "total_records": len(history),
+        "global_feedback_count": int(g.get("feedback_count") or len(history)),
+        "learned_symbol_count": len(learned_symbols_list),
+        "global_params": g,
+        "regime_profiles": regime_profiles,
+        "sector_profiles": sector_profiles,
+        "learned_symbols": learned_symbols_list,
+        "recent_history": history[-30:][::-1],
+        "github_sync": STOCK_LEARNING_SYNC_STATE,
+    }
 
 
 def normalize_kr_symbol(raw_input: str) -> str:
@@ -890,7 +1099,6 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
         if resp.status_code != 200:
             return None
         raw_text = resp.text.strip()
-        # siseJson.naver returns Python-literal / single-quoted pseudo-JSON list
         rows = ast.literal_eval(raw_text)
         if not isinstance(rows, list) or len(rows) < 2:
             return None
@@ -1053,36 +1261,36 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
             curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-    lookback = min(15, len(candles) - 1)
-    idx_now = len(candles) - 1
-    idx_past = idx_now - lookback
+        lookback = min(15, len(candles) - 1)
+        idx_now = len(candles) - 1
+        idx_past = idx_now - lookback
 
-    short_above_long_now = (
-        latest_ma[5] > latest_ma[60]
-        and latest_ma[10] > latest_ma[120]
-        and latest_ma[20] > latest_ma[200]
-        and curr_price > latest_ma[20]
-    )
-    was_below_recently = False
-    for k in range(idx_past, idx_now):
-        m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-        m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-        if None not in (m5, m10, m20, m60, m120, m200):
-            if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
-                was_below_recently = True
-                break
+        short_above_long_now = (
+            latest_ma[5] > latest_ma[60]
+            and latest_ma[10] > latest_ma[120]
+            and latest_ma[20] > latest_ma[200]
+            and curr_price > latest_ma[20]
+        )
+        was_below_recently = False
+        for k in range(idx_past, idx_now):
+            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m5, m10, m20, m60, m120, m200):
+                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                    was_below_recently = True
+                    break
 
-    long_ma_cross_recent = False
-    for k in range(idx_past, idx_now):
-        m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-        if None not in (m60_k, m120_k, m200_k):
-            if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
-                long_ma_cross_recent = True
-                break
+        long_ma_cross_recent = False
+        for k in range(idx_past, idx_now):
+            m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m60_k, m120_k, m200_k):
+                if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
+                    long_ma_cross_recent = True
+                    break
 
-    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
-        is_grand_golden_cross = True
-        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
+            is_grand_golden_cross = True
+            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -1201,45 +1409,136 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
     }
 
 
+def _resolve_prior_learning_params(
+    symbol: str,
+    weekly_candles: List[dict],
+    learning_model: dict,
+    sector: str = "",
+) -> tuple[dict, str]:
+    """
+    누적 학습자료(종목별 학습 + 섹터별 프로파일 + 추세 레짐 프로파일 + 전체 글로벌 누적 학습)를
+    계층적 베이지안 블렌딩으로 결합하여 초기/지속 추세분석 파라미터를 산출합니다.
+    """
+    global_p = learning_model.get("global_params") or {}
+    sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
+    sector_profiles = learning_model.get("sector_profiles") or {}
+    regime_profiles = learning_model.get("regime_profiles") or {}
+
+    # 1. Estimate raw regime from recent 52w slope so regime-specific learned weights can be applied
+    probe_len = min(52, len(weekly_candles))
+    raw_regime = "sideways"
+    if probe_len >= 6:
+        probe_ys = [c["close"] for c in weekly_candles[-probe_len:]]
+        mx = (probe_len - 1) / 2.0
+        my = sum(probe_ys) / probe_len
+        den = sum((i - mx) ** 2 for i in range(probe_len)) or 1.0
+        slp = sum((i - mx) * (probe_ys[i] - my) for i in range(probe_len)) / den
+        slp_pct = (slp / my * 100.0) if my else 0.0
+        if slp_pct > 0.25:
+            raw_regime = "uptrend"
+        elif slp_pct < -0.25:
+            raw_regime = "downtrend"
+
+    reg_p = regime_profiles.get(raw_regime) or {}
+    sec_p = sector_profiles.get(sector) or {}
+
+    # Base prior starts from global accumulated corpus
+    base_lb = float(global_p.get("lookback_weeks") or 52)
+    base_um = float(global_p.get("upper_mult") or 1.0)
+    base_lm = float(global_p.get("lower_mult") or 1.0)
+    base_sb = float(global_p.get("slope_bias") or 0.0)
+    base_as = float(global_p.get("anchor_shift_pct") or 0.0)
+    source_parts = []
+
+    glob_cnt = int(global_p.get("feedback_count") or 0)
+    if glob_cnt > 0:
+        source_parts.append(f"전체누적({glob_cnt}회)")
+
+    # Blend regime profile (up to 35% weight if regime samples exist)
+    reg_cnt = int(reg_p.get("count") or 0)
+    if reg_cnt > 0:
+        w_reg = min(0.35, 0.12 * reg_cnt)
+        base_lb = base_lb * (1 - w_reg) + float(reg_p.get("lookback_weeks", base_lb)) * w_reg
+        base_um = base_um * (1 - w_reg) + float(reg_p.get("upper_mult", base_um)) * w_reg
+        base_lm = base_lm * (1 - w_reg) + float(reg_p.get("lower_mult", base_lm)) * w_reg
+        base_sb = base_sb * (1 - w_reg) + float(reg_p.get("slope_bias", base_sb)) * w_reg
+        base_as = base_as * (1 - w_reg) + float(reg_p.get("anchor_shift_pct", base_as)) * w_reg
+        reg_kor = {"uptrend": "상승추세", "downtrend": "하락추세", "sideways": "횡보추세"}.get(raw_regime, raw_regime)
+        source_parts.append(f"{reg_kor}레짐({reg_cnt}회)")
+
+    # Blend sector profile (up to 35% weight if sector samples exist)
+    sec_cnt = int(sec_p.get("count") or 0)
+    if sec_cnt > 0:
+        w_sec = min(0.35, 0.15 * sec_cnt)
+        base_lb = base_lb * (1 - w_sec) + float(sec_p.get("lookback_weeks", base_lb)) * w_sec
+        base_um = base_um * (1 - w_sec) + float(sec_p.get("upper_mult", base_um)) * w_sec
+        base_lm = base_lm * (1 - w_sec) + float(sec_p.get("lower_mult", base_lm)) * w_sec
+        base_sb = base_sb * (1 - w_sec) + float(sec_p.get("slope_bias", base_sb)) * w_sec
+        base_as = base_as * (1 - w_sec) + float(sec_p.get("anchor_shift_pct", base_as)) * w_sec
+        source_parts.append(f"{sector}섹터({sec_cnt}회)")
+
+    # Blend symbol-specific learned parameters (dominant weight when symbol has direct feedback)
+    sym_cnt = int(sym_p.get("feedback_count") or 0)
+    if sym_cnt > 0:
+        w_sym = min(0.92, 0.65 + 0.08 * (sym_cnt - 1))
+        base_lb = base_lb * (1 - w_sym) + float(sym_p.get("lookback_weeks", base_lb)) * w_sym
+        base_um = base_um * (1 - w_sym) + float(sym_p.get("upper_mult", base_um)) * w_sym
+        base_lm = base_lm * (1 - w_sym) + float(sym_p.get("lower_mult", base_lm)) * w_sym
+        base_sb = base_sb * (1 - w_sym) + float(sym_p.get("slope_bias", base_sb)) * w_sym
+        base_as = base_as * (1 - w_sym) + float(sym_p.get("anchor_shift_pct", base_as)) * w_sym
+        source_parts.insert(0, f"종목전용({sym_cnt}회)")
+
+    prior_source = " + ".join(source_parts) if source_parts else "기본 자동 회귀"
+    return {
+        "lookback_weeks": int(round(base_lb)),
+        "upper_mult": round(base_um, 4),
+        "lower_mult": round(base_lm, 4),
+        "slope_bias": round(base_sb, 4),
+        "anchor_shift_pct": round(base_as, 3),
+        "raw_regime": raw_regime,
+    }, prior_source
+
+
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
     learning_model: dict,
     override_params: Optional[dict] = None,
+    sector: str = "",
 ) -> dict:
     if not weekly_candles:
         raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
 
     global_p = learning_model.get("global_params") or {}
     sym_p = (learning_model.get("symbols") or {}).get(symbol) or {}
+    prior_p, prior_source = _resolve_prior_learning_params(symbol, weekly_candles, learning_model, sector=sector)
 
     lookback = int(
         (override_params or {}).get("lookback_weeks")
-        or sym_p.get("lookback_weeks")
-        or global_p.get("lookback_weeks")
-        or 52
+        if (override_params and override_params.get("lookback_weeks") is not None)
+        else prior_p["lookback_weeks"]
     )
     lookback = max(12, min(156, lookback))
 
     upper_mult = float(
         (override_params or {}).get("upper_mult")
         if (override_params and override_params.get("upper_mult") is not None)
-        else sym_p.get("upper_mult", global_p.get("upper_mult", 1.0))
+        else prior_p["upper_mult"]
     )
     lower_mult = float(
         (override_params or {}).get("lower_mult")
         if (override_params and override_params.get("lower_mult") is not None)
-        else sym_p.get("lower_mult", global_p.get("lower_mult", 1.0))
+        else prior_p["lower_mult"]
     )
     slope_bias = float(
         (override_params or {}).get("slope_bias")
         if (override_params and override_params.get("slope_bias") is not None)
-        else sym_p.get("slope_bias", global_p.get("slope_bias", 0.0))
+        else prior_p["slope_bias"]
     )
     anchor_shift_pct = float(
         (override_params or {}).get("anchor_shift_pct")
         if (override_params and override_params.get("anchor_shift_pct") is not None)
-        else sym_p.get("anchor_shift_pct", 0.0)
+        else prior_p["anchor_shift_pct"]
     )
 
     display_len = max(lookback, 75)
@@ -1312,10 +1611,13 @@ def compute_weekly_trend_channel(
     weekly_slope_pct = round((adj_slope / mean_y * 100.0), 2) if mean_y else 0.0
     if weekly_slope_pct > 0.25:
         trend_regime = "상승 추세 채널 (Uptrend)"
+        regime_code = "uptrend"
     elif weekly_slope_pct < -0.25:
         trend_regime = "하락 추세 채널 (Downtrend)"
+        regime_code = "downtrend"
     else:
         trend_regime = "횡보 박스권 채널 (Sideways)"
+        regime_code = "sideways"
 
     if channel_pos_pct >= 85:
         signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
@@ -1332,7 +1634,6 @@ def compute_weekly_trend_channel(
         for p_str, series in weekly_ma_full["ma_series"].items()
     }
 
-    # 추세 하단 반등(Lower Rebound) 및 추세 상단 돌파(Upper Breakout) 시그널 판정
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
     prev_close = prev_candle["close"]
     prev_low = prev_candle["low"]
@@ -1413,6 +1714,8 @@ def compute_weekly_trend_channel(
             "anchor_shift_pct": round(anchor_shift_pct, 2),
             "learned_count": int(sym_p.get("feedback_count", 0)),
             "global_learned_count": int(global_p.get("feedback_count", 0)),
+            "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
+            "regime_code": regime_code,
         },
         "summary": {
             "current_price": round(curr_close, 0),
@@ -1422,9 +1725,11 @@ def compute_weekly_trend_channel(
             "channel_pos_pct": channel_pos_pct,
             "weekly_slope_pct": weekly_slope_pct,
             "trend_regime": trend_regime,
+            "regime_code": regime_code,
             "signal_text": signal_text,
             "is_lower_rebound": is_lower_rebound,
             "is_upper_breakout": is_upper_breakout,
+            "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
         },
     }
 
@@ -1484,12 +1789,19 @@ class WatchlistAddRequest(BaseModel):
 class TrendFeedbackRequest(BaseModel):
     symbol: str
     name: Optional[str] = ""
+    sector: Optional[str] = ""
+    regime: Optional[str] = ""
     lookback_weeks: int = 52
     upper_mult: float = 1.0
     lower_mult: float = 1.0
     slope_bias: float = 0.0
     anchor_shift_pct: float = 0.0
     note: Optional[str] = ""
+
+
+class TrendLearningImportRequest(BaseModel):
+    model: dict
+    push_github: bool = True
 
 
 def fmt_num(val: Optional[float], decimals: int = 2) -> Optional[str]:
@@ -1519,7 +1831,7 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-            return content.replace("{{ default_date }}", default_date)
+                return content.replace("{{ default_date }}", default_date)
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -1588,11 +1900,6 @@ async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, defaul
 
 
 async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: httpx.AsyncClient) -> dict[str, dict[str, float]]:
-    """
-    지정된 기간(YYYY-MM-DD ~ YYYY-MM-DD)의 일자별 USD/KRW, USD/JPY, JPY100/KRW 환율 맵 반환.
-    1순위: Frankfurter (from=USD&to=KRW,JPY 교차 환산 - base=KRW 미지원 한계 해결)
-    2순위: Yahoo Finance 일봉 히스토리 (KRW=X, USDJPY=X)
-    """
     series: dict[str, dict[str, float]] = {}
 
     try:
@@ -1802,6 +2109,7 @@ async def health_check():
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
+        "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
 
@@ -1810,6 +2118,7 @@ async def get_sync_status():
     return {
         "status": "ok",
         "github_sync": GITHUB_SYNC_STATE,
+        "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
 
@@ -1855,8 +2164,8 @@ async def manual_or_auto_push(req: Optional[QuoteSyncBulkRequest] = None):
     local_quotes = load_quotes()
     if req and req.quotes:
         local_quotes = _merge_quote_lists(local_quotes, req.quotes)
-    if DELETED_QUOTE_IDS:
-        local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
+        if DELETED_QUOTE_IDS:
+            local_quotes = [q for q in local_quotes if str(q.get("id")) not in DELETED_QUOTE_IDS]
 
     save_quotes(local_quotes)
     pushed = await github_push_quotes(local_quotes, "chore(quotes): manual/client sync push")
@@ -1916,6 +2225,7 @@ async def get_month_end_rate(target_date_str: str, from_curr: str, to_curr: str)
                 raise HTTPException(status_code=502, detail="JPY 환율 정보를 가져올 수 없습니다.")
             return 1.0 / jpy_krw
         raise HTTPException(status_code=400, detail=f"지원하지 않는 통화쌍입니다: {from_curr}->{to_curr}")
+
 
 @app.get("/api/quotes/mlcc-types")
 async def get_submitted_mlcc_types(q: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
@@ -2299,116 +2609,116 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-        if not fx_series:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+    if not fx_series:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-        target_iso = target_end_date.isoformat()
-        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
+    target_iso = target_end_date.isoformat()
+    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-        if end_date:
-            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-        else:
-            target_d1_str = d1_date.isoformat()
-            target_d2_str = d2_date.isoformat()
-            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-            d2_match = (
-                target_d2_str
-                if (target_d2_str in fx_series and target_d2_str != d1_match)
-                else next((d for d in prior_dates if d != d1_match), None)
-            )
+    if end_date:
+        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+    else:
+        target_d1_str = d1_date.isoformat()
+        target_d2_str = d2_date.isoformat()
+        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+        d2_match = (
+            target_d2_str
+            if (target_d2_str in fx_series and target_d2_str != d1_match)
+            else next((d for d in prior_dates if d != d1_match), None)
+        )
 
-        d1_entry = fx_series.get(d1_match) if d1_match else None
-        d2_entry = fx_series.get(d2_match) if d2_match else None
+    d1_entry = fx_series.get(d1_match) if d1_match else None
+    d2_entry = fx_series.get(d2_match) if d2_match else None
 
-        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
+    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-        usd_summary = None
-        if d1_usd_krw is not None:
-            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-            change_val = d1_usd_krw - ref_prev_krw
-            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-            sign = "+" if change_val > 0 else ""
-            usd_summary = {
-                "today_date": target_iso,
-                "d1_date": d1_match,
-                "d2_date": d2_match or d1_match,
-                "d1_rate": fmt_num(d1_usd_krw, 2),
-                "d2_rate": fmt_num(ref_prev_krw, 2),
-                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                "is_up": change_val > 0,
-                "is_down": change_val < 0,
-            }
-
-        usd_jpy_summary = await fetch_realtime_usd_jpy()
-        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-        target_items = [("D-1", d1_match), ("D-2", d2_match)]
-        rows = []
-
-        for gubun, d in target_items:
-            if not d or d not in fx_series:
-                continue
-
-            day_data = fx_series[d]
-            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-            usd_krw = day_data.get("usd_krw")
-            jpy_krw = day_data.get("jpy_krw")
-            jpy100_krw = day_data.get("jpy100_krw")
-            usd_jpy = day_data.get("usd_jpy")
-
-            row["usd_krw"] = fmt_num(usd_krw, 2)
-            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
-
-            rows.append(row)
-
-        if not end_date:
-            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-                "KRW=X", "FX_USDKRW", 2,
-                float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-                float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-            )
-            if live_usd_krw > 0:
-                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-                krw_sign = "+" if krw_diff > 0 else ""
-                if usd_summary is None:
-                    usd_summary = {
-                        "today_date": target_iso,
-                        "d1_date": d1_match or target_iso,
-                        "d2_date": d2_match or target_iso,
-                    }
-                usd_summary.update({
-                    "today_date": today.isoformat(),
-                    "d1_rate": fmt_num(live_usd_krw, 2),
-                    "d2_rate": fmt_num(live_prev_usd_krw, 2),
-                    "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-                    "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-                    "is_up": krw_diff > 0,
-                    "is_down": krw_diff < 0,
-                })
-
-        return {
-            "base": base_currency,
-            "rate_type": RATE_LABEL,
-            "reference_date": today.isoformat() if not end_date else target_iso,
-            "matched_date": d1_match,
-            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-            "start_date": s_date,
-            "end_date": e_date,
-            "count": len(rows),
-            "usd_summary": usd_summary,
-            "usd_jpy_summary": usd_jpy_summary,
-            "usd_jpy_rate": usd_jpy_summary["rate"],
-            "oil_summary": oil_summary,
-            "rows": rows,
+    usd_summary = None
+    if d1_usd_krw is not None:
+        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+        change_val = d1_usd_krw - ref_prev_krw
+        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "today_date": target_iso,
+            "d1_date": d1_match,
+            "d2_date": d2_match or d1_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(ref_prev_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
         }
+
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
+    rows = []
+
+    for gubun, d in target_items:
+        if not d or d not in fx_series:
+            continue
+
+        day_data = fx_series[d]
+        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+
+        usd_krw = day_data.get("usd_krw")
+        jpy_krw = day_data.get("jpy_krw")
+        jpy100_krw = day_data.get("jpy100_krw")
+        usd_jpy = day_data.get("usd_jpy")
+
+        row["usd_krw"] = fmt_num(usd_krw, 2)
+        row["jpy_krw"] = fmt_num(jpy_krw, 4)
+        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
+
+        rows.append(row)
+
+    if not end_date:
+        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+            "KRW=X", "FX_USDKRW", 2,
+            float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+            float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+        )
+        if live_usd_krw > 0:
+            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+            krw_sign = "+" if krw_diff > 0 else ""
+            if usd_summary is None:
+                usd_summary = {
+                    "today_date": target_iso,
+                    "d1_date": d1_match or target_iso,
+                    "d2_date": d2_match or target_iso,
+                }
+            usd_summary.update({
+                "today_date": today.isoformat(),
+                "d1_rate": fmt_num(live_usd_krw, 2),
+                "d2_rate": fmt_num(live_prev_usd_krw, 2),
+                "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+                "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+                "is_up": krw_diff > 0,
+                "is_down": krw_diff < 0,
+            })
+
+    return {
+        "base": base_currency,
+        "rate_type": RATE_LABEL,
+        "reference_date": today.isoformat() if not end_date else target_iso,
+        "matched_date": d1_match,
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_date": s_date,
+        "end_date": e_date,
+        "count": len(rows),
+        "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
+        "oil_summary": oil_summary,
+        "rows": rows,
+    }
 
 
 @app.post("/api/calculate-trade")
@@ -2454,7 +2764,7 @@ stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 async def fetch_kr_stock_candles(
     symbol: str, interval: str, range_str: str, client: httpx.AsyncClient
 ) -> dict:
-    """한국주식 시세: 네이버 금융 1순위 조회 -> 실패 시 야후 파이낸스 폴백 (환율 API Rate-Limit 간섭 차단)"""
+    """한국주식 시세: 네이버 금융 1순위 조회 -> 실패 시 야후 파이낸스 폴백"""
     naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
     if naver_data and naver_data.get("candles"):
         return naver_data
@@ -2550,6 +2860,78 @@ async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundT
     }
 
 
+@stock_router.get("/learning")
+async def get_stock_learning_corpus(pull: bool = Query(default=False)):
+    """누적된 JSON·GitHub 학습자료 전체 조회 및 집계 요약 반환"""
+    local_model = load_stock_learning()
+    if pull and STOCK_LEARNING_SYNC_STATE["enabled"]:
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict):
+            local_model = merge_learning_models(local_model, remote_learn)
+            save_stock_learning(local_model)
+            STOCK_LEARNING_SYNC_STATE.update({
+                "last_pull_at": now_str,
+                "last_pull_ok": True,
+                "last_error": None,
+            })
+        else:
+            STOCK_LEARNING_SYNC_STATE.update({
+                "last_pull_at": now_str,
+                "last_pull_ok": False,
+                "last_error": "GitHub 학습자료 파일이 없거나 조회 실패",
+            })
+
+    summary = build_learning_corpus_summary(local_model)
+    return {
+        "status": "success",
+        "model": local_model,
+        "summary": summary,
+    }
+
+
+@stock_router.post("/learning/sync")
+async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] = None):
+    """로컬/클라이언트 학습자료와 GitHub stock_trend_learning.json 양방향 병합 동기화"""
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    local_model = load_stock_learning()
+
+    if req and isinstance(req.model, dict):
+        local_model = merge_learning_models(local_model, req.model)
+
+    if STOCK_LEARNING_SYNC_STATE["enabled"]:
+        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
+        if isinstance(remote_learn, dict):
+            local_model = merge_learning_models(local_model, remote_learn)
+            STOCK_LEARNING_SYNC_STATE.update({
+                "last_pull_at": now_str,
+                "last_pull_ok": True,
+                "last_error": None,
+            })
+
+    saved_model = save_stock_learning(local_model)
+    pushed = False
+    if STOCK_LEARNING_SYNC_STATE["enabled"] and (not req or req.push_github):
+        pushed = await github_push_json_file(
+            GITHUB_STOCK_LEARNING_PATH,
+            saved_model,
+            f"chore(stocks-ai): sync accumulated learning corpus ({len(saved_model.get('history') or [])} records)",
+        )
+        STOCK_LEARNING_SYNC_STATE.update({
+            "last_push_at": now_str,
+            "last_push_ok": pushed,
+            "last_error": None if pushed else "GitHub PUSH 실패",
+        })
+
+    summary = build_learning_corpus_summary(saved_model)
+    return {
+        "status": "success",
+        "github_pushed": pushed,
+        "model": saved_model,
+        "summary": summary,
+    }
+
+
 @stock_router.get("/scan")
 async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=None)):
     watchlist = load_stock_watchlist()
@@ -2584,8 +2966,8 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             "all_stocks": [],
         }
 
-    # 디스크 I/O 절감을 위해 학습 모델 1회 선로드
     shared_learning_model = load_stock_learning()
+    corpus_summary = build_learning_corpus_summary(shared_learning_model)
     sem = asyncio.Semaphore(3)
 
     async def _scan_one(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
@@ -2602,13 +2984,20 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                     res["weekly_status_label"] = wk_ma["status_label"]
                     try:
                         wk_candles = weekly_data.get("candles") or daily_data.get("candles") or []
-                        wk_ch = compute_weekly_trend_channel(item["symbol"], wk_candles, shared_learning_model)
+                        wk_ch = compute_weekly_trend_channel(
+                            item["symbol"],
+                            wk_candles,
+                            shared_learning_model,
+                            sector=item.get("sector", ""),
+                        )
                         res["trend_channel_summary"] = wk_ch.get("summary") or {}
+                        res["trend_channel_params"] = wk_ch.get("params") or {}
                         res["trend_alerts"] = wk_ch.get("trend_alerts") or []
                         res["is_lower_rebound"] = bool((wk_ch.get("summary") or {}).get("is_lower_rebound"))
                         res["is_upper_breakout"] = bool((wk_ch.get("summary") or {}).get("is_upper_breakout"))
                     except Exception:
                         res["trend_channel_summary"] = {}
+                        res["trend_channel_params"] = {}
                         res["trend_alerts"] = []
                         res["is_lower_rebound"] = False
                         res["is_upper_breakout"] = False
@@ -2640,6 +3029,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
         "full_bearish": sorted(full_bearish, key=lambda x: x["change_pct"]),
         "grand_golden_cross": sorted(grand_gc, key=lambda x: x["change_pct"], reverse=True),
         "all_stocks": valid_items,
+        "learning_summary": corpus_summary,
     }
 
 
@@ -2683,7 +3073,10 @@ async def analyze_korean_stock_detail(
                 weekly_candles,
                 learning_model,
                 override_params=overrides if overrides else None,
+                sector=info.get("sector", ""),
             )
+
+            corpus_summary = build_learning_corpus_summary(learning_model)
 
             return {
                 "status": "success",
@@ -2693,7 +3086,8 @@ async def analyze_korean_stock_detail(
                 "learning_state": {
                     "global": learning_model.get("global_params"),
                     "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
-                    "recent_history": (learning_model.get("history") or [])[-10:][::-1],
+                    "recent_history": (learning_model.get("history") or [])[-20:][::-1],
+                    "summary": corpus_summary,
                 },
             }
     except HTTPException:
@@ -2708,20 +3102,16 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     model = load_stock_learning()
 
-    g = model["global_params"]
-    g_count = int(g.get("feedback_count") or 0)
-    lr = 0.25
-
-    g["upper_mult"] = round(float(g.get("upper_mult", 1.0)) * (1 - lr) + req.upper_mult * lr, 4)
-    g["lower_mult"] = round(float(g.get("lower_mult", 1.0)) * (1 - lr) + req.lower_mult * lr, 4)
-    g["slope_bias"] = round(float(g.get("slope_bias", 0.0)) * (1 - lr) + req.slope_bias * lr, 4)
-    g["lookback_weeks"] = int(round(float(g.get("lookback_weeks", 52)) * (1 - lr) + req.lookback_weeks * lr))
-    g["feedback_count"] = g_count + 1
-    g["updated_at"] = now_str
+    wl_match = next((x for x in load_stock_watchlist() if x["symbol"] == sym), None)
+    sector_val = (req.sector or (wl_match.get("sector") if wl_match else "") or "지정종목").strip()
+    regime_val = (req.regime or "").strip()
+    if not regime_val:
+        regime_val = "uptrend" if req.slope_bias > 0.05 else ("downtrend" if req.slope_bias < -0.05 else "sideways")
 
     sym_entry = model["symbols"].get(sym) or {
         "symbol": sym,
-        "name": req.name or sym,
+        "name": req.name or (wl_match.get("name") if wl_match else sym),
+        "sector": sector_val,
         "lookback_weeks": req.lookback_weeks,
         "upper_mult": req.upper_mult,
         "lower_mult": req.lower_mult,
@@ -2730,20 +3120,21 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
         "feedback_count": 0,
     }
     sym_lr = 0.65
-    if sym_entry["feedback_count"] == 0:
+    if int(sym_entry.get("feedback_count") or 0) == 0:
         sym_entry["upper_mult"] = round(req.upper_mult, 4)
         sym_entry["lower_mult"] = round(req.lower_mult, 4)
         sym_entry["slope_bias"] = round(req.slope_bias, 4)
         sym_entry["anchor_shift_pct"] = round(req.anchor_shift_pct, 3)
         sym_entry["lookback_weeks"] = int(req.lookback_weeks)
     else:
-        sym_entry["upper_mult"] = round(sym_entry["upper_mult"] * (1 - sym_lr) + req.upper_mult * sym_lr, 4)
-        sym_entry["lower_mult"] = round(sym_entry["lower_mult"] * (1 - sym_lr) + req.lower_mult * sym_lr, 4)
-        sym_entry["slope_bias"] = round(sym_entry["slope_bias"] * (1 - sym_lr) + req.slope_bias * sym_lr, 4)
-        sym_entry["anchor_shift_pct"] = round(sym_entry.get("anchor_shift_pct", 0.0) * (1 - sym_lr) + req.anchor_shift_pct * sym_lr, 3)
-        sym_entry["lookback_weeks"] = int(req.lookback_weeks)
+        sym_entry["upper_mult"] = round(float(sym_entry["upper_mult"]) * (1 - sym_lr) + req.upper_mult * sym_lr, 4)
+        sym_entry["lower_mult"] = round(float(sym_entry["lower_mult"]) * (1 - sym_lr) + req.lower_mult * sym_lr, 4)
+        sym_entry["slope_bias"] = round(float(sym_entry["slope_bias"]) * (1 - sym_lr) + req.slope_bias * sym_lr, 4)
+        sym_entry["anchor_shift_pct"] = round(float(sym_entry.get("anchor_shift_pct", 0.0)) * (1 - sym_lr) + req.anchor_shift_pct * sym_lr, 3)
+        sym_entry["lookback_weeks"] = int(round(float(sym_entry.get("lookback_weeks", 52)) * (1 - sym_lr) + req.lookback_weeks * sym_lr))
 
     sym_entry["name"] = req.name or sym_entry.get("name") or sym
+    sym_entry["sector"] = sector_val
     sym_entry["feedback_count"] = int(sym_entry.get("feedback_count", 0)) + 1
     sym_entry["updated_at"] = now_str
     model["symbols"][sym] = sym_entry
@@ -2752,30 +3143,34 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
         "timestamp": now_str,
         "symbol": sym,
         "name": sym_entry["name"],
-        "lookback_weeks": req.lookback_weeks,
+        "sector": sector_val,
+        "regime": regime_val,
+        "lookback_weeks": int(req.lookback_weeks),
         "upper_mult": round(req.upper_mult, 3),
         "lower_mult": round(req.lower_mult, 3),
         "slope_bias": round(req.slope_bias, 3),
         "anchor_shift_pct": round(req.anchor_shift_pct, 2),
         "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
     })
-    model["history"] = model["history"][-100:]
 
-    save_stock_learning(model)
+    saved_model = save_stock_learning(model)
+    corpus_summary = build_learning_corpus_summary(saved_model)
+
     background_tasks.add_task(
         github_push_json_file,
         GITHUB_STOCK_LEARNING_PATH,
-        model,
+        saved_model,
         f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
     )
 
     return {
         "status": "success",
-        "github_pushed": True,
+        "github_pushed": STOCK_LEARNING_SYNC_STATE["enabled"],
         "learning_state": {
-            "global": model["global_params"],
+            "global": saved_model["global_params"],
             "symbol": sym_entry,
-            "recent_history": model["history"][-10:][::-1],
+            "recent_history": (saved_model["history"] or [])[-20:][::-1],
+            "summary": corpus_summary,
         },
     }
 
@@ -2800,7 +3195,7 @@ async def on_startup():
     except Exception as e:
         print(f"[Startup Warning - Trade/MLCC]: {e}")
 
-    # 2) 한국주식 추세추종 모듈 독립 초기화
+    # 2) 한국주식 추세추종 모듈 독립 초기화 (워치리스트 + 누적 학습자료 병합 복원)
     try:
         remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
         if isinstance(remote_wl, list) and remote_wl:
@@ -2811,9 +3206,23 @@ async def on_startup():
                 merged_wl = _normalize_watchlist_items(remote_wl)
             save_stock_watchlist(merged_wl)
 
+        local_learn = load_stock_learning()
         remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict) and remote_learn.get("global_params"):
-            save_stock_learning(remote_learn)
+        if isinstance(remote_learn, dict) and (remote_learn.get("global_params") or remote_learn.get("history")):
+            merged_learn = merge_learning_models(local_learn, remote_learn)
+            save_stock_learning(merged_learn)
+            if len(merged_learn.get("history") or []) > len(remote_learn.get("history") or []):
+                await github_push_json_file(
+                    GITHUB_STOCK_LEARNING_PATH,
+                    merged_learn,
+                    "chore(stocks-ai): startup reconcile accumulated learning corpus",
+                )
+        elif local_learn.get("history"):
+            await github_push_json_file(
+                GITHUB_STOCK_LEARNING_PATH,
+                local_learn,
+                "chore(stocks-ai): startup push local learning corpus",
+            )
     except Exception as e:
         print(f"[Startup Warning - Stocks]: {e}")
 
