@@ -258,7 +258,6 @@ async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: s
 
 
 # ==================== [모듈 A] 무역 손익 정산기 · MLCC 견적 관리 전용 APIRouter ====================
-# 한국주식 추세추종 모듈과 데이터, 라우트, 상태가 전혀 공유되지 않도록 완전 분리
 
 trade_mlcc_router = APIRouter(prefix="/api", tags=["trade_mlcc"])
 
@@ -1505,116 +1504,116 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-        if not fx_series:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+    if not fx_series:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-        target_iso = target_end_date.isoformat()
-        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
+    target_iso = target_end_date.isoformat()
+    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-        if end_date:
-            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-        else:
-            target_d1_str = d1_date.isoformat()
-            target_d2_str = d2_date.isoformat()
-            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-            d2_match = (
-                target_d2_str
-                if (target_d2_str in fx_series and target_d2_str != d1_match)
-                else next((d for d in prior_dates if d != d1_match), None)
-            )
+    if end_date:
+        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+    else:
+        target_d1_str = d1_date.isoformat()
+        target_d2_str = d2_date.isoformat()
+        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+        d2_match = (
+            target_d2_str
+            if (target_d2_str in fx_series and target_d2_str != d1_match)
+            else next((d for d in prior_dates if d != d1_match), None)
+        )
 
-        d1_entry = fx_series.get(d1_match) if d1_match else None
-        d2_entry = fx_series.get(d2_match) if d2_match else None
+    d1_entry = fx_series.get(d1_match) if d1_match else None
+    d2_entry = fx_series.get(d2_match) if d2_match else None
 
-        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
+    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-        usd_summary = None
-        if d1_usd_krw is not None:
-            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-            change_val = d1_usd_krw - ref_prev_krw
-            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-            sign = "+" if change_val > 0 else ""
-            usd_summary = {
-                "today_date": target_iso,
-                "d1_date": d1_match,
-                "d2_date": d2_match or d1_match,
-                "d1_rate": fmt_num(d1_usd_krw, 2),
-                "d2_rate": fmt_num(ref_prev_krw, 2),
-                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                "is_up": change_val > 0,
-                "is_down": change_val < 0,
-            }
-
-        usd_jpy_summary = await fetch_realtime_usd_jpy()
-        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-        target_items = [("D-1", d1_match), ("D-2", d2_match)]
-        rows = []
-
-        for gubun, d in target_items:
-            if not d or d not in fx_series:
-                continue
-
-            day_data = fx_series[d]
-            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-            usd_krw = day_data.get("usd_krw")
-            jpy_krw = day_data.get("jpy_krw")
-            jpy100_krw = day_data.get("jpy100_krw")
-            usd_jpy = day_data.get("usd_jpy")
-
-            row["usd_krw"] = fmt_num(usd_krw, 2)
-            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
-
-            rows.append(row)
-
-        if not end_date:
-            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-                "KRW=X", "FX_USDKRW", 2,
-                float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-                float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-            )
-            if live_usd_krw > 0:
-                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-                krw_sign = "+" if krw_diff > 0 else ""
-                if usd_summary is None:
-                    usd_summary = {
-                        "today_date": target_iso,
-                        "d1_date": d1_match or target_iso,
-                        "d2_date": d2_match or target_iso,
-                    }
-                usd_summary.update({
-                    "today_date": today.isoformat(),
-                    "d1_rate": fmt_num(live_usd_krw, 2),
-                    "d2_rate": fmt_num(live_prev_usd_krw, 2),
-                    "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-                    "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-                    "is_up": krw_diff > 0,
-                    "is_down": krw_diff < 0,
-                })
-
-        return {
-            "base": base_currency,
-            "rate_type": RATE_LABEL,
-            "reference_date": today.isoformat() if not end_date else target_iso,
-            "matched_date": d1_match,
-            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-            "start_date": s_date,
-            "end_date": e_date,
-            "count": len(rows),
-            "usd_summary": usd_summary,
-            "usd_jpy_summary": usd_jpy_summary,
-            "usd_jpy_rate": usd_jpy_summary["rate"],
-            "oil_summary": oil_summary,
-            "rows": rows,
+    usd_summary = None
+    if d1_usd_krw is not None:
+        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+        change_val = d1_usd_krw - ref_prev_krw
+        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "today_date": target_iso,
+            "d1_date": d1_match,
+            "d2_date": d2_match or d1_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(ref_prev_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
         }
+
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
+    rows = []
+
+    for gubun, d in target_items:
+        if not d or d not in fx_series:
+            continue
+
+        day_data = fx_series[d]
+        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+
+        usd_krw = day_data.get("usd_krw")
+        jpy_krw = day_data.get("jpy_krw")
+        jpy100_krw = day_data.get("jpy100_krw")
+        usd_jpy = day_data.get("usd_jpy")
+
+        row["usd_krw"] = fmt_num(usd_krw, 2)
+        row["jpy_krw"] = fmt_num(jpy_krw, 4)
+        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
+
+        rows.append(row)
+
+    if not end_date:
+        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+            "KRW=X", "FX_USDKRW", 2,
+            float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+            float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+        )
+        if live_usd_krw > 0:
+            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+            krw_sign = "+" if krw_diff > 0 else ""
+            if usd_summary is None:
+                usd_summary = {
+                    "today_date": target_iso,
+                    "d1_date": d1_match or target_iso,
+                    "d2_date": d2_match or target_iso,
+                }
+            usd_summary.update({
+                "today_date": today.isoformat(),
+                "d1_rate": fmt_num(live_usd_krw, 2),
+                "d2_rate": fmt_num(live_prev_usd_krw, 2),
+                "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+                "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+                "is_up": krw_diff > 0,
+                "is_down": krw_diff < 0,
+            })
+
+    return {
+        "base": base_currency,
+        "rate_type": RATE_LABEL,
+        "reference_date": today.isoformat() if not end_date else target_iso,
+        "matched_date": d1_match,
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_date": s_date,
+        "end_date": e_date,
+        "count": len(rows),
+        "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
+        "oil_summary": oil_summary,
+        "rows": rows,
+    }
 
 
 @trade_mlcc_router.post("/calculate-trade")
@@ -1653,7 +1652,6 @@ async def calculate_trade(req: TradeRequest):
 
 
 # ==================== [모듈 B] 한국주식 추세추종 완전 독립 APIRouter 모듈 ====================
-# 무역 손익 정산기 및 MLCC 견적 관리와 데이터·상태·이벤트가 일절 연동되지 않는 독립 모듈
 
 stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 
@@ -2262,26 +2260,30 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
             curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-        lookback = min(15, len(candles) - 1)
-        idx_now = len(candles) - 1
-        idx_past = idx_now - lookback
+    lookback = min(15, len(candles) - 1)
+    idx_now = len(candles) - 1
+    idx_past = idx_now - lookback
 
-        short_above_long_now = (
-            latest_ma[5] > latest_ma[60]
-            and latest_ma[10] > latest_ma[120]
-            and latest_ma[20] > latest_ma[200]
-            and curr_price > latest_ma[20]
-        )
-        was_below_recently = False
-        for k in range(idx_past, idx_now):
-            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-            if None not in (m5, m10, m20, m60, m120, m200):
-                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
-                    was_below_recently = True
-                    break
+    short_above_long_now = (
+        latest_ma[5] is not None and latest_ma[60] is not None
+        and latest_ma[10] is not None and latest_ma[120] is not None
+        and latest_ma[20] is not None and latest_ma[200] is not None
+        and latest_ma[5] > latest_ma[60]
+        and latest_ma[10] > latest_ma[120]
+        and latest_ma[20] > latest_ma[200]
+        and curr_price > latest_ma[20]
+    )
+    was_below_recently = False
+    for k in range(idx_past, idx_now):
+        m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+        m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+        if None not in (m5, m10, m20, m60, m120, m200):
+            if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                was_below_recently = True
+                break
 
-        long_ma_cross_recent = False
+    long_ma_cross_recent = False
+    if latest_ma[60] is not None and latest_ma[120] is not None and latest_ma[200] is not None:
         for k in range(idx_past, idx_now):
             m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
             if None not in (m60_k, m120_k, m200_k):
@@ -2289,9 +2291,9 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
                     long_ma_cross_recent = True
                     break
 
-        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and curr_price > latest_ma[60]):
-            is_grand_golden_cross = True
-            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and latest_ma[60] is not None and curr_price > latest_ma[60]):
+        is_grand_golden_cross = True
+        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -2344,8 +2346,8 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
         }
 
     closes = [c["close"] for c in weekly_candles]
-    ma_series = {p: _calc_sma_series(closes, p) for p in periods}
-    latest_ma = {p: ma_series[p][-1] for p in periods}
+    ma_series = {str(p): _calc_sma_series(closes, p) for p in periods}
+    latest_ma = {p: ma_series[str(p)][-1] for p in periods}
 
     avail_periods = [p for p in periods if latest_ma[p] is not None]
     is_full_bullish = False
@@ -2372,10 +2374,10 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
         idx_past = idx_now - lookback
         was_below_recently = False
         for k in range(idx_past, idx_now):
-            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-            m60 = ma_series[60][k]
-            m120 = ma_series[120][k] or m60
-            m200 = ma_series[200][k] or m120
+            m5, m10, m20 = ma_series["5"][k], ma_series["10"][k], ma_series["20"][k]
+            m60 = ma_series["60"][k]
+            m120 = ma_series["120"][k] or m60
+            m200 = ma_series["200"][k] or m120
             if None not in (m5, m10, m20, m60):
                 if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
                     was_below_recently = True
@@ -2621,9 +2623,10 @@ def compute_weekly_trend_channel(
         signal_text = "채널 중단부 추이 관찰 구간"
 
     weekly_ma_full = analyze_weekly_ma_structure(weekly_candles, curr_close)
+    raw_ma_series = weekly_ma_full.get("ma_series") or {}
     sliced_ma_series = {
-        p_str: (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
-        for p_str, series in weekly_ma_full["ma_series"].items()
+        str(p_key): (series[-n_total:] if len(series) >= n_total else ([None] * (n_total - len(series)) + series))
+        for p_key, series in raw_ma_series.items()
     }
 
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
@@ -2673,6 +2676,7 @@ def compute_weekly_trend_channel(
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
+    empty_pad = [None] * n_total
     return {
         "trend_alerts": trend_alerts,
         "candles": display_candles,
@@ -2680,12 +2684,12 @@ def compute_weekly_trend_channel(
         "mid_line": mid_line,
         "upper_line": upper_line,
         "lower_line": lower_line,
-        "w_ma5": sliced_ma_series["5"],
-        "w_ma10": sliced_ma_series["10"],
-        "w_ma20": sliced_ma_series["20"],
-        "w_ma60": sliced_ma_series["60"],
-        "w_ma120": sliced_ma_series["120"],
-        "w_ma200": sliced_ma_series["200"],
+        "w_ma5": sliced_ma_series.get("5", empty_pad),
+        "w_ma10": sliced_ma_series.get("10", empty_pad),
+        "w_ma20": sliced_ma_series.get("20", empty_pad),
+        "w_ma60": sliced_ma_series.get("60", empty_pad),
+        "w_ma120": sliced_ma_series.get("120", empty_pad),
+        "w_ma200": sliced_ma_series.get("200", empty_pad),
         "weekly_ma_analysis": {
             "ma": weekly_ma_full["ma"],
             "is_full_bullish": weekly_ma_full["is_full_bullish"],
