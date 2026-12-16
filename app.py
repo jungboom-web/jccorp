@@ -60,6 +60,7 @@ DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 # ==================== [영역 2] 한국주식 추세추종 독립 저장소/동기화 설정 ====================
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 BACKUP_STOCK_WATCHLIST_FILE = os.path.join(BASE_DIR, "stock_watchlist.json")
+TMP_STOCK_WATCHLIST_FILE = "/tmp/jccorp_stock_watchlist_backup.json"
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
 BACKUP_STOCK_LEARNING_FILE = os.path.join(BASE_DIR, "stock_trend_learning.json")
 
@@ -81,6 +82,18 @@ GITHUB_SYNC_STATE = {
     "last_push_ok": None,
     "last_error": None,
     "last_sha": None,
+}
+
+STOCK_WATCHLIST_SYNC_STATE = {
+    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+    "repo": GITHUB_REPO or None,
+    "branch": GITHUB_BRANCH,
+    "path": GITHUB_STOCK_WATCHLIST_PATH,
+    "last_pull_at": None,
+    "last_pull_ok": None,
+    "last_push_at": None,
+    "last_push_ok": None,
+    "last_error": None,
 }
 
 STOCK_LEARNING_SYNC_STATE = {
@@ -805,10 +818,10 @@ async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, defaul
                             live_prev = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
                             if live_p and float(live_p) > 0:
                                 price = round(float(live_p), decimals)
-                                if live_prev and float(live_prev) > 0:
-                                    prev_close = round(float(live_prev), decimals)
-                                fetched = True
-                                break
+                            if live_prev and float(live_prev) > 0:
+                                prev_close = round(float(live_prev), decimals)
+                            fetched = True
+                            break
                 except Exception:
                     continue
 
@@ -891,8 +904,8 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                                 if c is not None and float(c) > 0:
                                     d_k = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
                                     out[d_k] = float(c)
-                            if out:
-                                return out
+                        if out:
+                            return out
                 except Exception:
                     continue
             return out
@@ -1674,6 +1687,12 @@ class WatchlistAddRequest(BaseModel):
     sector: Optional[str] = "지정종목"
 
 
+class WatchlistSlotReplaceRequest(BaseModel):
+    slot_index: int
+    query: str
+    sector: Optional[str] = None
+
+
 class WatchlistSyncRequest(BaseModel):
     watchlist: List[dict]
 
@@ -1715,7 +1734,7 @@ def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
 
 def load_stock_watchlist() -> List[dict]:
     items = []
-    for path in (STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE):
+    for path in (STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE):
         if os.path.exists(path):
             try:
                 with open(path, "r", encoding="utf-8") as f:
@@ -1728,14 +1747,15 @@ def load_stock_watchlist() -> List[dict]:
 
     if not items:
         items = [dict(x) for x in DEFAULT_FOCUS10_LIST]
+        save_stock_watchlist(items)
 
     return _normalize_watchlist_items(items)
 
 
-def save_stock_watchlist(watchlist: List[dict]) -> None:
+def save_stock_watchlist(watchlist: List[dict]) -> List[dict]:
     trimmed = _normalize_watchlist_items(watchlist)
     payload = json.dumps(trimmed, ensure_ascii=False, indent=2)
-    for target in {STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE}:
+    for target in {STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE}:
         try:
             parent = os.path.dirname(target)
             if parent:
@@ -1746,6 +1766,7 @@ def save_stock_watchlist(watchlist: List[dict]) -> None:
             os.replace(tmp_path, target)
         except Exception as e:
             print(f"Stock watchlist save warning ({target}): {e}")
+    return trimmed
 
 
 def _read_single_learning_file(path: str) -> Optional[dict]:
@@ -2766,13 +2787,25 @@ async def get_korean_stock_candles_endpoint(
 
 
 @stock_router.get("/watchlist")
-async def get_stocks_watchlist():
-    wl = load_stock_watchlist()
+async def get_stocks_watchlist(pull: bool = Query(default=True)):
+    local_wl = load_stock_watchlist()
+    if pull and STOCK_WATCHLIST_SYNC_STATE["enabled"]:
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            normalized_remote = save_stock_watchlist(remote_wl)
+            STOCK_WATCHLIST_SYNC_STATE.update({
+                "last_pull_at": now_str,
+                "last_pull_ok": True,
+                "last_error": None,
+            })
+            local_wl = normalized_remote
     return {
         "status": "ok",
-        "count": len(wl),
+        "count": len(local_wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": wl,
+        "watchlist": local_wl,
+        "github_sync": STOCK_WATCHLIST_SYNC_STATE,
     }
 
 
@@ -2793,37 +2826,87 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest, background_tasks: Bac
 
         updated = [x for x in wl if x["symbol"] != info["symbol"]]
         updated.append(info)
-        save_stock_watchlist(updated)
+        saved_wl = save_stock_watchlist(updated)
         background_tasks.add_task(
             github_push_json_file,
             GITHUB_STOCK_WATCHLIST_PATH,
-            updated,
+            saved_wl,
             f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
         )
         return {
             "status": "success",
             "stock": info,
-            "count": len(updated),
+            "count": len(saved_wl),
             "max_limit": MAX_WATCHLIST_STOCKS,
-            "watchlist": updated,
+            "watchlist": saved_wl,
+        }
+
+
+@stock_router.post("/watchlist/replace-slot")
+async def replace_stock_watchlist_slot(req: WatchlistSlotReplaceRequest):
+    slot_idx = max(0, min(MAX_WATCHLIST_STOCKS - 1, int(req.slot_index)))
+    wl = load_stock_watchlist()
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
+        info = await resolve_korean_stock(req.query, client)
+        if req.sector:
+            info["sector"] = req.sector.strip()
+        info["custom"] = True
+
+        # 지정된 슬롯 위치의 기존 종목을 완전히 제거하고 새 종목으로 교체 (중복 종목은 먼저 제거)
+        replaced_prev = wl[slot_idx] if slot_idx < len(wl) else None
+        next_list: List[dict] = []
+        for idx, item in enumerate(wl):
+            if idx == slot_idx:
+                next_list.append(info)
+            elif item["symbol"] != info["symbol"]:
+                next_list.append(item)
+
+        if slot_idx >= len(wl):
+            next_list = [x for x in next_list if x["symbol"] != info["symbol"]]
+            next_list.append(info)
+
+        saved_wl = save_stock_watchlist(next_list[:MAX_WATCHLIST_STOCKS])
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        pushed = await github_push_json_file(
+            GITHUB_STOCK_WATCHLIST_PATH,
+            saved_wl,
+            f"chore(stocks): replace slot #{slot_idx + 1} with {info['name']} ({info['symbol']})",
+        )
+        STOCK_WATCHLIST_SYNC_STATE.update({
+            "last_push_at": now_str,
+            "last_push_ok": pushed,
+        })
+        return {
+            "status": "success",
+            "slot_index": slot_idx,
+            "replaced_stock": replaced_prev,
+            "stock": info,
+            "count": len(saved_wl),
+            "max_limit": MAX_WATCHLIST_STOCKS,
+            "watchlist": saved_wl,
+            "github_pushed": pushed,
         }
 
 
 @stock_router.post("/watchlist/sync")
-async def sync_stocks_watchlist(req: WatchlistSyncRequest, background_tasks: BackgroundTasks):
-    normalized = _normalize_watchlist_items(req.watchlist)
-    save_stock_watchlist(normalized)
-    background_tasks.add_task(
-        github_push_json_file,
+async def sync_stocks_watchlist(req: WatchlistSyncRequest):
+    normalized = save_stock_watchlist(req.watchlist)
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    pushed = await github_push_json_file(
         GITHUB_STOCK_WATCHLIST_PATH,
         normalized,
         "chore(stocks): sync watchlist slots",
     )
+    STOCK_WATCHLIST_SYNC_STATE.update({
+        "last_push_at": now_str,
+        "last_push_ok": pushed,
+    })
     return {
         "status": "success",
         "count": len(normalized),
         "max_limit": MAX_WATCHLIST_STOCKS,
         "watchlist": normalized,
+        "github_pushed": pushed,
     }
 
 
@@ -2831,18 +2914,18 @@ async def sync_stocks_watchlist(req: WatchlistSyncRequest, background_tasks: Bac
 async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundTasks):
     sym = normalize_kr_symbol(symbol)
     wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
-    save_stock_watchlist(wl)
+    saved_wl = save_stock_watchlist(wl)
     background_tasks.add_task(
         github_push_json_file,
         GITHUB_STOCK_WATCHLIST_PATH,
-        wl,
+        saved_wl,
         f"chore(stocks): remove watchlist {sym}",
     )
     return {
         "status": "success",
-        "count": len(wl),
+        "count": len(saved_wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": wl,
+        "watchlist": saved_wl,
     }
 
 
@@ -3187,6 +3270,7 @@ async def health_check():
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
+        "stock_watchlist_sync": STOCK_WATCHLIST_SYNC_STATE,
         "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
@@ -3213,14 +3297,20 @@ async def _startup_sync_trade_mlcc():
 
 async def _startup_sync_stocks():
     try:
+        # 재실행 시 마지막으로 저장된 10종목 슬롯 순서를 그대로 복원 (GitHub 원격이 있으면 원격 최신 리스트 우선 적용)
         remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
         if isinstance(remote_wl, list) and remote_wl:
-            if os.path.exists(STOCK_WATCHLIST_FILE):
-                local_wl = load_stock_watchlist()
-                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
-            else:
-                merged_wl = _normalize_watchlist_items(remote_wl)
-            save_stock_watchlist(merged_wl)
+            normalized_wl = _normalize_watchlist_items(remote_wl)
+            save_stock_watchlist(normalized_wl)
+        else:
+            local_wl = load_stock_watchlist()
+            save_stock_watchlist(local_wl)
+            if STOCK_WATCHLIST_SYNC_STATE["enabled"]:
+                await github_push_json_file(
+                    GITHUB_STOCK_WATCHLIST_PATH,
+                    local_wl,
+                    "chore(stocks): startup push watchlist slots",
+                )
 
         local_learn = load_stock_learning()
         remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
