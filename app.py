@@ -289,8 +289,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return {str(x) for x in data if x}
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -431,8 +431,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                return data
+                if isinstance(data, list):
+                    return data
         except Exception:
             pass
     return []
@@ -1517,116 +1517,116 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-        if not fx_series:
-            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+    if not fx_series:
+        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-        target_iso = target_end_date.isoformat()
-        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
+    target_iso = target_end_date.isoformat()
+    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-        if end_date:
-            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-        else:
-            target_d1_str = d1_date.isoformat()
-            target_d2_str = d2_date.isoformat()
-            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-            d2_match = (
-                target_d2_str
-                if (target_d2_str in fx_series and target_d2_str != d1_match)
-                else next((d for d in prior_dates if d != d1_match), None)
-            )
+    if end_date:
+        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+    else:
+        target_d1_str = d1_date.isoformat()
+        target_d2_str = d2_date.isoformat()
+        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+        d2_match = (
+            target_d2_str
+            if (target_d2_str in fx_series and target_d2_str != d1_match)
+            else next((d for d in prior_dates if d != d1_match), None)
+        )
 
-        d1_entry = fx_series.get(d1_match) if d1_match else None
-        d2_entry = fx_series.get(d2_match) if d2_match else None
+    d1_entry = fx_series.get(d1_match) if d1_match else None
+    d2_entry = fx_series.get(d2_match) if d2_match else None
 
-        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
+    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-        usd_summary = None
-        if d1_usd_krw is not None:
-            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-            change_val = d1_usd_krw - ref_prev_krw
-            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-            sign = "+" if change_val > 0 else ""
-            usd_summary = {
-                "today_date": target_iso,
-                "d1_date": d1_match,
-                "d2_date": d2_match or d1_match,
-                "d1_rate": fmt_num(d1_usd_krw, 2),
-                "d2_rate": fmt_num(ref_prev_krw, 2),
-                "change_val": f"{sign}{fmt_num(change_val, 2)}",
-                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-                "is_up": change_val > 0,
-                "is_down": change_val < 0,
-            }
-
-        usd_jpy_summary = await fetch_realtime_usd_jpy()
-        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-        target_items = [("D-1", d1_match), ("D-2", d2_match)]
-        rows = []
-
-        for gubun, d in target_items:
-            if not d or d not in fx_series:
-                continue
-
-            day_data = fx_series[d]
-            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-            usd_krw = day_data.get("usd_krw")
-            jpy_krw = day_data.get("jpy_krw")
-            jpy100_krw = day_data.get("jpy100_krw")
-            usd_jpy = day_data.get("usd_jpy")
-
-            row["usd_krw"] = fmt_num(usd_krw, 2)
-            row["jpy_krw"] = fmt_num(jpy_krw, 4)
-            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
-
-            rows.append(row)
-
-        if not end_date:
-            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-                "KRW=X", "FX_USDKRW", 2,
-                float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-                float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-            )
-            if live_usd_krw > 0:
-                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-                krw_sign = "+" if krw_diff > 0 else ""
-                if usd_summary is None:
-                    usd_summary = {
-                        "today_date": target_iso,
-                        "d1_date": d1_match or target_iso,
-                        "d2_date": d2_match or target_iso,
-                    }
-                usd_summary.update({
-                    "today_date": today.isoformat(),
-                    "d1_rate": fmt_num(live_usd_krw, 2),
-                    "d2_rate": fmt_num(live_prev_usd_krw, 2),
-                    "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-                    "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-                    "is_up": krw_diff > 0,
-                    "is_down": krw_diff < 0,
-                })
-
-        return {
-            "base": base_currency,
-            "rate_type": RATE_LABEL,
-            "reference_date": today.isoformat() if not end_date else target_iso,
-            "matched_date": d1_match,
-            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-            "start_date": s_date,
-            "end_date": e_date,
-            "count": len(rows),
-            "usd_summary": usd_summary,
-            "usd_jpy_summary": usd_jpy_summary,
-            "usd_jpy_rate": usd_jpy_summary["rate"],
-            "oil_summary": oil_summary,
-            "rows": rows,
+    usd_summary = None
+    if d1_usd_krw is not None:
+        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+        change_val = d1_usd_krw - ref_prev_krw
+        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+        sign = "+" if change_val > 0 else ""
+        usd_summary = {
+            "today_date": target_iso,
+            "d1_date": d1_match,
+            "d2_date": d2_match or d1_match,
+            "d1_rate": fmt_num(d1_usd_krw, 2),
+            "d2_rate": fmt_num(ref_prev_krw, 2),
+            "change_val": f"{sign}{fmt_num(change_val, 2)}",
+            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+            "is_up": change_val > 0,
+            "is_down": change_val < 0,
         }
+
+    usd_jpy_summary = await fetch_realtime_usd_jpy()
+    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+
+    target_items = [("D-1", d1_match), ("D-2", d2_match)]
+    rows = []
+
+    for gubun, d in target_items:
+        if not d or d not in fx_series:
+            continue
+
+        day_data = fx_series[d]
+        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+
+        usd_krw = day_data.get("usd_krw")
+        jpy_krw = day_data.get("jpy_krw")
+        jpy100_krw = day_data.get("jpy100_krw")
+        usd_jpy = day_data.get("usd_jpy")
+
+        row["usd_krw"] = fmt_num(usd_krw, 2)
+        row["jpy_krw"] = fmt_num(jpy_krw, 4)
+        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
+
+        rows.append(row)
+
+    if not end_date:
+        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+            "KRW=X", "FX_USDKRW", 2,
+            float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+            float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+        )
+        if live_usd_krw > 0:
+            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+            krw_sign = "+" if krw_diff > 0 else ""
+            if usd_summary is None:
+                usd_summary = {
+                    "today_date": target_iso,
+                    "d1_date": d1_match or target_iso,
+                    "d2_date": d2_match or target_iso,
+                }
+            usd_summary.update({
+                "today_date": today.isoformat(),
+                "d1_rate": fmt_num(live_usd_krw, 2),
+                "d2_rate": fmt_num(live_prev_usd_krw, 2),
+                "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+                "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+                "is_up": krw_diff > 0,
+                "is_down": krw_diff < 0,
+            })
+
+    return {
+        "base": base_currency,
+        "rate_type": RATE_LABEL,
+        "reference_date": today.isoformat() if not end_date else target_iso,
+        "matched_date": d1_match,
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_date": s_date,
+        "end_date": e_date,
+        "count": len(rows),
+        "usd_summary": usd_summary,
+        "usd_jpy_summary": usd_jpy_summary,
+        "usd_jpy_rate": usd_jpy_summary["rate"],
+        "oil_summary": oil_summary,
+        "rows": rows,
+    }
 
 
 @trade_mlcc_router.post("/calculate-trade")
@@ -1681,43 +1681,41 @@ DEFAULT_FOCUS10_LIST = [
     {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
 ]
 
-# 코스피 · 코스닥 조건검색 대상 대표 유니버스 (유동성·추세추종 핵심 종목군)
+# 코스피 · 코스닥 조건검색 대상 확장 유니버스 (코스피/코스닥 대표·중소형 주도주 120+종목)
 KOSPI_KOSDAQ_SCREENER_UNIVERSE = [
+    # 반도체 · 소부장 · PCB
     {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체"},
     {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체"},
     {"code": "042700", "symbol": "042700.KS", "name": "한미반도체", "market": "KOSPI", "sector": "반도체장비"},
     {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재"},
     {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판"},
     {"code": "009150", "symbol": "009150.KS", "name": "삼성전기", "market": "KOSPI", "sector": "MLCC·전자부품"},
+    {"code": "011070", "symbol": "011070.KS", "name": "LG이노텍", "market": "KOSPI", "sector": "전자부품·기판"},
+    {"code": "000990", "symbol": "000990.KS", "name": "DB하이텍", "market": "KOSPI", "sector": "파운드리"},
+    {"code": "005290", "symbol": "005290.KQ", "name": "동진쎄미켐", "market": "KOSDAQ", "sector": "반도체소재"},
+    {"code": "036930", "symbol": "036930.KQ", "name": "주성엔지니어링", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "084370", "symbol": "084370.KQ", "name": "유진테크", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "319660", "symbol": "319660.KQ", "name": "피에스케이", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "095340", "symbol": "095340.KQ", "name": "ISC", "market": "KOSDAQ", "sector": "반도체테스트"},
+    {"code": "036540", "symbol": "036540.KQ", "name": "SFA반도체", "market": "KOSDAQ", "sector": "반도체후공정"},
+    {"code": "089030", "symbol": "089030.KQ", "name": "테크윙", "market": "KOSDAQ", "sector": "반도체검사장비"},
+    {"code": "058470", "symbol": "058470.KQ", "name": "리노공업", "market": "KOSDAQ", "sector": "반도체부품"},
+    {"code": "403870", "symbol": "403870.KQ", "name": "HPSP", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "039030", "symbol": "039030.KQ", "name": "이오테크닉스", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "240810", "symbol": "240810.KQ", "name": "원익IPS", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체"},
+    {"code": "353200", "symbol": "353200.KS", "name": "대덕전자", "market": "KOSPI", "sector": "반도체기판"},
+    {"code": "007660", "symbol": "007660.KS", "name": "이수페타시스", "market": "KOSPI", "sector": "AI기판·PCB"},
+    # 제약 · 바이오 · 헬스케어
     {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약"},
     {"code": "207940", "symbol": "207940.KS", "name": "삼성바이오로직스", "market": "KOSPI", "sector": "바이오·CDMO"},
     {"code": "000100", "symbol": "000100.KS", "name": "유한양행", "market": "KOSPI", "sector": "제약·바이오"},
     {"code": "128940", "symbol": "128940.KS", "name": "한미약품", "market": "KOSPI", "sector": "제약·바이오"},
-    {"code": "005380", "symbol": "005380.KS", "name": "현대차", "market": "KOSPI", "sector": "자동차"},
-    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차"},
-    {"code": "012330", "symbol": "012330.KS", "name": "현대모비스", "market": "KOSPI", "sector": "자동차부품"},
-    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재"},
-    {"code": "373220", "symbol": "373220.KS", "name": "LG에너지솔루션", "market": "KOSPI", "sector": "2차전지"},
-    {"code": "006400", "symbol": "006400.KS", "name": "삼성SDI", "market": "KOSPI", "sector": "2차전지"},
-    {"code": "003670", "symbol": "003670.KS", "name": "포스코퓨처엠", "market": "KOSPI", "sector": "2차전지소재"},
-    {"code": "005490", "symbol": "005490.KS", "name": "POSCO홀딩스", "market": "KOSPI", "sector": "철강·소재"},
-    {"code": "012450", "symbol": "012450.KS", "name": "한화에어로스페이스", "market": "KOSPI", "sector": "방산·우주"},
-    {"code": "079550", "symbol": "079550.KS", "name": "LIG넥스원", "market": "KOSPI", "sector": "방산"},
-    {"code": "047810", "symbol": "047810.KS", "name": "한국항공우주", "market": "KOSPI", "sector": "방산·항공"},
-    {"code": "329180", "symbol": "329180.KS", "name": "HD현대중공업", "market": "KOSPI", "sector": "조선"},
-    {"code": "042660", "symbol": "042660.KS", "name": "한화오션", "market": "KOSPI", "sector": "조선"},
-    {"code": "010140", "symbol": "010140.KS", "name": "삼성중공업", "market": "KOSPI", "sector": "조선"},
-    {"code": "267260", "symbol": "267260.KS", "name": "HD현대일렉트릭", "market": "KOSPI", "sector": "전력기기"},
-    {"code": "010120", "symbol": "010120.KS", "name": "LS ELECTRIC", "market": "KOSPI", "sector": "전력기기"},
-    {"code": "298040", "symbol": "298040.KS", "name": "효성중공업", "market": "KOSPI", "sector": "전력기기"},
-    {"code": "034020", "symbol": "034020.KS", "name": "두산에너빌리티", "market": "KOSPI", "sector": "원전·에너지"},
-    {"code": "035420", "symbol": "035420.KS", "name": "NAVER", "market": "KOSPI", "sector": "인터넷·AI"},
-    {"code": "035720", "symbol": "035720.KS", "name": "카카오", "market": "KOSPI", "sector": "인터넷·플랫폼"},
-    {"code": "105560", "symbol": "105560.KS", "name": "KB금융", "market": "KOSPI", "sector": "금융"},
-    {"code": "055550", "symbol": "055550.KS", "name": "신한지주", "market": "KOSPI", "sector": "금융"},
-    {"code": "000810", "symbol": "000810.KS", "name": "삼성화재", "market": "KOSPI", "sector": "보험"},
-    {"code": "017670", "symbol": "017670.KS", "name": "SK텔레콤", "market": "KOSPI", "sector": "통신"},
-    {"code": "030200", "symbol": "030200.KS", "name": "KT", "market": "KOSPI", "sector": "통신"},
+    {"code": "326030", "symbol": "326030.KS", "name": "SK바이오팜", "market": "KOSPI", "sector": "제약·신약"},
+    {"code": "302440", "symbol": "302440.KS", "name": "SK바이오사이언스", "market": "KOSPI", "sector": "백신·바이오"},
+    {"code": "006280", "symbol": "006280.KS", "name": "녹십자", "market": "KOSPI", "sector": "제약·혈액제제"},
+    {"code": "069620", "symbol": "069620.KS", "name": "대웅제약", "market": "KOSPI", "sector": "제약·보툴리눔"},
+    {"code": "185750", "symbol": "185750.KS", "name": "종근당", "market": "KOSPI", "sector": "제약"},
     {"code": "196170", "symbol": "196170.KQ", "name": "알테오젠", "market": "KOSDAQ", "sector": "바이오·플랫폼"},
     {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약"},
     {"code": "141080", "symbol": "141080.KQ", "name": "리가켐바이오", "market": "KOSDAQ", "sector": "바이오·ADC"},
@@ -1726,20 +1724,75 @@ KOSPI_KOSDAQ_SCREENER_UNIVERSE = [
     {"code": "237690", "symbol": "237690.KQ", "name": "에스티팜", "market": "KOSDAQ", "sector": "바이오·올리고"},
     {"code": "087010", "symbol": "087010.KQ", "name": "펩트론", "market": "KOSDAQ", "sector": "바이오·비만치료"},
     {"code": "000250", "symbol": "000250.KQ", "name": "삼천당제약", "market": "KOSDAQ", "sector": "제약·바이오"},
+    {"code": "214150", "symbol": "214150.KQ", "name": "클래시스", "market": "KOSDAQ", "sector": "미용의료기기"},
+    {"code": "298380", "symbol": "298380.KQ", "name": "에이비엘바이오", "market": "KOSDAQ", "sector": "이중항체·바이오"},
+    {"code": "086900", "symbol": "086900.KQ", "name": "메디톡스", "market": "KOSDAQ", "sector": "바이오·톡신"},
+    {"code": "096530", "symbol": "096530.KQ", "name": "씨젠", "market": "KOSDAQ", "sector": "분자진단"},
+    # 자동차 · 2차전지 · 소재
+    {"code": "005380", "symbol": "005380.KS", "name": "현대차", "market": "KOSPI", "sector": "자동차"},
+    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차"},
+    {"code": "012330", "symbol": "012330.KS", "name": "현대모비스", "market": "KOSPI", "sector": "자동차부품"},
+    {"code": "018880", "symbol": "018880.KS", "name": "한온시스템", "market": "KOSPI", "sector": "자동차열관리"},
+    {"code": "204320", "symbol": "204320.KS", "name": "HL만도", "market": "KOSPI", "sector": "자율주행·부품"},
+    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재"},
+    {"code": "005420", "symbol": "005420.KS", "name": "코스모화학", "market": "KOSPI", "sector": "2차전지소재"},
+    {"code": "373220", "symbol": "373220.KS", "name": "LG에너지솔루션", "market": "KOSPI", "sector": "2차전지"},
+    {"code": "006400", "symbol": "006400.KS", "name": "삼성SDI", "market": "KOSPI", "sector": "2차전지"},
+    {"code": "003670", "symbol": "003670.KS", "name": "포스코퓨처엠", "market": "KOSPI", "sector": "2차전지소재"},
+    {"code": "051910", "symbol": "051910.KS", "name": "LG화학", "market": "KOSPI", "sector": "화학·전지소재"},
+    {"code": "011790", "symbol": "011790.KS", "name": "SKC", "market": "KOSPI", "sector": "동박·유리기판"},
     {"code": "247540", "symbol": "247540.KQ", "name": "에코프로비엠", "market": "KOSDAQ", "sector": "2차전지소재"},
     {"code": "086520", "symbol": "086520.KQ", "name": "에코프로", "market": "KOSDAQ", "sector": "2차전지지주"},
     {"code": "348370", "symbol": "348370.KQ", "name": "엔켐", "market": "KOSDAQ", "sector": "2차전지전해액"},
-    {"code": "058470", "symbol": "058470.KQ", "name": "리노공업", "market": "KOSDAQ", "sector": "반도체부품"},
-    {"code": "403870", "symbol": "403870.KQ", "name": "HPSP", "market": "KOSDAQ", "sector": "반도체장비"},
-    {"code": "039030", "symbol": "039030.KQ", "name": "이오테크닉스", "market": "KOSDAQ", "sector": "반도체장비"},
-    {"code": "240810", "symbol": "240810.KQ", "name": "원익IPS", "market": "KOSDAQ", "sector": "반도체장비"},
-    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체"},
+    {"code": "278280", "symbol": "278280.KQ", "name": "천보", "market": "KOSDAQ", "sector": "2차전지소재"},
+    # 방산 · 우주 · 조선 · 전력기기 · 원전
+    {"code": "012450", "symbol": "012450.KS", "name": "한화에어로스페이스", "market": "KOSPI", "sector": "방산·우주"},
+    {"code": "079550", "symbol": "079550.KS", "name": "LIG넥스원", "market": "KOSPI", "sector": "방산"},
+    {"code": "047810", "symbol": "047810.KS", "name": "한국항공우주", "market": "KOSPI", "sector": "방산·항공"},
+    {"code": "064350", "symbol": "064350.KS", "name": "현대로템", "market": "KOSPI", "sector": "방산·철도"},
+    {"code": "272210", "symbol": "272210.KS", "name": "한화시스템", "market": "KOSPI", "sector": "방산전자·위성"},
+    {"code": "329180", "symbol": "329180.KS", "name": "HD현대중공업", "market": "KOSPI", "sector": "조선"},
+    {"code": "042660", "symbol": "042660.KS", "name": "한화오션", "market": "KOSPI", "sector": "조선"},
+    {"code": "010140", "symbol": "010140.KS", "name": "삼성중공업", "market": "KOSPI", "sector": "조선"},
+    {"code": "009540", "symbol": "009540.KS", "name": "HD한국조선해양", "market": "KOSPI", "sector": "조선지주"},
+    {"code": "010620", "symbol": "010620.KS", "name": "HD현대미포", "market": "KOSPI", "sector": "조선"},
+    {"code": "082740", "symbol": "082740.KS", "name": "한화엔진", "market": "KOSPI", "sector": "선박엔진"},
+    {"code": "267260", "symbol": "267260.KS", "name": "HD현대일렉트릭", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "010120", "symbol": "010120.KS", "name": "LS ELECTRIC", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "298040", "symbol": "298040.KS", "name": "효성중공업", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "006260", "symbol": "006260.KS", "name": "LS", "market": "KOSPI", "sector": "전선·전력"},
+    {"code": "001440", "symbol": "001440.KS", "name": "대한전선", "market": "KOSPI", "sector": "전선·전력망"},
+    {"code": "034020", "symbol": "034020.KS", "name": "두산에너빌리티", "market": "KOSPI", "sector": "원전·에너지"},
+    {"code": "052690", "symbol": "052690.KS", "name": "한전기술", "market": "KOSPI", "sector": "원전설계"},
+    {"code": "051600", "symbol": "051600.KS", "name": "한전KPS", "market": "KOSPI", "sector": "원전정비"},
+    # 철강 · 화학 · 정유 · 인터넷 · 금융 · 통신 · 엔터 · 로봇
+    {"code": "005490", "symbol": "005490.KS", "name": "POSCO홀딩스", "market": "KOSPI", "sector": "철강·소재"},
+    {"code": "010130", "symbol": "010130.KS", "name": "고려아연", "market": "KOSPI", "sector": "비철금속"},
+    {"code": "096770", "symbol": "096770.KS", "name": "SK이노베이션", "market": "KOSPI", "sector": "정유·배터리"},
+    {"code": "010950", "symbol": "010950.KS", "name": "S-Oil", "market": "KOSPI", "sector": "정유"},
+    {"code": "035420", "symbol": "035420.KS", "name": "NAVER", "market": "KOSPI", "sector": "인터넷·AI"},
+    {"code": "035720", "symbol": "035720.KS", "name": "카카오", "market": "KOSPI", "sector": "인터넷·플랫폼"},
+    {"code": "105560", "symbol": "105560.KS", "name": "KB금융", "market": "KOSPI", "sector": "금융"},
+    {"code": "055550", "symbol": "055550.KS", "name": "신한지주", "market": "KOSPI", "sector": "금융"},
+    {"code": "086790", "symbol": "086790.KS", "name": "하나금융지주", "market": "KOSPI", "sector": "금융"},
+    {"code": "316140", "symbol": "316140.KS", "name": "우리금융지주", "market": "KOSPI", "sector": "금융"},
+    {"code": "000810", "symbol": "000810.KS", "name": "삼성화재", "market": "KOSPI", "sector": "보험"},
+    {"code": "032830", "symbol": "032830.KS", "name": "삼성생명", "market": "KOSPI", "sector": "보험"},
+    {"code": "006800", "symbol": "006800.KS", "name": "미래에셋증권", "market": "KOSPI", "sector": "증권"},
+    {"code": "017670", "symbol": "017670.KS", "name": "SK텔레콤", "market": "KOSPI", "sector": "통신"},
+    {"code": "030200", "symbol": "030200.KS", "name": "KT", "market": "KOSPI", "sector": "통신"},
     {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비"},
     {"code": "277810", "symbol": "277810.KQ", "name": "레인보우로보틱스", "market": "KOSDAQ", "sector": "로봇"},
+    {"code": "454910", "symbol": "454910.KS", "name": "두산로보틱스", "market": "KOSPI", "sector": "협동로봇"},
     {"code": "259960", "symbol": "259960.KS", "name": "크래프톤", "market": "KOSPI", "sector": "게임"},
     {"code": "293490", "symbol": "293490.KQ", "name": "카카오게임즈", "market": "KOSDAQ", "sector": "게임"},
     {"code": "035900", "symbol": "035900.KQ", "name": "JYP Ent.", "market": "KOSDAQ", "sector": "엔터"},
     {"code": "041510", "symbol": "041510.KQ", "name": "에스엠", "market": "KOSDAQ", "sector": "엔터"},
+    {"code": "352820", "symbol": "352820.KS", "name": "하이브", "market": "KOSPI", "sector": "엔터"},
+    {"code": "090430", "symbol": "090430.KS", "name": "아모레퍼시픽", "market": "KOSPI", "sector": "화장품"},
+    {"code": "278470", "symbol": "278470.KS", "name": "에이피알", "market": "KOSPI", "sector": "뷰티테크"},
+    {"code": "192820", "symbol": "192820.KS", "name": "코스맥스", "market": "KOSPI", "sector": "화장품ODM"},
+    {"code": "003230", "symbol": "003230.KS", "name": "삼양식품", "market": "KOSPI", "sector": "K-푸드"},
 ]
 
 
@@ -1800,9 +1853,9 @@ def load_stock_watchlist() -> List[dict]:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                if isinstance(data, list) and data:
-                    items = data
-                    break
+                    if isinstance(data, list) and data:
+                        items = data
+                        break
             except Exception:
                 pass
 
@@ -1835,8 +1888,8 @@ def _read_single_learning_file(path: str) -> Optional[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict):
-                return data
+                if isinstance(data, dict):
+                    return data
         except Exception:
             pass
     return None
@@ -3018,7 +3071,6 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
         )
         if r_integ.status_code == 200:
             j = r_integ.json()
-            # 체결강도 추출 (totalInfos 또는 dealTrendInfos)
             for info_item in (j.get("totalInfos") or []):
                 key = str(info_item.get("code") or info_item.get("key") or "")
                 val_str = str(info_item.get("value") or "").replace(",", "").replace("%", "").strip()
@@ -3029,7 +3081,6 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
                     except Exception:
                         pass
 
-            # 최근 분기 실적(당기순이익) 추출
             fin_info = j.get("financeInfo") or {}
             row_list = fin_info.get("rowList") or []
             col_titles = fin_info.get("trTitleList") or []
@@ -3050,7 +3101,6 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
                         except Exception:
                             pass
                     if net_income_100m is None:
-                        # 가장 최근 유효 숫자 열 탐색
                         valid_vals = []
                         for k_col, v_obj in cols_map.items():
                             rv = str((v_obj or {}).get("value") or "").replace(",", "").strip()
@@ -3085,14 +3135,12 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
                 for d_row in recent_3:
                     if not isinstance(d_row, dict):
                         continue
-                    # programPureBuyQuant / programBuyQuant 등 필드 탐색
                     p_raw = (
                         d_row.get("programPureBuyQuant")
                         if d_row.get("programPureBuyQuant") is not None
                         else d_row.get("programNetBuyQuant")
                     )
                     if p_raw is None:
-                        # 기관+외국인 순매수 수량을 프로그램 수급 대용치로 확인
                         inst_raw = str(d_row.get("organPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
                         frgn_raw = str(d_row.get("foreignerPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
                         try:
@@ -3155,7 +3203,6 @@ def evaluate_8_screener_conditions(
 
     curr_close = closes[-1]
     curr_low = lows[-1]
-    curr_open = opens[-1]
     curr_high = highs[-1]
     prev_close = closes[-2] if len(closes) >= 2 else curr_close
     chg_pct = round(((curr_close - prev_close) / prev_close * 100.0), 2) if prev_close > 0 else 0.0
@@ -3213,7 +3260,6 @@ def evaluate_8_screener_conditions(
     # 조건 6) 체결강도 범위가 70% 이상 ~ 500% 이하
     exec_strength = fund_flow.get("exec_strength")
     if exec_strength is None:
-        # 장 마감 후 체결강도 미제공 시 당일 양봉 매수 체결 비율 기반 추정치 산출
         candle_span = max(1.0, curr_high - curr_low)
         buy_pressure = ((curr_close - curr_low) / candle_span) * 100.0
         vol_boost = min(80.0, (vols[-1] / max(1.0, avg_daily_vol)) * 45.0)
@@ -3267,7 +3313,6 @@ async def screen_kospi_kosdaq_8_conditions():
     """
     코스피·코스닥 종목 중 8가지 조건에 모두 부합하는 종목 검색 엔드포인트
     """
-    # 기존 지정 10종목 + 코스피/코스닥 유니버스 병합 (중복 제거)
     pool_map: Dict[str, dict] = {}
     for item in load_stock_watchlist() + KOSPI_KOSDAQ_SCREENER_UNIVERSE:
         sym = item["symbol"]
@@ -3275,7 +3320,7 @@ async def screen_kospi_kosdaq_8_conditions():
             pool_map[sym] = item
     candidates = list(pool_map.values())
 
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(8)
     matched_stocks: List[dict] = []
 
     async def _check_candidate(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
@@ -3560,11 +3605,11 @@ async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] =
         remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
         if isinstance(remote_learn, dict):
             local_model = merge_learning_models(local_model, remote_learn)
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-            })
+        STOCK_LEARNING_SYNC_STATE.update({
+            "last_pull_at": now_str,
+            "last_pull_ok": True,
+            "last_error": None,
+        })
 
     saved_model = save_stock_learning(local_model)
     pushed = False
@@ -3949,4 +3994,4 @@ async def on_startup():
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8000))
-    uvicorn.run("app:app", host="0.0.0.0", port=port)
+    uvicorn.run("app:app", host="0.0.0.0", port=port, reload=False)
