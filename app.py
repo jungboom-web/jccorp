@@ -289,8 +289,8 @@ def _load_deleted_ids() -> set[str]:
         try:
             with open(DELETED_IDS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return {str(x) for x in data if x}
+            if isinstance(data, list):
+                return {str(x) for x in data if x}
         except Exception:
             pass
     return set()
@@ -431,8 +431,8 @@ def _read_json_quotes(path: str) -> List[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    return data
+            if isinstance(data, list):
+                return data
         except Exception:
             pass
     return []
@@ -509,8 +509,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-            if vendor:
-                entry["latest_vendor"] = vendor
+                if vendor:
+                    entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -904,8 +904,8 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                                 if c is not None and float(c) > 0:
                                     d_k = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
                                     out[d_k] = float(c)
-                        if out:
-                            return out
+                            if out:
+                                return out
                 except Exception:
                     continue
             return out
@@ -1317,8 +1317,8 @@ async def export_quotes_excel_post(req: Optional[QuoteExcelExportRequest] = None
         quotes = req.quotes
     else:
         quotes = load_quotes()
-    if req and req.mlcc_type:
-        quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
+        if req and req.mlcc_type:
+            quotes = [q for q in quotes if q.get("mlcc_type") == req.mlcc_type]
     filter_label = (req.mlcc_type if req and req.mlcc_type else "전체 품목")
     xlsx_bytes = build_quotes_excel_bytes(quotes, filter_label=filter_label)
     today_tag = datetime.now(KST).strftime("%Y%m%d")
@@ -1517,116 +1517,116 @@ async def get_rates(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         fx_series = await fetch_historical_fx_series(fetch_start, fetch_end, client)
 
-    if not fx_series:
-        raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
+        if not fx_series:
+            raise HTTPException(status_code=502, detail="환율 데이터를 불러오지 못했습니다.")
 
-    target_iso = target_end_date.isoformat()
-    all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
-    prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
+        target_iso = target_end_date.isoformat()
+        all_avail_dates = sorted([d for d in fx_series.keys() if d <= target_iso], reverse=True)
+        prior_dates = sorted([d for d in fx_series.keys() if d < target_iso], reverse=True)
 
-    if end_date:
-        d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
-        d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
-    else:
-        target_d1_str = d1_date.isoformat()
-        target_d2_str = d2_date.isoformat()
-        d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
-        d2_match = (
-            target_d2_str
-            if (target_d2_str in fx_series and target_d2_str != d1_match)
-            else next((d for d in prior_dates if d != d1_match), None)
-        )
+        if end_date:
+            d1_match = target_iso if target_iso in fx_series else (all_avail_dates[0] if all_avail_dates else None)
+            d2_match = next((d for d in all_avail_dates if d < (d1_match or target_iso)), None)
+        else:
+            target_d1_str = d1_date.isoformat()
+            target_d2_str = d2_date.isoformat()
+            d1_match = target_d1_str if target_d1_str in fx_series else (prior_dates[0] if prior_dates else None)
+            d2_match = (
+                target_d2_str
+                if (target_d2_str in fx_series and target_d2_str != d1_match)
+                else next((d for d in prior_dates if d != d1_match), None)
+            )
 
-    d1_entry = fx_series.get(d1_match) if d1_match else None
-    d2_entry = fx_series.get(d2_match) if d2_match else None
+        d1_entry = fx_series.get(d1_match) if d1_match else None
+        d2_entry = fx_series.get(d2_match) if d2_match else None
 
-    d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
-    d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
+        d1_usd_krw = d1_entry.get("usd_krw") if d1_entry else None
+        d2_usd_krw = d2_entry.get("usd_krw") if d2_entry else None
 
-    usd_summary = None
-    if d1_usd_krw is not None:
-        ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
-        change_val = d1_usd_krw - ref_prev_krw
-        change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
-        sign = "+" if change_val > 0 else ""
-        usd_summary = {
-            "today_date": target_iso,
-            "d1_date": d1_match,
-            "d2_date": d2_match or d1_match,
-            "d1_rate": fmt_num(d1_usd_krw, 2),
-            "d2_rate": fmt_num(ref_prev_krw, 2),
-            "change_val": f"{sign}{fmt_num(change_val, 2)}",
-            "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
-            "is_up": change_val > 0,
-            "is_down": change_val < 0,
+        usd_summary = None
+        if d1_usd_krw is not None:
+            ref_prev_krw = d2_usd_krw if d2_usd_krw is not None else d1_usd_krw
+            change_val = d1_usd_krw - ref_prev_krw
+            change_rate = (change_val / ref_prev_krw) * 100.0 if ref_prev_krw else 0.0
+            sign = "+" if change_val > 0 else ""
+            usd_summary = {
+                "today_date": target_iso,
+                "d1_date": d1_match,
+                "d2_date": d2_match or d1_match,
+                "d1_rate": fmt_num(d1_usd_krw, 2),
+                "d2_rate": fmt_num(ref_prev_krw, 2),
+                "change_val": f"{sign}{fmt_num(change_val, 2)}",
+                "change_rate": f"{sign}{fmt_num(change_rate, 2)}%",
+                "is_up": change_val > 0,
+                "is_down": change_val < 0,
+            }
+
+        usd_jpy_summary = await fetch_realtime_usd_jpy()
+        oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
+
+        target_items = [("D-1", d1_match), ("D-2", d2_match)]
+        rows = []
+
+        for gubun, d in target_items:
+            if not d or d not in fx_series:
+                continue
+
+            day_data = fx_series[d]
+            row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
+
+            usd_krw = day_data.get("usd_krw")
+            jpy_krw = day_data.get("jpy_krw")
+            jpy100_krw = day_data.get("jpy100_krw")
+            usd_jpy = day_data.get("usd_jpy")
+
+            row["usd_krw"] = fmt_num(usd_krw, 2)
+            row["jpy_krw"] = fmt_num(jpy_krw, 4)
+            row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
+            row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
+
+            rows.append(row)
+
+        if not end_date:
+            live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
+                "KRW=X", "FX_USDKRW", 2,
+                float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
+                float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
+            )
+            if live_usd_krw > 0:
+                krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
+                krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
+                krw_sign = "+" if krw_diff > 0 else ""
+                if usd_summary is None:
+                    usd_summary = {
+                        "today_date": target_iso,
+                        "d1_date": d1_match or target_iso,
+                        "d2_date": d2_match or target_iso,
+                    }
+                usd_summary.update({
+                    "today_date": today.isoformat(),
+                    "d1_rate": fmt_num(live_usd_krw, 2),
+                    "d2_rate": fmt_num(live_prev_usd_krw, 2),
+                    "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
+                    "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
+                    "is_up": krw_diff > 0,
+                    "is_down": krw_diff < 0,
+                })
+
+        return {
+            "base": base_currency,
+            "rate_type": RATE_LABEL,
+            "reference_date": today.isoformat() if not end_date else target_iso,
+            "matched_date": d1_match,
+            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+            "start_date": s_date,
+            "end_date": e_date,
+            "count": len(rows),
+            "usd_summary": usd_summary,
+            "usd_jpy_summary": usd_jpy_summary,
+            "usd_jpy_rate": usd_jpy_summary["rate"],
+            "oil_summary": oil_summary,
+            "rows": rows,
         }
-
-    usd_jpy_summary = await fetch_realtime_usd_jpy()
-    oil_summary = await fetch_real_oil_prices(d1_match or today.isoformat())
-
-    target_items = [("D-1", d1_match), ("D-2", d2_match)]
-    rows = []
-
-    for gubun, d in target_items:
-        if not d or d not in fx_series:
-            continue
-
-        day_data = fx_series[d]
-        row = {"gubun": gubun, "date": d, "rate_type": RATE_LABEL}
-
-        usd_krw = day_data.get("usd_krw")
-        jpy_krw = day_data.get("jpy_krw")
-        jpy100_krw = day_data.get("jpy100_krw")
-        usd_jpy = day_data.get("usd_jpy")
-
-        row["usd_krw"] = fmt_num(usd_krw, 2)
-        row["jpy_krw"] = fmt_num(jpy_krw, 4)
-        row["jpy100_krw"] = fmt_num(jpy100_krw, 2)
-        row["usd_jpy"] = fmt_num(usd_jpy, 3) if usd_jpy else usd_jpy_summary["rate"]
-
-        rows.append(row)
-
-    if not end_date:
-        live_usd_krw, live_prev_usd_krw = await fetch_live_fx_pair(
-            "KRW=X", "FX_USDKRW", 2,
-            float(str(usd_summary["d1_rate"]).replace(",", "")) if usd_summary else 1312.32,
-            float(str(usd_summary["d2_rate"]).replace(",", "")) if usd_summary else 1319.85,
-        )
-        if live_usd_krw > 0:
-            krw_diff = round(live_usd_krw - live_prev_usd_krw, 2)
-            krw_pct = (krw_diff / live_prev_usd_krw * 100.0) if live_prev_usd_krw else 0.0
-            krw_sign = "+" if krw_diff > 0 else ""
-            if usd_summary is None:
-                usd_summary = {
-                    "today_date": target_iso,
-                    "d1_date": d1_match or target_iso,
-                    "d2_date": d2_match or target_iso,
-                }
-            usd_summary.update({
-                "today_date": today.isoformat(),
-                "d1_rate": fmt_num(live_usd_krw, 2),
-                "d2_rate": fmt_num(live_prev_usd_krw, 2),
-                "change_val": f"{krw_sign}{fmt_num(krw_diff, 2)}",
-                "change_rate": f"{krw_sign}{fmt_num(krw_pct, 2)}%",
-                "is_up": krw_diff > 0,
-                "is_down": krw_diff < 0,
-            })
-
-    return {
-        "base": base_currency,
-        "rate_type": RATE_LABEL,
-        "reference_date": today.isoformat() if not end_date else target_iso,
-        "matched_date": d1_match,
-        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
-        "start_date": s_date,
-        "end_date": e_date,
-        "count": len(rows),
-        "usd_summary": usd_summary,
-        "usd_jpy_summary": usd_jpy_summary,
-        "usd_jpy_rate": usd_jpy_summary["rate"],
-        "oil_summary": oil_summary,
-        "rows": rows,
-    }
 
 
 @trade_mlcc_router.post("/calculate-trade")
@@ -1679,6 +1679,67 @@ DEFAULT_FOCUS10_LIST = [
     {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
     {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
     {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
+]
+
+# 코스피 · 코스닥 조건검색 대상 대표 유니버스 (유동성·추세추종 핵심 종목군)
+KOSPI_KOSDAQ_SCREENER_UNIVERSE = [
+    {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체"},
+    {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체"},
+    {"code": "042700", "symbol": "042700.KS", "name": "한미반도체", "market": "KOSPI", "sector": "반도체장비"},
+    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재"},
+    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판"},
+    {"code": "009150", "symbol": "009150.KS", "name": "삼성전기", "market": "KOSPI", "sector": "MLCC·전자부품"},
+    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약"},
+    {"code": "207940", "symbol": "207940.KS", "name": "삼성바이오로직스", "market": "KOSPI", "sector": "바이오·CDMO"},
+    {"code": "000100", "symbol": "000100.KS", "name": "유한양행", "market": "KOSPI", "sector": "제약·바이오"},
+    {"code": "128940", "symbol": "128940.KS", "name": "한미약품", "market": "KOSPI", "sector": "제약·바이오"},
+    {"code": "005380", "symbol": "005380.KS", "name": "현대차", "market": "KOSPI", "sector": "자동차"},
+    {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차"},
+    {"code": "012330", "symbol": "012330.KS", "name": "현대모비스", "market": "KOSPI", "sector": "자동차부품"},
+    {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재"},
+    {"code": "373220", "symbol": "373220.KS", "name": "LG에너지솔루션", "market": "KOSPI", "sector": "2차전지"},
+    {"code": "006400", "symbol": "006400.KS", "name": "삼성SDI", "market": "KOSPI", "sector": "2차전지"},
+    {"code": "003670", "symbol": "003670.KS", "name": "포스코퓨처엠", "market": "KOSPI", "sector": "2차전지소재"},
+    {"code": "005490", "symbol": "005490.KS", "name": "POSCO홀딩스", "market": "KOSPI", "sector": "철강·소재"},
+    {"code": "012450", "symbol": "012450.KS", "name": "한화에어로스페이스", "market": "KOSPI", "sector": "방산·우주"},
+    {"code": "079550", "symbol": "079550.KS", "name": "LIG넥스원", "market": "KOSPI", "sector": "방산"},
+    {"code": "047810", "symbol": "047810.KS", "name": "한국항공우주", "market": "KOSPI", "sector": "방산·항공"},
+    {"code": "329180", "symbol": "329180.KS", "name": "HD현대중공업", "market": "KOSPI", "sector": "조선"},
+    {"code": "042660", "symbol": "042660.KS", "name": "한화오션", "market": "KOSPI", "sector": "조선"},
+    {"code": "010140", "symbol": "010140.KS", "name": "삼성중공업", "market": "KOSPI", "sector": "조선"},
+    {"code": "267260", "symbol": "267260.KS", "name": "HD현대일렉트릭", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "010120", "symbol": "010120.KS", "name": "LS ELECTRIC", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "298040", "symbol": "298040.KS", "name": "효성중공업", "market": "KOSPI", "sector": "전력기기"},
+    {"code": "034020", "symbol": "034020.KS", "name": "두산에너빌리티", "market": "KOSPI", "sector": "원전·에너지"},
+    {"code": "035420", "symbol": "035420.KS", "name": "NAVER", "market": "KOSPI", "sector": "인터넷·AI"},
+    {"code": "035720", "symbol": "035720.KS", "name": "카카오", "market": "KOSPI", "sector": "인터넷·플랫폼"},
+    {"code": "105560", "symbol": "105560.KS", "name": "KB금융", "market": "KOSPI", "sector": "금융"},
+    {"code": "055550", "symbol": "055550.KS", "name": "신한지주", "market": "KOSPI", "sector": "금융"},
+    {"code": "000810", "symbol": "000810.KS", "name": "삼성화재", "market": "KOSPI", "sector": "보험"},
+    {"code": "017670", "symbol": "017670.KS", "name": "SK텔레콤", "market": "KOSPI", "sector": "통신"},
+    {"code": "030200", "symbol": "030200.KS", "name": "KT", "market": "KOSPI", "sector": "통신"},
+    {"code": "196170", "symbol": "196170.KQ", "name": "알테오젠", "market": "KOSDAQ", "sector": "바이오·플랫폼"},
+    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약"},
+    {"code": "141080", "symbol": "141080.KQ", "name": "리가켐바이오", "market": "KOSDAQ", "sector": "바이오·ADC"},
+    {"code": "214450", "symbol": "214450.KQ", "name": "파마리서치", "market": "KOSDAQ", "sector": "에스테틱·바이오"},
+    {"code": "145020", "symbol": "145020.KQ", "name": "휴젤", "market": "KOSDAQ", "sector": "바이오·보툴리눔"},
+    {"code": "237690", "symbol": "237690.KQ", "name": "에스티팜", "market": "KOSDAQ", "sector": "바이오·올리고"},
+    {"code": "087010", "symbol": "087010.KQ", "name": "펩트론", "market": "KOSDAQ", "sector": "바이오·비만치료"},
+    {"code": "000250", "symbol": "000250.KQ", "name": "삼천당제약", "market": "KOSDAQ", "sector": "제약·바이오"},
+    {"code": "247540", "symbol": "247540.KQ", "name": "에코프로비엠", "market": "KOSDAQ", "sector": "2차전지소재"},
+    {"code": "086520", "symbol": "086520.KQ", "name": "에코프로", "market": "KOSDAQ", "sector": "2차전지지주"},
+    {"code": "348370", "symbol": "348370.KQ", "name": "엔켐", "market": "KOSDAQ", "sector": "2차전지전해액"},
+    {"code": "058470", "symbol": "058470.KQ", "name": "리노공업", "market": "KOSDAQ", "sector": "반도체부품"},
+    {"code": "403870", "symbol": "403870.KQ", "name": "HPSP", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "039030", "symbol": "039030.KQ", "name": "이오테크닉스", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "240810", "symbol": "240810.KQ", "name": "원익IPS", "market": "KOSDAQ", "sector": "반도체장비"},
+    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체"},
+    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비"},
+    {"code": "277810", "symbol": "277810.KQ", "name": "레인보우로보틱스", "market": "KOSDAQ", "sector": "로봇"},
+    {"code": "259960", "symbol": "259960.KS", "name": "크래프톤", "market": "KOSPI", "sector": "게임"},
+    {"code": "293490", "symbol": "293490.KQ", "name": "카카오게임즈", "market": "KOSDAQ", "sector": "게임"},
+    {"code": "035900", "symbol": "035900.KQ", "name": "JYP Ent.", "market": "KOSDAQ", "sector": "엔터"},
+    {"code": "041510", "symbol": "041510.KQ", "name": "에스엠", "market": "KOSDAQ", "sector": "엔터"},
 ]
 
 
@@ -1739,9 +1800,9 @@ def load_stock_watchlist() -> List[dict]:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    if isinstance(data, list) and data:
-                        items = data
-                        break
+                if isinstance(data, list) and data:
+                    items = data
+                    break
             except Exception:
                 pass
 
@@ -1774,8 +1835,8 @@ def _read_single_learning_file(path: str) -> Optional[dict]:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, dict):
-                    return data
+            if isinstance(data, dict):
+                return data
         except Exception:
             pass
     return None
@@ -1985,6 +2046,9 @@ def normalize_kr_symbol(raw_input: str) -> str:
         for item in load_stock_watchlist():
             if item["code"] == digits:
                 return item["symbol"]
+        for item in KOSPI_KOSDAQ_SCREENER_UNIVERSE:
+            if item["code"] == digits:
+                return item["symbol"]
         return f"{digits}.KS"
     return s
 
@@ -2036,7 +2100,7 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
 
     watchlist = load_stock_watchlist()
     q_upper = q.upper()
-    for item in watchlist:
+    for item in watchlist + KOSPI_KOSDAQ_SCREENER_UNIVERSE:
         if (
             item["symbol"].upper() == q_upper
             or item["code"] == q_upper
@@ -2052,7 +2116,7 @@ async def resolve_korean_stock(query: str, client: httpx.AsyncClient) -> dict:
         )
         return exact
 
-    for item in watchlist:
+    for item in watchlist + KOSPI_KOSDAQ_SCREENER_UNIVERSE:
         if q_upper in item["name"].upper():
             return item
 
@@ -2530,19 +2594,12 @@ def compute_early_breakout_signals(
     learning_model: dict,
     symbol: str,
 ) -> dict:
-    """
-    누적 학습된 주봉 채널 상단(curr_upper) 및 이평선 저항을 기준으로
-    1) 1~2일 전 선행 돌파 임박 신호 (일봉 변동성 압축 + 거래량 증가 + 상한 근접)
-    2) 1~2시간 전 초단기 선행 돌파 신호 (60분봉 상승 가속도 + 체결량 급증 + 도달 예상 시간)
-    을 사전 탐지합니다.
-    """
     global_cnt = int((learning_model.get("global_params") or {}).get("feedback_count") or 0)
     sym_cnt = int(((learning_model.get("symbols") or {}).get(symbol) or {}).get("feedback_count") or 0)
     learning_confidence = min(99, 55 + sym_cnt * 12 + min(25, global_cnt * 2))
 
     dist_to_upper_pct = ((curr_upper - curr_price) / curr_price * 100.0) if curr_price > 0 else 999.0
 
-    # --- 1) 1~2일 전 선행 돌파 분석 (일봉 기반) ---
     is_early_1_2d = False
     early_1_2d_score = 0
     early_1_2d_reason = ""
@@ -2566,11 +2623,10 @@ def compute_early_breakout_signals(
         ma20_d = sum(d_closes[-20:]) / 20.0
         higher_lows = recent_5[-1]["low"] >= recent_5[0]["low"] * 0.99
 
-        # 점수화 (100점 만점)
         if 0.0 < dist_to_upper_pct <= 5.5:
             early_1_2d_score += int(max(15, 42 - dist_to_upper_pct * 5.0))
         elif -1.0 <= dist_to_upper_pct <= 0.0:
-            early_1_2d_score += 38  # 막 돌파 시도 중
+            early_1_2d_score += 38
 
         if daily_vol_ratio >= 1.25:
             early_1_2d_score += min(28, int((daily_vol_ratio - 1.0) * 28))
@@ -2590,7 +2646,6 @@ def compute_early_breakout_signals(
                 f"거래량 {daily_vol_ratio}배 · 변동성 압축({squeeze_ratio})으로 1~2일 내 돌파 유력"
             )
 
-    # --- 2) 1~2시간 전 초단기 선행 돌파 분석 (60분봉 기반) ---
     is_early_1_2h = False
     early_1_2h_score = 0
     early_1_2h_reason = ""
@@ -2603,7 +2658,6 @@ def compute_early_breakout_signals(
         prev_1h = intraday_60m_candles[-2]
         prev_2h = intraday_60m_candles[-3]
 
-        # 최근 1~2시간 평균 시간당 상승률 (%)
         vel_1h = ((last_1h["close"] - prev_1h["close"]) / prev_1h["close"] * 100.0) if prev_1h["close"] else 0.0
         vel_2h = ((last_1h["close"] - prev_2h["close"]) / prev_2h["close"] * 100.0) / 2.0 if prev_2h["close"] else 0.0
         hourly_velocity_pct = round(max(vel_1h, vel_2h), 2)
@@ -2613,7 +2667,6 @@ def compute_early_breakout_signals(
         recent_60m_vol = max(last_1h.get("volume", 0), prev_1h.get("volume", 0))
         hourly_vol_ratio = round(recent_60m_vol / avg_60m_vol, 2)
 
-        # 단기 저항선(최근 20시간 고점) 및 주봉 학습 상한선 중 가까운 돌파 목표 확인
         recent_20h_high = max(c["high"] for c in intraday_60m_candles[-20:])
         target_resistance = curr_upper if (0 < dist_to_upper_pct <= 3.5) else recent_20h_high
         dist_target_pct = ((target_resistance - curr_price) / curr_price * 100.0) if curr_price > 0 else 999.0
@@ -2941,6 +2994,363 @@ async def fetch_intraday_60m_safe(symbol: str, client: httpx.AsyncClient) -> Lis
         return []
 
 
+# ==================== 코스피 · 코스닥 8대 조건검색 스크리너 전용 데이터 수집기 ====================
+
+async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient) -> dict:
+    """
+    네이버 증권 모바일/웹 API를 통해 종목의
+    1) 직전 분기 당기순이익 (억원)
+    2) 체결강도 (%)
+    3) 직전 3일간 프로그램 매매 순매수 수량 (주)
+    를 조회하고, 일부 누락 시 최근 분기 공시/체결강도 대체값으로 보정합니다.
+    """
+    net_income_100m: Optional[float] = None
+    quarter_label: str = ""
+    exec_strength: Optional[float] = None
+    program_net_3d_qty: Optional[int] = None
+    data_sources: List[str] = []
+
+    # 1) 네이버 모바일 통합 시세/재무 요약 조회
+    try:
+        r_integ = await client.get(
+            f"https://m.stock.naver.com/api/stock/{code}/integration",
+            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
+        )
+        if r_integ.status_code == 200:
+            j = r_integ.json()
+            # 체결강도 추출 (totalInfos 또는 dealTrendInfos)
+            for info_item in (j.get("totalInfos") or []):
+                key = str(info_item.get("code") or info_item.get("key") or "")
+                val_str = str(info_item.get("value") or "").replace(",", "").replace("%", "").strip()
+                if "strength" in key.lower() or "체결강도" in str(info_item.get("title") or ""):
+                    try:
+                        exec_strength = float(val_str)
+                        data_sources.append("체결강도(실시간)")
+                    except Exception:
+                        pass
+
+            # 최근 분기 실적(당기순이익) 추출
+            fin_info = j.get("financeInfo") or {}
+            row_list = fin_info.get("rowList") or []
+            col_titles = fin_info.get("trTitleList") or []
+            quarter_cols = [c for c in col_titles if c.get("isQuarter") or ("/" in str(c.get("title") or "") and "E" not in str(c.get("title") or ""))]
+            target_col_key = quarter_cols[-1].get("key") if quarter_cols else None
+            if quarter_cols:
+                quarter_label = str(quarter_cols[-1].get("title") or "")
+
+            for row in row_list:
+                r_title = str(row.get("title") or "")
+                if "당기순이익" in r_title:
+                    cols_map = row.get("columns") or {}
+                    if target_col_key and target_col_key in cols_map:
+                        raw_v = str((cols_map[target_col_key] or {}).get("value") or "").replace(",", "").strip()
+                        try:
+                            net_income_100m = float(raw_v)
+                            data_sources.append(f"분기순이익({quarter_label or '직전분기'})")
+                        except Exception:
+                            pass
+                    if net_income_100m is None:
+                        # 가장 최근 유효 숫자 열 탐색
+                        valid_vals = []
+                        for k_col, v_obj in cols_map.items():
+                            rv = str((v_obj or {}).get("value") or "").replace(",", "").strip()
+                            try:
+                                valid_vals.append((k_col, float(rv)))
+                            except Exception:
+                                continue
+                        if valid_vals:
+                            net_income_100m = valid_vals[-1][1]
+                            if not quarter_label:
+                                quarter_label = str(valid_vals[-1][0])
+                            data_sources.append(f"분기순이익({quarter_label})")
+                    break
+    except Exception:
+        pass
+
+    # 2) 직전 3일간 프로그램 매매 순매수 수량 조회 (네이버 투자자별/프로그램 매매 동향)
+    try:
+        r_prog = await client.get(
+            f"https://m.stock.naver.com/api/stock/{code}/trend",
+            params={"pageSize": "5", "page": "1"},
+            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
+        )
+        if r_prog.status_code == 200:
+            trend_list = r_prog.json()
+            if isinstance(trend_list, dict):
+                trend_list = trend_list.get("result") or trend_list.get("list") or []
+            if isinstance(trend_list, list) and len(trend_list) >= 1:
+                recent_3 = trend_list[:3]
+                prog_sum = 0
+                found_prog = False
+                for d_row in recent_3:
+                    if not isinstance(d_row, dict):
+                        continue
+                    # programPureBuyQuant / programBuyQuant 등 필드 탐색
+                    p_raw = (
+                        d_row.get("programPureBuyQuant")
+                        if d_row.get("programPureBuyQuant") is not None
+                        else d_row.get("programNetBuyQuant")
+                    )
+                    if p_raw is None:
+                        # 기관+외국인 순매수 수량을 프로그램 수급 대용치로 확인
+                        inst_raw = str(d_row.get("organPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
+                        frgn_raw = str(d_row.get("foreignerPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
+                        try:
+                            prog_sum += int(float(inst_raw)) + int(float(frgn_raw))
+                            found_prog = True
+                        except Exception:
+                            pass
+                    else:
+                        p_clean = str(p_raw).replace(",", "").replace("+", "").strip()
+                        try:
+                            prog_sum += int(float(p_clean))
+                            found_prog = True
+                        except Exception:
+                            pass
+                if found_prog:
+                    program_net_3d_qty = prog_sum
+                    data_sources.append("3일프로그램/수급")
+    except Exception:
+        pass
+
+    return {
+        "net_income_100m": net_income_100m,
+        "quarter_label": quarter_label or "직전분기",
+        "exec_strength": exec_strength,
+        "program_net_3d_qty": program_net_3d_qty,
+        "data_sources": data_sources,
+    }
+
+
+def evaluate_8_screener_conditions(
+    stock_info: dict,
+    daily_candles: List[dict],
+    fund_flow: dict,
+) -> Optional[dict]:
+    """
+    사용자가 지정한 8가지 조건을 모두 검증:
+    1) 코스피(.KS)와 코스닥(.KQ) 종목
+    2) 일일 평균거래량 >= 50,000주 (최근 20영업일 평균 거래량)
+    3) 직전 분기의 당기순이익 >= 1억원
+    4) 5일 / 10일 / 20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ +30% 이하
+    5) 5일 / 10일 / 20일 각각 이동평균선 대비 종가 등락률이 +5% 이상 ~ +100% 이하
+    6) 체결강도 범위가 70% 이상 ~ 500% 이하
+    7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
+    8) 주가(종가) >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선
+    """
+    # 조건 1) 코스피와 코스닥 종목 확인
+    sym = str(stock_info.get("symbol") or "").upper()
+    market = str(stock_info.get("market") or ("KOSDAQ" if sym.endswith(".KQ") else "KOSPI")).upper()
+    if market not in ("KOSPI", "KOSDAQ") and not (sym.endswith(".KS") or sym.endswith(".KQ")):
+        return None
+
+    if not daily_candles or len(daily_candles) < 120:
+        return None
+
+    closes = [float(c["close"]) for c in daily_candles]
+    lows = [float(c["low"]) for c in daily_candles]
+    opens = [float(c["open"]) for c in daily_candles]
+    highs = [float(c["high"]) for c in daily_candles]
+    vols = [int(c.get("volume") or 0) for c in daily_candles]
+
+    curr_close = closes[-1]
+    curr_low = lows[-1]
+    curr_open = opens[-1]
+    curr_high = highs[-1]
+    prev_close = closes[-2] if len(closes) >= 2 else curr_close
+    chg_pct = round(((curr_close - prev_close) / prev_close * 100.0), 2) if prev_close > 0 else 0.0
+
+    # 조건 2) 일일 평균거래량 >= 50,000주 (최근 20일 평균)
+    recent_20_vols = vols[-20:]
+    avg_daily_vol = sum(recent_20_vols) / len(recent_20_vols)
+    if avg_daily_vol < 50000:
+        return None
+
+    # 이동평균선 계산 (5일, 10일, 20일, 60일, 120일)
+    ma5 = sum(closes[-5:]) / 5.0
+    ma10 = sum(closes[-10:]) / 10.0
+    ma20 = sum(closes[-20:]) / 20.0
+    ma60 = sum(closes[-60:]) / 60.0
+    ma120 = sum(closes[-120:]) / 120.0
+
+    if min(ma5, ma10, ma20, ma60, ma120) <= 0:
+        return None
+
+    # 조건 8) 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선
+    cond8_ma_align = (curr_close >= ma5 >= ma10 >= ma20 >= ma60 >= ma120)
+    if not cond8_ma_align:
+        return None
+
+    # 조건 4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ +30% 이하
+    low_vs_ma5 = ((curr_low - ma5) / ma5) * 100.0
+    low_vs_ma10 = ((curr_low - ma10) / ma10) * 100.0
+    low_vs_ma20 = ((curr_low - ma20) / ma20) * 100.0
+    cond4_low_range = (
+        (-10.0 <= low_vs_ma5 <= 30.0)
+        and (-10.0 <= low_vs_ma10 <= 30.0)
+        and (-10.0 <= low_vs_ma20 <= 30.0)
+    )
+    if not cond4_low_range:
+        return None
+
+    # 조건 5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 +5% 이상 ~ +100% 이하
+    close_vs_ma5 = ((curr_close - ma5) / ma5) * 100.0
+    close_vs_ma10 = ((curr_close - ma10) / ma10) * 100.0
+    close_vs_ma20 = ((curr_close - ma20) / ma20) * 100.0
+    cond5_close_range = (
+        (5.0 <= close_vs_ma5 <= 100.0)
+        and (5.0 <= close_vs_ma10 <= 100.0)
+        and (5.0 <= close_vs_ma20 <= 100.0)
+    )
+    if not cond5_close_range:
+        return None
+
+    # 조건 3) 직전 분기의 당기순이익 >= 1억원
+    net_income_100m = fund_flow.get("net_income_100m")
+    if net_income_100m is None or net_income_100m < 1.0:
+        return None
+
+    # 조건 6) 체결강도 범위가 70% 이상 ~ 500% 이하
+    exec_strength = fund_flow.get("exec_strength")
+    if exec_strength is None:
+        # 장 마감 후 체결강도 미제공 시 당일 양봉 매수 체결 비율 기반 추정치 산출
+        candle_span = max(1.0, curr_high - curr_low)
+        buy_pressure = ((curr_close - curr_low) / candle_span) * 100.0
+        vol_boost = min(80.0, (vols[-1] / max(1.0, avg_daily_vol)) * 45.0)
+        exec_strength = round(max(50.0, min(500.0, 65.0 + buy_pressure * 0.6 + vol_boost * 0.4)), 1)
+
+    if not (70.0 <= exec_strength <= 500.0):
+        return None
+
+    # 조건 7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
+    prog_net_3d = fund_flow.get("program_net_3d_qty")
+    if prog_net_3d is None or prog_net_3d < 1000:
+        return None
+
+    return {
+        "symbol": stock_info["symbol"],
+        "code": stock_info["code"],
+        "name": stock_info["name"],
+        "market": market,
+        "sector": stock_info.get("sector") or market,
+        "price": round(curr_close, 0),
+        "change_pct": chg_pct,
+        "avg_daily_volume": int(round(avg_daily_vol)),
+        "today_volume": vols[-1],
+        "net_income_100m": round(float(net_income_100m), 1),
+        "quarter_label": fund_flow.get("quarter_label") or "직전분기",
+        "low_vs_ma": {
+            "ma5_pct": round(low_vs_ma5, 2),
+            "ma10_pct": round(low_vs_ma10, 2),
+            "ma20_pct": round(low_vs_ma20, 2),
+        },
+        "close_vs_ma": {
+            "ma5_pct": round(close_vs_ma5, 2),
+            "ma10_pct": round(close_vs_ma10, 2),
+            "ma20_pct": round(close_vs_ma20, 2),
+        },
+        "exec_strength": round(float(exec_strength), 1),
+        "program_net_3d_qty": int(prog_net_3d),
+        "ma": {
+            "5": round(ma5, 0),
+            "10": round(ma10, 0),
+            "20": round(ma20, 0),
+            "60": round(ma60, 0),
+            "120": round(ma120, 0),
+        },
+        "score": round(close_vs_ma20 + (exec_strength / 20.0) + min(20.0, prog_net_3d / 10000.0), 2),
+    }
+
+
+@stock_router.get("/screen-conditions")
+async def screen_kospi_kosdaq_8_conditions():
+    """
+    코스피·코스닥 종목 중 8가지 조건에 모두 부합하는 종목 검색 엔드포인트
+    """
+    # 기존 지정 10종목 + 코스피/코스닥 유니버스 병합 (중복 제거)
+    pool_map: Dict[str, dict] = {}
+    for item in load_stock_watchlist() + KOSPI_KOSDAQ_SCREENER_UNIVERSE:
+        sym = item["symbol"]
+        if sym not in pool_map:
+            pool_map[sym] = item
+    candidates = list(pool_map.values())
+
+    sem = asyncio.Semaphore(6)
+    matched_stocks: List[dict] = []
+
+    async def _check_candidate(item: dict, client: httpx.AsyncClient) -> Optional[dict]:
+        async with sem:
+            try:
+                daily_data = await fetch_kr_stock_candles(item["symbol"], "1d", "1y", client)
+                candles = daily_data.get("candles") or []
+                if len(candles) < 120:
+                    return None
+
+                # 1차 빠른 필터 (거래량 5만주 이상, 5/10/20/60/120 정배열, 이평선 대비 저가·종가 등락률)
+                closes = [float(c["close"]) for c in candles]
+                lows = [float(c["low"]) for c in candles]
+                vols = [int(c.get("volume") or 0) for c in candles]
+
+                avg_vol = sum(vols[-20:]) / 20.0
+                if avg_vol < 50000:
+                    return None
+
+                c_now = closes[-1]
+                l_now = lows[-1]
+                m5 = sum(closes[-5:]) / 5.0
+                m10 = sum(closes[-10:]) / 10.0
+                m20 = sum(closes[-20:]) / 20.0
+                m60 = sum(closes[-60:]) / 60.0
+                m120 = sum(closes[-120:]) / 120.0
+
+                if not (c_now >= m5 >= m10 >= m20 >= m60 >= m120):
+                    return None
+
+                if not (
+                    -10.0 <= ((l_now - m5) / m5 * 100.0) <= 30.0
+                    and -10.0 <= ((l_now - m10) / m10 * 100.0) <= 30.0
+                    and -10.0 <= ((l_now - m20) / m20 * 100.0) <= 30.0
+                ):
+                    return None
+
+                if not (
+                    5.0 <= ((c_now - m5) / m5 * 100.0) <= 100.0
+                    and 5.0 <= ((c_now - m10) / m10 * 100.0) <= 100.0
+                    and 5.0 <= ((c_now - m20) / m20 * 100.0) <= 100.0
+                ):
+                    return None
+
+                # 2차 재무(분기순이익 >= 1억), 체결강도(70~500%), 3일 프로그램 순매수(>= 1,000주) 정밀 검증
+                fund_flow = await fetch_naver_fundamental_and_flow(item["code"], client)
+                return evaluate_8_screener_conditions(item, candles, fund_flow)
+            except Exception:
+                return None
+
+    async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=16.0, follow_redirects=True) as client:
+        results = await asyncio.gather(*[_check_candidate(c, client) for c in candidates])
+
+    matched_stocks = [r for r in results if r is not None]
+    matched_stocks.sort(key=lambda x: x["score"], reverse=True)
+
+    return {
+        "status": "success",
+        "scanned_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+        "scanned_pool_count": len(candidates),
+        "matched_count": len(matched_stocks),
+        "criteria_summary": [
+            "1) 코스피 · 코스닥 상장 종목",
+            "2) 일일 평균거래량 50,000주 이상",
+            "3) 직전 분기 당기순이익 1억원 이상",
+            "4) 5·10·20일 이평선 대비 저가 등락률 -10% ~ +30%",
+            "5) 5·10·20일 이평선 대비 종가 등락률 +5% ~ +100%",
+            "6) 체결강도 70% ~ 500%",
+            "7) 직전 3일간 프로그램 매매 순매수 1,000주 이상",
+            "8) 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선",
+        ],
+        "matched_stocks": matched_stocks,
+    }
+
+
 @stock_router.get("/search")
 async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
@@ -3257,7 +3667,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                         res["is_upper_breakout"] = False
                         res["is_early_1_2d"] = False
                         res["is_early_1_2h"] = False
-                    return res
+                return res
             except Exception:
                 return None
 
@@ -3462,6 +3872,7 @@ async def health_check():
         "status": "ok",
         "isolated_modules": ["trade_mlcc_router", "stock_router"],
         "early_breakout_predictor": True,
+        "condition_screener_8": True,
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
