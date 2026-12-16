@@ -136,7 +136,7 @@ DEFAULT_SEED_QUOTES = [
 ]
 
 DEFAULT_LEARNING_MODEL = {
-    "version": "2.0",
+    "version": "2.1",
     "global_params": {
         "lookback_weeks": 52,
         "upper_mult": 1.00,
@@ -195,9 +195,9 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-                content = content.replace("{{ default_date }}", default_date)
-                content = content.replace('value="2026-12-14"', f'value="{default_date}"')
-                return content
+            content = content.replace("{{ default_date }}", default_date)
+            content = content.replace('value="2026-12-14"', f'value="{default_date}"')
+            return content
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -509,8 +509,8 @@ def extract_submitted_mlcc_types(quotes: List[dict], q_filter: Optional[str] = N
                 entry["vendors"].append(vendor)
             if sub_date and (not entry["latest_date"] or sub_date > entry["latest_date"]):
                 entry["latest_date"] = sub_date
-                if vendor:
-                    entry["latest_vendor"] = vendor
+            if vendor:
+                entry["latest_vendor"] = vendor
 
     result = list(stats_by_type.values())
     if needle:
@@ -818,10 +818,10 @@ async def fetch_live_fx_pair(ticker: str, naver_code: str, decimals: int, defaul
                             live_prev = meta.get("previousClose") or meta.get("chartPreviousClose") or (valid_closes[-2] if len(valid_closes) >= 2 else None)
                             if live_p and float(live_p) > 0:
                                 price = round(float(live_p), decimals)
-                            if live_prev and float(live_prev) > 0:
-                                prev_close = round(float(live_prev), decimals)
-                            fetched = True
-                            break
+                                if live_prev and float(live_prev) > 0:
+                                    prev_close = round(float(live_prev), decimals)
+                                fetched = True
+                                break
                 except Exception:
                     continue
 
@@ -2102,6 +2102,8 @@ async def fetch_naver_candles_fallback(symbol: str, interval: str, client: httpx
     code = symbol.split(".")[0].strip()
     if len(code) != 6 or not code.isdigit():
         return None
+    if interval not in ("1d", "1wk"):
+        return None
     timeframe = "week" if interval == "1wk" else "day"
     count = 260 if interval == "1wk" else 520
     try:
@@ -2205,6 +2207,9 @@ async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client
     closes = quote.get("close") or []
     volumes = quote.get("volume") or []
 
+    is_intraday = interval.endswith(("m", "h"))
+    fmt_pattern = "%Y-%m-%d %H:%M" if is_intraday else "%Y-%m-%d"
+
     candles = []
     for i, ts in enumerate(timestamps):
         if i >= len(closes):
@@ -2216,7 +2221,7 @@ async def fetch_yahoo_candles(symbol: str, interval: str, range_str: str, client
         v = volumes[i] if i < len(volumes) else 0
         if c is None or o is None or h is None or l is None:
             continue
-        dt_str = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
+        dt_str = datetime.fromtimestamp(ts, tz=KST).strftime(fmt_pattern)
         candles.append({
             "date": dt_str,
             "open": round(float(o), 2),
@@ -2514,12 +2519,142 @@ def _resolve_prior_learning_params(
     }, prior_source
 
 
+def compute_early_breakout_signals(
+    curr_price: float,
+    curr_upper: float,
+    curr_mid: float,
+    curr_lower: float,
+    weekly_slope_pct: float,
+    daily_candles: List[dict],
+    intraday_60m_candles: List[dict],
+    learning_model: dict,
+    symbol: str,
+) -> dict:
+    """
+    누적 학습된 주봉 채널 상단(curr_upper) 및 이평선 저항을 기준으로
+    1) 1~2일 전 선행 돌파 임박 신호 (일봉 변동성 압축 + 거래량 증가 + 상한 근접)
+    2) 1~2시간 전 초단기 선행 돌파 신호 (60분봉 상승 가속도 + 체결량 급증 + 도달 예상 시간)
+    을 사전 탐지합니다.
+    """
+    global_cnt = int((learning_model.get("global_params") or {}).get("feedback_count") or 0)
+    sym_cnt = int(((learning_model.get("symbols") or {}).get(symbol) or {}).get("feedback_count") or 0)
+    learning_confidence = min(99, 55 + sym_cnt * 12 + min(25, global_cnt * 2))
+
+    dist_to_upper_pct = ((curr_upper - curr_price) / curr_price * 100.0) if curr_price > 0 else 999.0
+
+    # --- 1) 1~2일 전 선행 돌파 분석 (일봉 기반) ---
+    is_early_1_2d = False
+    early_1_2d_score = 0
+    early_1_2d_reason = ""
+    daily_vol_ratio = 1.0
+    squeeze_ratio = 1.0
+
+    if daily_candles and len(daily_candles) >= 20 and curr_price > 0:
+        recent_5 = daily_candles[-5:]
+        prev_15 = daily_candles[-20:-5]
+
+        avg_vol_15 = (sum(c.get("volume", 0) for c in prev_15) / len(prev_15)) or 1.0
+        recent_vol = max(recent_5[-1].get("volume", 0), sum(c.get("volume", 0) for c in recent_5[-2:]) / 2.0)
+        daily_vol_ratio = round(recent_vol / avg_vol_15, 2)
+
+        rng_5 = sum((c["high"] - c["low"]) / max(1.0, c["close"]) for c in recent_5) / len(recent_5)
+        rng_15 = (sum((c["high"] - c["low"]) / max(1.0, c["close"]) for c in prev_15) / len(prev_15)) or 0.01
+        squeeze_ratio = round(rng_5 / rng_15, 2)
+
+        d_closes = [c["close"] for c in daily_candles]
+        ma5_d = sum(d_closes[-5:]) / 5.0
+        ma20_d = sum(d_closes[-20:]) / 20.0
+        higher_lows = recent_5[-1]["low"] >= recent_5[0]["low"] * 0.99
+
+        # 점수화 (100점 만점)
+        if 0.0 < dist_to_upper_pct <= 5.5:
+            early_1_2d_score += int(max(15, 42 - dist_to_upper_pct * 5.0))
+        elif -1.0 <= dist_to_upper_pct <= 0.0:
+            early_1_2d_score += 38  # 막 돌파 시도 중
+
+        if daily_vol_ratio >= 1.25:
+            early_1_2d_score += min(28, int((daily_vol_ratio - 1.0) * 28))
+        if squeeze_ratio <= 0.95:
+            early_1_2d_score += min(18, int((1.05 - squeeze_ratio) * 40))
+        if curr_price > ma5_d >= ma20_d and higher_lows:
+            early_1_2d_score += 18
+        if weekly_slope_pct > 0:
+            early_1_2d_score += 8
+
+        early_1_2d_score = min(98, early_1_2d_score)
+
+        if 0.0 < dist_to_upper_pct <= 5.5 and early_1_2d_score >= 58:
+            is_early_1_2d = True
+            early_1_2d_reason = (
+                f"학습 상한선({round(curr_upper):,}원)까지 -{dist_to_upper_pct:.2f}% 잔여 · "
+                f"거래량 {daily_vol_ratio}배 · 변동성 압축({squeeze_ratio})으로 1~2일 내 돌파 유력"
+            )
+
+    # --- 2) 1~2시간 전 초단기 선행 돌파 분석 (60분봉 기반) ---
+    is_early_1_2h = False
+    early_1_2h_score = 0
+    early_1_2h_reason = ""
+    hourly_velocity_pct = 0.0
+    hourly_vol_ratio = 1.0
+    eta_hours = None
+
+    if intraday_60m_candles and len(intraday_60m_candles) >= 6 and curr_price > 0:
+        last_1h = intraday_60m_candles[-1]
+        prev_1h = intraday_60m_candles[-2]
+        prev_2h = intraday_60m_candles[-3]
+
+        # 최근 1~2시간 평균 시간당 상승률 (%)
+        vel_1h = ((last_1h["close"] - prev_1h["close"]) / prev_1h["close"] * 100.0) if prev_1h["close"] else 0.0
+        vel_2h = ((last_1h["close"] - prev_2h["close"]) / prev_2h["close"] * 100.0) / 2.0 if prev_2h["close"] else 0.0
+        hourly_velocity_pct = round(max(vel_1h, vel_2h), 2)
+
+        hist_60m = intraday_60m_candles[-12:-2] if len(intraday_60m_candles) >= 12 else intraday_60m_candles[:-2]
+        avg_60m_vol = (sum(c.get("volume", 0) for c in hist_60m) / max(1, len(hist_60m))) or 1.0
+        recent_60m_vol = max(last_1h.get("volume", 0), prev_1h.get("volume", 0))
+        hourly_vol_ratio = round(recent_60m_vol / avg_60m_vol, 2)
+
+        # 단기 저항선(최근 20시간 고점) 및 주봉 학습 상한선 중 가까운 돌파 목표 확인
+        recent_20h_high = max(c["high"] for c in intraday_60m_candles[-20:])
+        target_resistance = curr_upper if (0 < dist_to_upper_pct <= 3.5) else recent_20h_high
+        dist_target_pct = ((target_resistance - curr_price) / curr_price * 100.0) if curr_price > 0 else 999.0
+
+        if hourly_velocity_pct > 0.25 and 0.05 < dist_target_pct <= 3.2:
+            raw_eta = dist_target_pct / hourly_velocity_pct
+            if 0.2 <= raw_eta <= 2.5 and hourly_vol_ratio >= 1.35:
+                is_early_1_2h = True
+                eta_hours = round(min(2.0, max(0.5, raw_eta)), 1)
+                early_1_2h_score = min(98, int(60 + hourly_vol_ratio * 10 + hourly_velocity_pct * 12))
+                target_label = "주봉 학습 상한선" if target_resistance == curr_upper else "장중 매물 저항선"
+                early_1_2h_reason = (
+                    f"60분봉 시간당 +{hourly_velocity_pct:.2f}% 가속 · 거래량 {hourly_vol_ratio}배 급증 → "
+                    f"약 {eta_hours}시간 후 {target_label}({round(target_resistance):,}원) 돌파 예상"
+                )
+
+    return {
+        "is_early_1_2d": is_early_1_2d,
+        "early_1_2d_score": early_1_2d_score,
+        "early_1_2d_reason": early_1_2d_reason,
+        "is_early_1_2h": is_early_1_2h,
+        "early_1_2h_score": early_1_2h_score,
+        "early_1_2h_reason": early_1_2h_reason,
+        "eta_hours": eta_hours,
+        "dist_to_upper_pct": round(dist_to_upper_pct, 2),
+        "daily_vol_ratio": daily_vol_ratio,
+        "squeeze_ratio": squeeze_ratio,
+        "hourly_velocity_pct": hourly_velocity_pct,
+        "hourly_vol_ratio": hourly_vol_ratio,
+        "learning_confidence": learning_confidence,
+    }
+
+
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
     learning_model: dict,
     override_params: Optional[dict] = None,
     sector: str = "",
+    daily_candles: Optional[List[dict]] = None,
+    intraday_60m_candles: Optional[List[dict]] = None,
 ) -> dict:
     if not weekly_candles:
         raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
@@ -2617,6 +2752,8 @@ def compute_weekly_trend_channel(
         lower_line[idx] = round(max(1.0, m - final_lower_spread), 0)
 
     curr_close = display_candles[-1]["close"]
+    if daily_candles:
+        curr_close = daily_candles[-1]["close"]
     curr_mid = mid_line[-1] or curr_close
     curr_upper = upper_line[-1] or curr_close
     curr_lower = lower_line[-1] or curr_close
@@ -2635,7 +2772,7 @@ def compute_weekly_trend_channel(
         regime_code = "sideways"
 
     if channel_pos_pct >= 85:
-        signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
+        signal_text = "상한 저항선 근접 · 분할 익절/선행 돌파 여부 주시"
     elif channel_pos_pct <= 20:
         signal_text = "하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간"
     elif weekly_slope_pct > 0.25 and channel_pos_pct > 50:
@@ -2674,7 +2811,35 @@ def compute_weekly_trend_channel(
         or (curr_high > curr_upper and curr_close >= curr_upper * 0.995 and curr_close > curr_open)
     )
 
+    early_signals = compute_early_breakout_signals(
+        curr_price=curr_close,
+        curr_upper=curr_upper,
+        curr_mid=curr_mid,
+        curr_lower=curr_lower,
+        weekly_slope_pct=weekly_slope_pct,
+        daily_candles=daily_candles or [],
+        intraday_60m_candles=intraday_60m_candles or [],
+        learning_model=learning_model,
+        symbol=symbol,
+    )
+
     trend_alerts = []
+    if early_signals["is_early_1_2h"]:
+        trend_alerts.append({
+            "type": "EARLY_BREAKOUT_1_2H",
+            "label": f"⚡ 1~2시간 전 돌파 임박 ({early_signals['eta_hours']}h)",
+            "short_label": "1~2시간전임박",
+            "trigger_price": round(curr_upper, 0),
+            "detail": early_signals["early_1_2h_reason"],
+        })
+    if early_signals["is_early_1_2d"]:
+        trend_alerts.append({
+            "type": "EARLY_BREAKOUT_1_2D",
+            "label": f"⏳ 1~2일 전 돌파 임박 (-{early_signals['dist_to_upper_pct']}%)",
+            "short_label": "1~2일전임박",
+            "trigger_price": round(curr_upper, 0),
+            "detail": early_signals["early_1_2d_reason"],
+        })
     if is_lower_rebound:
         trend_alerts.append({
             "type": "LOWER_REBOUND",
@@ -2692,7 +2857,11 @@ def compute_weekly_trend_channel(
             "detail": f"주봉 상한 저항선({round(curr_upper):,}원) 상향 돌파 포착",
         })
 
-    if is_upper_breakout:
+    if early_signals["is_early_1_2h"]:
+        signal_text = f"⚡ [선행포착 · 1~2시간 전] {early_signals['early_1_2h_reason']}"
+    elif early_signals["is_early_1_2d"]:
+        signal_text = f"⏳ [선행포착 · 1~2일 전] {early_signals['early_1_2d_reason']}"
+    elif is_upper_breakout:
         signal_text = f"🔥 추세 상단 돌파 발생! 상한선({round(curr_upper):,}원) 돌파 구간 · 추세추종 강세 전환"
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
@@ -2700,6 +2869,7 @@ def compute_weekly_trend_channel(
     empty_pad = [None] * n_total
     return {
         "trend_alerts": trend_alerts,
+        "early_breakout": early_signals,
         "candles": display_candles,
         "fit_start_idx": fit_start_idx,
         "mid_line": mid_line,
@@ -2746,6 +2916,8 @@ def compute_weekly_trend_channel(
             "signal_text": signal_text,
             "is_lower_rebound": is_lower_rebound,
             "is_upper_breakout": is_upper_breakout,
+            "is_early_1_2d": early_signals["is_early_1_2d"],
+            "is_early_1_2h": early_signals["is_early_1_2h"],
             "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
         },
     }
@@ -2754,10 +2926,19 @@ def compute_weekly_trend_channel(
 async def fetch_kr_stock_candles(
     symbol: str, interval: str, range_str: str, client: httpx.AsyncClient
 ) -> dict:
-    naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
-    if naver_data and naver_data.get("candles"):
-        return naver_data
+    if interval in ("1d", "1wk"):
+        naver_data = await fetch_naver_candles_fallback(symbol, interval, client)
+        if naver_data and naver_data.get("candles"):
+            return naver_data
     return await fetch_yahoo_candles(symbol, interval, range_str, client)
+
+
+async def fetch_intraday_60m_safe(symbol: str, client: httpx.AsyncClient) -> List[dict]:
+    try:
+        data = await fetch_yahoo_candles(symbol, "60m", "1mo", client)
+        return data.get("candles") or []
+    except Exception:
+        return []
 
 
 @stock_router.get("/search")
@@ -2777,8 +2958,8 @@ async def search_korean_stocks_endpoint(q: str = Query(..., min_length=1)):
 @stock_router.get("/candles")
 async def get_korean_stock_candles_endpoint(
     symbol: str = Query(..., description="종목코드 또는 심볼 (예: 005930, 005930.KS)"),
-    interval: str = Query(default="1d", description="1d 또는 1wk"),
-    range_str: str = Query(default="2y", description="조회 기간 (예: 2y, 5y)"),
+    interval: str = Query(default="1d", description="1d, 1wk 또는 60m"),
+    range_str: str = Query(default="2y", description="조회 기간 (예: 1mo, 2y, 5y)"),
 ):
     sym = normalize_kr_symbol(symbol)
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=14.0, follow_redirects=True) as client:
@@ -2852,7 +3033,6 @@ async def replace_stock_watchlist_slot(req: WatchlistSlotReplaceRequest):
             info["sector"] = req.sector.strip()
         info["custom"] = True
 
-        # 지정된 슬롯 위치의 기존 종목을 완전히 제거하고 새 종목으로 교체 (중복 종목은 먼저 제거)
         replaced_prev = wl[slot_idx] if slot_idx < len(wl) else None
         next_list: List[dict] = []
         for idx, item in enumerate(wl):
@@ -3026,7 +3206,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             "total_pool": 0,
             "max_limit": MAX_WATCHLIST_STOCKS,
             "scanned_count": 0,
-            "counts": {"full_bullish": 0, "full_bearish": 0, "grand_golden_cross": 0},
+            "counts": {"full_bullish": 0, "full_bearish": 0, "grand_golden_cross": 0, "early_breakout": 0},
             "full_bullish": [],
             "full_bearish": [],
             "grand_golden_cross": [],
@@ -3042,7 +3222,8 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             try:
                 daily_task = fetch_kr_stock_candles(item["symbol"], "1d", "2y", client)
                 weekly_task = fetch_kr_stock_candles(item["symbol"], "1wk", "5y", client)
-                daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
+                intraday_task = fetch_intraday_60m_safe(item["symbol"], client)
+                daily_data, weekly_data, intraday_60m = await asyncio.gather(daily_task, weekly_task, intraday_task)
                 res = analyze_daily_ma_structure(item, daily_data)
                 if res:
                     wk_ma = analyze_weekly_ma_structure(weekly_data.get("candles") or [], res["price"])
@@ -3056,19 +3237,27 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                             wk_candles,
                             shared_learning_model,
                             sector=item.get("sector", ""),
+                            daily_candles=daily_data.get("candles") or [],
+                            intraday_60m_candles=intraday_60m,
                         )
                         res["trend_channel_summary"] = wk_ch.get("summary") or {}
                         res["trend_channel_params"] = wk_ch.get("params") or {}
                         res["trend_alerts"] = wk_ch.get("trend_alerts") or []
+                        res["early_breakout"] = wk_ch.get("early_breakout") or {}
                         res["is_lower_rebound"] = bool((wk_ch.get("summary") or {}).get("is_lower_rebound"))
                         res["is_upper_breakout"] = bool((wk_ch.get("summary") or {}).get("is_upper_breakout"))
+                        res["is_early_1_2d"] = bool((wk_ch.get("summary") or {}).get("is_early_1_2d"))
+                        res["is_early_1_2h"] = bool((wk_ch.get("summary") or {}).get("is_early_1_2h"))
                     except Exception:
                         res["trend_channel_summary"] = {}
                         res["trend_channel_params"] = {}
                         res["trend_alerts"] = []
+                        res["early_breakout"] = {}
                         res["is_lower_rebound"] = False
                         res["is_upper_breakout"] = False
-                return res
+                        res["is_early_1_2d"] = False
+                        res["is_early_1_2h"] = False
+                    return res
             except Exception:
                 return None
 
@@ -3080,6 +3269,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
     full_bullish = [r for r in valid_items if r["is_full_bullish"]]
     full_bearish = [r for r in valid_items if r["is_full_bearish"]]
     grand_gc = [r for r in valid_items if r["is_grand_golden_cross"]]
+    early_list = [r for r in valid_items if r.get("is_early_1_2d") or r.get("is_early_1_2h")]
 
     return {
         "status": "success",
@@ -3091,6 +3281,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             "full_bullish": len(full_bullish),
             "full_bearish": len(full_bearish),
             "grand_golden_cross": len(grand_gc),
+            "early_breakout": len(early_list),
         },
         "full_bullish": sorted(full_bullish, key=lambda x: x["change_pct"], reverse=True),
         "full_bearish": sorted(full_bearish, key=lambda x: x["change_pct"]),
@@ -3114,7 +3305,8 @@ async def analyze_korean_stock_detail(
             info = await resolve_korean_stock(query, client)
             daily_task = fetch_kr_stock_candles(info["symbol"], "1d", "2y", client)
             weekly_task = fetch_kr_stock_candles(info["symbol"], "1wk", "5y", client)
-            daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
+            intraday_task = fetch_intraday_60m_safe(info["symbol"], client)
+            daily_data, weekly_data, intraday_60m = await asyncio.gather(daily_task, weekly_task, intraday_task)
 
             daily_analysis = analyze_daily_ma_structure(info, daily_data)
             learning_model = load_stock_learning()
@@ -3141,6 +3333,8 @@ async def analyze_korean_stock_detail(
                 learning_model,
                 override_params=overrides if overrides else None,
                 sector=info.get("sector", ""),
+                daily_candles=daily_data.get("candles") or [],
+                intraday_60m_candles=intraday_60m,
             )
 
             corpus_summary = build_learning_corpus_summary(learning_model)
@@ -3267,6 +3461,7 @@ async def health_check():
     return {
         "status": "ok",
         "isolated_modules": ["trade_mlcc_router", "stock_router"],
+        "early_breakout_predictor": True,
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
@@ -3297,7 +3492,6 @@ async def _startup_sync_trade_mlcc():
 
 async def _startup_sync_stocks():
     try:
-        # 재실행 시 마지막으로 저장된 10종목 슬롯 순서를 그대로 복원 (GitHub 원격이 있으면 원격 최신 리스트 우선 적용)
         remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
         if isinstance(remote_wl, list) and remote_wl:
             normalized_wl = _normalize_watchlist_items(remote_wl)
