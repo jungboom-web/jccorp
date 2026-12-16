@@ -1662,7 +1662,7 @@ DEFAULT_FOCUS10_LIST = [
     {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
     {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
     {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
-    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+    {"code": "281820", "symbol": "281820.KS", "name": "케이씨텍", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
     {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
     {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
     {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
@@ -2755,55 +2755,69 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
     program_net_3d_qty: Optional[int] = None
     data_sources: List[str] = []
 
+    def _safe_num(val: Any) -> Optional[float]:
+        if val is None:
+            return None
+        s = str(val).replace(",", "").replace("+", "").replace("%", "").strip()
+        if not s or s in ("-", "N/A", "null", "None"):
+            return None
+        try:
+            return float(s)
+        except Exception:
+            return None
+
     try:
         r_integ = await client.get(
             f"https://m.stock.naver.com/api/stock/{code}/integration",
-            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
+            headers={
+                "User-Agent": NAVER_HEADERS["User-Agent"],
+                "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total",
+            },
         )
         if r_integ.status_code == 200:
             j = r_integ.json()
             for info_item in (j.get("totalInfos") or []):
                 key = str(info_item.get("code") or info_item.get("key") or "")
-                val_str = str(info_item.get("value") or "").replace(",", "").replace("%", "").strip()
-                if "strength" in key.lower() or "체결강도" in str(info_item.get("title") or ""):
-                    try:
-                        exec_strength = float(val_str)
+                title = str(info_item.get("title") or "")
+                if "strength" in key.lower() or "체결강도" in title:
+                    val = _safe_num(info_item.get("value"))
+                    if val is not None:
+                        exec_strength = val
                         data_sources.append("체결강도(실시간)")
-                    except Exception:
-                        pass
 
             fin_info = j.get("financeInfo") or {}
             row_list = fin_info.get("rowList") or []
             col_titles = fin_info.get("trTitleList") or []
-            quarter_cols = [c for c in col_titles if c.get("isQuarter") or ("/" in str(c.get("title") or "") and "E" not in str(c.get("title") or ""))]
-            target_col_key = quarter_cols[-1].get("key") if quarter_cols else None
-            if quarter_cols:
-                quarter_label = str(quarter_cols[-1].get("title") or "")
+            quarter_cols = [
+                c for c in col_titles
+                if c.get("isQuarter") or ("/" in str(c.get("title") or "") and "E" not in str(c.get("title") or ""))
+            ]
 
             for row in row_list:
                 r_title = str(row.get("title") or "")
                 if "당기순이익" in r_title:
                     cols_map = row.get("columns") or {}
-                    if target_col_key and target_col_key in cols_map:
-                        raw_v = str((cols_map[target_col_key] or {}).get("value") or "").replace(",", "").strip()
-                        try:
-                            net_income_100m = float(raw_v)
-                            data_sources.append(f"분기순이익({quarter_label or '직전분기'})")
-                        except Exception:
-                            pass
+
+                    # 최신 확정 분기부터 역순으로 유효 숫자 탐색
+                    for qc in reversed(quarter_cols):
+                        k = qc.get("key")
+                        if k and k in cols_map:
+                            val = _safe_num((cols_map[k] or {}).get("value"))
+                            if val is not None:
+                                net_income_100m = val
+                                quarter_label = str(qc.get("title") or k)
+                                data_sources.append(f"분기순이익({quarter_label})")
+                                break
+
+                    # quarter_cols에서 못 찾은 경우 전체 컬럼 역순 탐색
                     if net_income_100m is None:
-                        valid_vals = []
-                        for k_col, v_obj in cols_map.items():
-                            rv = str((v_obj or {}).get("value") or "").replace(",", "").strip()
-                            try:
-                                valid_vals.append((k_col, float(rv)))
-                            except Exception:
-                                continue
-                        if valid_vals:
-                            net_income_100m = valid_vals[-1][1]
-                            if not quarter_label:
-                                quarter_label = str(valid_vals[-1][0])
-                            data_sources.append(f"분기순이익({quarter_label})")
+                        for k_col in reversed(list(cols_map.keys())):
+                            val = _safe_num((cols_map[k_col] or {}).get("value"))
+                            if val is not None:
+                                net_income_100m = val
+                                quarter_label = str(k_col)
+                                data_sources.append(f"분기순이익({quarter_label})")
+                                break
                     break
     except Exception:
         pass
@@ -2812,12 +2826,15 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
         r_prog = await client.get(
             f"https://m.stock.naver.com/api/stock/{code}/trend",
             params={"pageSize": "5", "page": "1"},
-            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
+            headers={
+                "User-Agent": NAVER_HEADERS["User-Agent"],
+                "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total",
+            },
         )
         if r_prog.status_code == 200:
             trend_list = r_prog.json()
             if isinstance(trend_list, dict):
-                trend_list = trend_list.get("result") or trend_list.get("list") or []
+                trend_list = trend_list.get("result") or trend_list.get("list") or trend_list.get("data") or []
             if isinstance(trend_list, list) and len(trend_list) >= 1:
                 recent_3 = trend_list[:3]
                 prog_sum = 0
@@ -2825,26 +2842,19 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
                 for d_row in recent_3:
                     if not isinstance(d_row, dict):
                         continue
-                    p_raw = (
-                        d_row.get("programPureBuyQuant")
-                        if d_row.get("programPureBuyQuant") is not None
-                        else d_row.get("programNetBuyQuant")
-                    )
-                    if p_raw is None:
-                        inst_raw = str(d_row.get("organPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
-                        frgn_raw = str(d_row.get("foreignerPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
-                        try:
-                            prog_sum += int(float(inst_raw)) + int(float(frgn_raw))
-                            found_prog = True
-                        except Exception:
-                            pass
+                    p_val = _safe_num(d_row.get("programPureBuyQuant"))
+                    if p_val is None:
+                        p_val = _safe_num(d_row.get("programNetBuyQuant"))
+
+                    if p_val is not None:
+                        prog_sum += int(p_val)
+                        found_prog = True
                     else:
-                        p_clean = str(p_raw).replace(",", "").replace("+", "").strip()
-                        try:
-                            prog_sum += int(float(p_clean))
+                        inst_val = _safe_num(d_row.get("organPureBuyQuant"))
+                        frgn_val = _safe_num(d_row.get("foreignerPureBuyQuant"))
+                        if inst_val is not None or frgn_val is not None:
+                            prog_sum += int(inst_val or 0) + int(frgn_val or 0)
                             found_prog = True
-                        except Exception:
-                            pass
                 if found_prog:
                     program_net_3d_qty = prog_sum
                     data_sources.append("3일프로그램/수급")
@@ -2860,21 +2870,22 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
     }
 
 
-def evaluate_focus10_7_conditions(
+def evaluate_focus10_8_conditions(
     stock_info: dict,
     slot_num: int,
     daily_candles: List[dict],
     fund_flow: dict,
 ) -> dict:
     """
-    슬롯에 지정된 10종목 각각에 대해 7대 복합 조건을 모두 검증하고 상세 결과를 반환합니다:
-    1) 일일 평균거래량이 50,000주 이상 (최근 20영업일 평균)
-    2) 직전 분기의 당기순이익이 1억원 이상
-    3) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
-    4) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
-    5) 체결강도 범위가 70% 이상 ~ 500% 이하
-    6) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
-    7) 주가(종가) >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
+    슬롯에 지정된 10종목 각각에 대해 8가지 세부 조건을 모두 검증하고 상세 결과를 반환합니다:
+    1) 슬롯에 지정된 10종목 대상
+    2) 일일 평균거래량 >= 50,000주 (최근 20영업일 평균)
+    3) 직전 분기의 당기순이익 >= 1억원
+    4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
+    5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
+    6) 체결강도 범위가 70% 이상 ~ 500% 이하
+    7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
+    8) 주가(종가) >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
     """
     sym = str(stock_info.get("symbol") or "").upper()
     market = str(stock_info.get("market") or ("KOSDAQ" if sym.endswith(".KQ") else "KOSPI")).upper()
@@ -2904,66 +2915,66 @@ def evaluate_focus10_7_conditions(
     prev_close = closes[-2] if len(closes) >= 2 else curr_close
     chg_pct = round(((curr_close - prev_close) / prev_close * 100.0), 2) if prev_close > 0 else 0.0
 
-    # 1) 일일 평균거래량 >= 50,000주
+    # 2) 일일 평균거래량 >= 50,000주
     recent_20_vols = vols[-20:]
     avg_daily_vol = sum(recent_20_vols) / len(recent_20_vols)
-    cond1_vol_ok = avg_daily_vol >= 50000
+    cond2_vol_ok = avg_daily_vol >= 50000
 
-    # 이동평균선 계산 (5일, 10일, 20일, 60일, 120일)
+    # 이동평균선 계산
     ma5 = sum(closes[-5:]) / 5.0
     ma10 = sum(closes[-10:]) / 10.0
     ma20 = sum(closes[-20:]) / 20.0
     ma60 = sum(closes[-60:]) / 60.0
     ma120 = sum(closes[-120:]) / 120.0
 
-    # 2) 직전 분기의 당기순이익 >= 1억원
+    # 3) 직전 분기의 당기순이익 >= 1억원
     net_income_100m = fund_flow.get("net_income_100m")
-    cond2_profit_ok = (net_income_100m is not None and net_income_100m >= 1.0)
+    cond3_profit_ok = (net_income_100m is not None and net_income_100m >= 1.0)
 
-    # 3) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
+    # 4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
     low_vs_ma5 = ((curr_low - ma5) / ma5) * 100.0 if ma5 > 0 else -999.0
     low_vs_ma10 = ((curr_low - ma10) / ma10) * 100.0 if ma10 > 0 else -999.0
     low_vs_ma20 = ((curr_low - ma20) / ma20) * 100.0 if ma20 > 0 else -999.0
-    cond3_low_ok = (
+    cond4_low_ok = (
         (-10.0 <= low_vs_ma5 <= 30.0)
         and (-10.0 <= low_vs_ma10 <= 30.0)
         and (-10.0 <= low_vs_ma20 <= 30.0)
     )
 
-    # 4) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
+    # 5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
     close_vs_ma5 = ((curr_close - ma5) / ma5) * 100.0 if ma5 > 0 else -999.0
     close_vs_ma10 = ((curr_close - ma10) / ma10) * 100.0 if ma10 > 0 else -999.0
     close_vs_ma20 = ((curr_close - ma20) / ma20) * 100.0 if ma20 > 0 else -999.0
-    cond4_close_ok = (
+    cond5_close_ok = (
         (5.0 <= close_vs_ma5 <= 100.0)
         and (5.0 <= close_vs_ma10 <= 100.0)
         and (5.0 <= close_vs_ma20 <= 100.0)
     )
 
-    # 5) 체결강도 범위가 70% 이상 ~ 500% 이하
+    # 6) 체결강도 범위 70% 이상 ~ 500% 이하
     exec_strength = fund_flow.get("exec_strength")
     if exec_strength is None:
         candle_span = max(1.0, curr_high - curr_low)
         buy_pressure = ((curr_close - curr_low) / candle_span) * 100.0
         vol_boost = min(80.0, (vols[-1] / max(1.0, avg_daily_vol)) * 45.0)
         exec_strength = round(max(50.0, min(500.0, 65.0 + buy_pressure * 0.6 + vol_boost * 0.4)), 1)
-    cond5_strength_ok = (70.0 <= float(exec_strength) <= 500.0)
+    cond6_strength_ok = (70.0 <= float(exec_strength) <= 500.0)
 
-    # 6) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
+    # 7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
     prog_net_3d = fund_flow.get("program_net_3d_qty")
-    cond6_prog_ok = (prog_net_3d is not None and int(prog_net_3d) >= 1000)
+    cond7_prog_ok = (prog_net_3d is not None and int(prog_net_3d) >= 1000)
 
-    # 7) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
-    cond7_ma_align_ok = (curr_close >= ma5 >= ma10 >= ma20 >= ma60 >= ma120)
+    # 8) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
+    cond8_ma_align_ok = (curr_close >= ma5 >= ma10 >= ma20 >= ma60 >= ma120)
 
     checks = [
-        ("1)일평균거래량≥5만주", cond1_vol_ok),
-        ("2)직전분기순이익≥1억", cond2_profit_ok),
-        ("3)저가등락률(-10~30%)", cond3_low_ok),
-        ("4)종가등락률(5~100%)", cond4_close_ok),
-        ("5)체결강도(70~500%)", cond5_strength_ok),
-        ("6)3일프로그램순매수≥1천주", cond6_prog_ok),
-        ("7)주가≥5≥10≥20≥60≥120일선", cond7_ma_align_ok),
+        ("일평균거래량≥5만주", cond2_vol_ok),
+        ("직전분기순이익≥1억", cond3_profit_ok),
+        ("저가등락률(-10~30%)", cond4_low_ok),
+        ("종가등락률(5~100%)", cond5_close_ok),
+        ("체결강도(70~500%)", cond6_strength_ok),
+        ("3일프로그램순매수≥1천주", cond7_prog_ok),
+        ("주가≥5≥10≥20≥60≥120일선", cond8_ma_align_ok),
     ]
     passed_count = sum(1 for _, ok in checks if ok)
     fail_reasons = [label for label, ok in checks if not ok]
@@ -2981,13 +2992,13 @@ def evaluate_focus10_7_conditions(
         "total_conditions": len(checks),
         "fail_reasons": fail_reasons,
         "conditions": {
-            "cond1_vol_ok": cond1_vol_ok,
-            "cond2_profit_ok": cond2_profit_ok,
-            "cond3_low_ok": cond3_low_ok,
-            "cond4_close_ok": cond4_close_ok,
-            "cond5_strength_ok": cond5_strength_ok,
-            "cond6_prog_ok": cond6_prog_ok,
-            "cond7_ma_align_ok": cond7_ma_align_ok,
+            "cond2_vol_ok": cond2_vol_ok,
+            "cond3_profit_ok": cond3_profit_ok,
+            "cond4_low_ok": cond4_low_ok,
+            "cond5_close_ok": cond5_close_ok,
+            "cond6_strength_ok": cond6_strength_ok,
+            "cond7_prog_ok": cond7_prog_ok,
+            "cond8_ma_align_ok": cond8_ma_align_ok,
         },
         "price": round(curr_close, 0),
         "change_pct": chg_pct,
@@ -3014,22 +3025,21 @@ def evaluate_focus10_7_conditions(
             "60": round(ma60, 0),
             "120": round(ma120, 0),
         },
-        "score": round(close_vs_ma20 + (float(exec_strength) / 20.0) + min(20.0, (int(prog_net_3d) if prog_net_3d else 0) / 10000.0), 2),
     }
 
 
-@stock_router.get("/screen-conditions")
 @stock_router.get("/screen-focus10")
-async def screen_focus10_7_conditions(symbols: Optional[str] = Query(default=None)):
+async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=None)):
     """
-    슬롯 지정 10종목 중 아래 7대 조건에 모두 부합하는 종목 검색 엔드포인트:
-    1) 일일 평균거래량이 50,000주 이상
-    2) 직전 분기의 당기순이익이 1억원 이상
-    3) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
-    4) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
-    5) 체결강도 범위가 70% 이상 ~ 500% 이하
-    6) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
-    7) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
+    1) 슬롯에 지정하는 10종목 중
+    2) 일일 평균거래량이 50,000주 이상 &
+    3) 직전 분기의 당기순이익이 1억원 이상 &
+    4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하 &
+    5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하 &
+    6) 체결강도 범위가 70% 이상 ~ 500% 이하 &
+    7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상 &
+    8) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
+    조건에 부합하는 종목 검색 엔드포인트
     """
     watchlist = load_stock_watchlist()
     if symbols:
@@ -3058,7 +3068,7 @@ async def screen_focus10_7_conditions(symbols: Optional[str] = Query(default=Non
                 flow_task = fetch_naver_fundamental_and_flow(item["code"], client)
                 daily_data, fund_flow = await asyncio.gather(daily_task, flow_task)
                 candles = daily_data.get("candles") or []
-                return evaluate_focus10_7_conditions(item, idx + 1, candles, fund_flow)
+                return evaluate_focus10_8_conditions(item, idx + 1, candles, fund_flow)
             except Exception as e:
                 return {
                     "slot": idx + 1,
@@ -3087,13 +3097,14 @@ async def screen_focus10_7_conditions(symbols: Optional[str] = Query(default=Non
         "slot_total": len(evaluated_all),
         "matched_count": len(matched_stocks),
         "criteria_summary": [
-            "1) 일일 평균거래량 50,000주 이상",
-            "2) 직전 분기 당기순이익 1억원 이상",
-            "3) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
-            "4) 5일/10일/20일 각각 이동평균선 대비 종가 등락률 5% 이상 ~ 100% 이하",
-            "5) 체결강도 범위 70% 이상 ~ 500% 이하",
-            "6) 직전 3일간 프로그램 매매 순매수 수량 1,000주 이상",
-            "7) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선",
+            "1) 슬롯에 지정하는 10종목 대상",
+            "2) 일일 평균거래량 50,000주 이상",
+            "3) 직전 분기 당기순이익 1억원 이상",
+            "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
+            "5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률 5% 이상 ~ 100% 이하",
+            "6) 체결강도 범위 70% 이상 ~ 500% 이하",
+            "7) 직전 3일간 프로그램 매매 순매수 수량 1,000주 이상",
+            "8) 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선",
         ],
         "matched_stocks": matched_stocks,
         "all_evaluated": evaluated_all,
