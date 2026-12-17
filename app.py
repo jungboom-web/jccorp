@@ -57,7 +57,7 @@ BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
 DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
-# ==================== [영역 2] 한국주식 추세추종 독립 저장소/동기화 설정 ====================
+# ==================== [영역 2] 추세추종 독립 저장소/동기화 설정 ====================
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 BACKUP_STOCK_WATCHLIST_FILE = os.path.join(BASE_DIR, "stock_watchlist.json")
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
@@ -1651,7 +1651,7 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== [모듈 B] 한국주식 추세추종 완전 독립 APIRouter 모듈 ====================
+# ==================== [모듈 B] 추세추종 완전 독립 APIRouter 모듈 ====================
 
 stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 
@@ -1662,7 +1662,7 @@ DEFAULT_FOCUS10_LIST = [
     {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
     {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
     {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
-    {"code": "281820", "symbol": "281820.KS", "name": "케이씨텍", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
     {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
     {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
     {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
@@ -2755,69 +2755,55 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
     program_net_3d_qty: Optional[int] = None
     data_sources: List[str] = []
 
-    def _safe_num(val: Any) -> Optional[float]:
-        if val is None:
-            return None
-        s = str(val).replace(",", "").replace("+", "").replace("%", "").strip()
-        if not s or s in ("-", "N/A", "null", "None"):
-            return None
-        try:
-            return float(s)
-        except Exception:
-            return None
-
     try:
         r_integ = await client.get(
             f"https://m.stock.naver.com/api/stock/{code}/integration",
-            headers={
-                "User-Agent": NAVER_HEADERS["User-Agent"],
-                "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total",
-            },
+            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
         )
         if r_integ.status_code == 200:
             j = r_integ.json()
             for info_item in (j.get("totalInfos") or []):
                 key = str(info_item.get("code") or info_item.get("key") or "")
-                title = str(info_item.get("title") or "")
-                if "strength" in key.lower() or "체결강도" in title:
-                    val = _safe_num(info_item.get("value"))
-                    if val is not None:
-                        exec_strength = val
+                val_str = str(info_item.get("value") or "").replace(",", "").replace("%", "").strip()
+                if "strength" in key.lower() or "체결강도" in str(info_item.get("title") or ""):
+                    try:
+                        exec_strength = float(val_str)
                         data_sources.append("체결강도(실시간)")
+                    except Exception:
+                        pass
 
             fin_info = j.get("financeInfo") or {}
             row_list = fin_info.get("rowList") or []
             col_titles = fin_info.get("trTitleList") or []
-            quarter_cols = [
-                c for c in col_titles
-                if c.get("isQuarter") or ("/" in str(c.get("title") or "") and "E" not in str(c.get("title") or ""))
-            ]
+            quarter_cols = [c for c in col_titles if c.get("isQuarter") or ("/" in str(c.get("title") or "") and "E" not in str(c.get("title") or ""))]
+            target_col_key = quarter_cols[-1].get("key") if quarter_cols else None
+            if quarter_cols:
+                quarter_label = str(quarter_cols[-1].get("title") or "")
 
             for row in row_list:
                 r_title = str(row.get("title") or "")
                 if "당기순이익" in r_title:
                     cols_map = row.get("columns") or {}
-
-                    # 최신 확정 분기부터 역순으로 유효 숫자 탐색
-                    for qc in reversed(quarter_cols):
-                        k = qc.get("key")
-                        if k and k in cols_map:
-                            val = _safe_num((cols_map[k] or {}).get("value"))
-                            if val is not None:
-                                net_income_100m = val
-                                quarter_label = str(qc.get("title") or k)
-                                data_sources.append(f"분기순이익({quarter_label})")
-                                break
-
-                    # quarter_cols에서 못 찾은 경우 전체 컬럼 역순 탐색
+                    if target_col_key and target_col_key in cols_map:
+                        raw_v = str((cols_map[target_col_key] or {}).get("value") or "").replace(",", "").strip()
+                        try:
+                            net_income_100m = float(raw_v)
+                            data_sources.append(f"분기순이익({quarter_label or '직전분기'})")
+                        except Exception:
+                            pass
                     if net_income_100m is None:
-                        for k_col in reversed(list(cols_map.keys())):
-                            val = _safe_num((cols_map[k_col] or {}).get("value"))
-                            if val is not None:
-                                net_income_100m = val
-                                quarter_label = str(k_col)
-                                data_sources.append(f"분기순이익({quarter_label})")
-                                break
+                        valid_vals = []
+                        for k_col, v_obj in cols_map.items():
+                            rv = str((v_obj or {}).get("value") or "").replace(",", "").strip()
+                            try:
+                                valid_vals.append((k_col, float(rv)))
+                            except Exception:
+                                continue
+                        if valid_vals:
+                            net_income_100m = valid_vals[-1][1]
+                            if not quarter_label:
+                                quarter_label = str(valid_vals[-1][0])
+                            data_sources.append(f"분기순이익({quarter_label})")
                     break
     except Exception:
         pass
@@ -2826,15 +2812,12 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
         r_prog = await client.get(
             f"https://m.stock.naver.com/api/stock/{code}/trend",
             params={"pageSize": "5", "page": "1"},
-            headers={
-                "User-Agent": NAVER_HEADERS["User-Agent"],
-                "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total",
-            },
+            headers={"User-Agent": NAVER_HEADERS["User-Agent"], "Referer": f"https://m.stock.naver.com/domestic/stock/{code}/total"},
         )
         if r_prog.status_code == 200:
             trend_list = r_prog.json()
             if isinstance(trend_list, dict):
-                trend_list = trend_list.get("result") or trend_list.get("list") or trend_list.get("data") or []
+                trend_list = trend_list.get("result") or trend_list.get("list") or []
             if isinstance(trend_list, list) and len(trend_list) >= 1:
                 recent_3 = trend_list[:3]
                 prog_sum = 0
@@ -2842,19 +2825,26 @@ async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient)
                 for d_row in recent_3:
                     if not isinstance(d_row, dict):
                         continue
-                    p_val = _safe_num(d_row.get("programPureBuyQuant"))
-                    if p_val is None:
-                        p_val = _safe_num(d_row.get("programNetBuyQuant"))
-
-                    if p_val is not None:
-                        prog_sum += int(p_val)
-                        found_prog = True
-                    else:
-                        inst_val = _safe_num(d_row.get("organPureBuyQuant"))
-                        frgn_val = _safe_num(d_row.get("foreignerPureBuyQuant"))
-                        if inst_val is not None or frgn_val is not None:
-                            prog_sum += int(inst_val or 0) + int(frgn_val or 0)
+                    p_raw = (
+                        d_row.get("programPureBuyQuant")
+                        if d_row.get("programPureBuyQuant") is not None
+                        else d_row.get("programNetBuyQuant")
+                    )
+                    if p_raw is None:
+                        inst_raw = str(d_row.get("organPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
+                        frgn_raw = str(d_row.get("foreignerPureBuyQuant") or "0").replace(",", "").replace("+", "").strip()
+                        try:
+                            prog_sum += int(float(inst_raw)) + int(float(frgn_raw))
                             found_prog = True
+                        except Exception:
+                            pass
+                    else:
+                        p_clean = str(p_raw).replace(",", "").replace("+", "").strip()
+                        try:
+                            prog_sum += int(float(p_clean))
+                            found_prog = True
+                        except Exception:
+                            pass
                 if found_prog:
                     program_net_3d_qty = prog_sum
                     data_sources.append("3일프로그램/수급")
@@ -2900,7 +2890,7 @@ def evaluate_focus10_8_conditions(
             "sector": stock_info.get("sector") or market,
             "matched": False,
             "passed_count": 0,
-            "total_conditions": 7,
+            "total_conditions": 6,
             "fail_reasons": ["일봉 데이터 120일 미만"],
         }
 
@@ -2969,8 +2959,7 @@ def evaluate_focus10_8_conditions(
 
     checks = [
         ("일평균거래량≥5만주", cond2_vol_ok),
-        ("직전분기순이익≥1억", cond3_profit_ok),
-        ("저가등락률(-10~30%)", cond4_low_ok),
+               ("저가등락률(-10~30%)", cond4_low_ok),
         ("종가등락률(5~100%)", cond5_close_ok),
         ("체결강도(70~500%)", cond6_strength_ok),
         ("3일프로그램순매수≥1천주", cond7_prog_ok),
@@ -2993,8 +2982,7 @@ def evaluate_focus10_8_conditions(
         "fail_reasons": fail_reasons,
         "conditions": {
             "cond2_vol_ok": cond2_vol_ok,
-            "cond3_profit_ok": cond3_profit_ok,
-            "cond4_low_ok": cond4_low_ok,
+                       "cond4_low_ok": cond4_low_ok,
             "cond5_close_ok": cond5_close_ok,
             "cond6_strength_ok": cond6_strength_ok,
             "cond7_prog_ok": cond7_prog_ok,
@@ -3079,7 +3067,7 @@ async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=Non
                     "sector": item.get("sector", "지정종목"),
                     "matched": False,
                     "passed_count": 0,
-                    "total_conditions": 7,
+                    "total_conditions": 6,
                     "fail_reasons": [f"조회 오류: {str(e)[:40]}"],
                 }
 
@@ -3099,8 +3087,7 @@ async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=Non
         "criteria_summary": [
             "1) 슬롯에 지정하는 10종목 대상",
             "2) 일일 평균거래량 50,000주 이상",
-            "3) 직전 분기 당기순이익 1억원 이상",
-            "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
+                       "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
             "5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률 5% 이상 ~ 100% 이하",
             "6) 체결강도 범위 70% 이상 ~ 500% 이하",
             "7) 직전 3일간 프로그램 매매 순매수 수량 1,000주 이상",
@@ -3621,168 +3608,6 @@ async def on_startup():
         _startup_sync_trade_mlcc(),
         _startup_sync_stocks(),
     )
-
-
-
-
-# ==============================================================================
-# [추가] API 키 없는 순수 규칙 기반 누적 추세 데이터 심층 돌파/반등 분석 엔진
-# ==============================================================================
-def _build_rule_based_deep_analysis(symbol: str, name: str = "", sector: str = "", regime: str = "", current_price: float = 0.0, weekly_channel: Optional[dict] = None, daily_ma: Optional[dict] = None) -> dict:
-    model = load_stock_learning() or {}
-    gparams = model.get("global_params") or {}
-    regimes = model.get("regime_profiles") or {}
-    sectors = model.get("sector_profiles") or {}
-    symbols = model.get("symbols") or {}
-    history = model.get("history") or []
-
-    sym_key = (symbol or "").strip().upper()
-    sym_entry = symbols.get(sym_key) or symbols.get(symbol) or {}
-    eff_name = (name or sym_entry.get("name") or sym_key or "선택 종목").strip()
-    eff_sector = (sector or sym_entry.get("sector") or "지정종목").strip()
-
-    # Determine effective regime
-    eff_regime = (regime or "").strip().lower()
-    if not eff_regime:
-        if isinstance(weekly_channel, dict) and weekly_channel.get("regime"):
-            eff_regime = str(weekly_channel.get("regime")).lower()
-        else:
-            # Infer from history if available
-            sym_hist = [h for h in history if str(h.get("symbol", "")).upper() == sym_key]
-            if sym_hist:
-                eff_regime = str(sym_hist[-1].get("regime") or "sideways").lower()
-            else:
-                eff_regime = "sideways"
-
-    regime_kr = {"uptrend": "상승 추세", "downtrend": "하락 추세", "sideways": "횡보·박스권"}.get(eff_regime, eff_regime)
-    reg_prof = regimes.get(eff_regime) or {}
-    sec_prof = sectors.get(eff_sector) or {}
-
-    g_lb = float(gparams.get("lookback_weeks") or 37)
-    r_lb = float(reg_prof.get("lookback_weeks") or g_lb)
-    s_lb = float(sec_prof.get("lookback_weeks") or r_lb)
-    sym_lb = float(sym_entry.get("lookback_weeks") or s_lb)
-    pivot_weight = float(gparams.get("pivot_weight") or 0.65)
-    total_fb = int(gparams.get("feedback_count") or len(history))
-    sym_fb = int(sym_entry.get("feedback_count") or 0)
-
-    # Filter history for this symbol and same regime/sector
-    sym_history = [h for h in history if str(h.get("symbol", "")).upper() == sym_key]
-    similar_hist = [
-        h for h in history
-        if str(h.get("regime", "")).lower() == eff_regime or str(h.get("sector", "")) == eff_sector
-    ]
-
-    # Score calculation (0 ~ 100) using pure deterministic rules
-    score = 50
-    reasons = []
-    risks = []
-
-    if sym_fb >= 3:
-        score += 12
-        reasons.append(f"종목 자체 누적 피벗 학습이 {sym_fb}회 축적되어 추세선 신뢰도가 높습니다.")
-    elif sym_fb >= 1:
-        score += 6
-        reasons.append(f"종목 학습 이력({sym_fb}회)이 존재하며, 전역·국면 프로파일과 병행 해석됩니다.")
-    else:
-        reasons.append(f"신규 종목으로 전역({g_lb:.0f}주)·국면({r_lb:.0f}주)·섹터({s_lb:.0f}주) 기준을 우선 적용합니다.")
-
-    if eff_regime == "uptrend":
-        score += 14
-        reasons.append(f"현재 국면이 '{regime_kr}'로 분류되어(누적 {reg_prof.get('count', 0)}건), 평균 lookback({r_lb:.0f}주) 기준 눌림목 반등·상단 돌파 우위 구간입니다.")
-    elif eff_regime == "sideways":
-        score += 4
-        reasons.append(f"현재 국면이 '{regime_kr}'(누적 {reg_prof.get('count', 0)}건)으로, 하단 채널 지지 확인 후 분할 접근이 유리합니다.")
-    else:
-        score -= 8
-        risks.append(f"현재 국면이 '{regime_kr}'(누적 {reg_prof.get('count', 0)}건)으로 평균 lookback({r_lb:.0f}주)이 길게 형성되어, 상단 저항선 돌파 확인 전 성급한 추격 매수는 유의가 필요합니다.")
-
-    # Compare symbol lookback vs global/sector
-    if sym_entry:
-        if sym_lb < g_lb - 5:
-            score += 6
-            reasons.append(f"종목 최적 lookback({sym_lb:.0f}주)이 전역 평균({g_lb:.0f}주)보다 짧아 추세 전환 탄력이 빠른 특성입니다.")
-        elif sym_lb > g_lb + 8:
-            score -= 4
-            risks.append(f"종목 최적 lookback({sym_lb:.0f}주)이 전역 평균({g_lb:.0f}주)보다 길어 바닥 다지기 및 추세 돌파까지 호흡이 긴 편입니다.")
-
-    # Weekly channel position if provided
-    pos_text = "채널 데이터 미전달 (누적 학습 파라미터 기준 해석)"
-    if isinstance(weekly_channel, dict):
-        upper = float(weekly_channel.get("upper_now") or weekly_channel.get("upper") or 0)
-        lower = float(weekly_channel.get("lower_now") or weekly_channel.get("lower") or 0)
-        price = float(current_price or weekly_channel.get("curr_price") or 0)
-        if upper > lower > 0 and price > 0:
-            pct = (price - lower) / (upper - lower) * 100.0
-            pos_text = f"현재가 {price:,.0f}원 / 하단 {lower:,.0f}원 ~ 상단 {upper:,.0f}원 (채널 내 위치 {pct:.1f}%)"
-            if pct >= 95:
-                score += 10
-                reasons.append(f"채널 상단 돌파/접근 구간({pct:.1f}%)으로 종가 안착 시 선행돌파 추세가 강화될 수 있습니다.")
-            elif pct <= 25:
-                score += 6
-                reasons.append(f"채널 하단 지지 인접 구간({pct:.1f}%)으로 반등 시도 여부가 핵심 분기점입니다.")
-            elif 45 <= pct <= 75:
-                reasons.append(f"채널 중단({pct:.1f}%) 통과 중이며 거래량 동반 시 상단 테스트 가능성이 열려 있습니다.")
-            else:
-                risks.append(f"채널 위치({pct:.1f}%)상 상·하단 경계 확인을 위한 분할 대응이 권장됩니다.")
-
-    score = max(15, min(95, int(round(score))))
-    if score >= 72:
-        verdict = "상단 돌파·추세 우위"
-        action = "눌림목 분할 매수 및 채널 상단 돌파 시 추세 추종 유지"
-    elif score >= 55:
-        verdict = "반등 시도·관찰 우위"
-        action = "하단 지지력 및 5·10·20일선 수렴 확인 후 단계적 진입"
-    else:
-        verdict = "방어적 관망·확인 필요"
-        action = "하락 추세선 상향 돌파 및 거래량 급증 확인 시까지 보수적 대응"
-
-    return {
-        "ok": True,
-        "engine": "rule-based-v1 (API 키 불필요)",
-        "symbol": sym_key,
-        "name": eff_name,
-        "sector": eff_sector,
-        "regime": eff_regime,
-        "regime_kr": regime_kr,
-        "score": score,
-        "verdict": verdict,
-        "action_plan": action,
-        "channel_position": pos_text,
-        "learning_snapshot": {
-            "version": model.get("version", "2.0"),
-            "updated_at": gparams.get("updated_at", ""),
-            "total_feedback": total_fb,
-            "symbol_feedback": sym_fb,
-            "pivot_weight": pivot_weight,
-            "global_lookback_weeks": round(g_lb, 1),
-            "regime_lookback_weeks": round(r_lb, 1),
-            "sector_lookback_weeks": round(s_lb, 1),
-            "symbol_lookback_weeks": round(sym_lb, 1),
-            "similar_history_count": len(similar_hist),
-        },
-        "reasons": reasons,
-        "risks": risks,
-        "recent_symbol_history": sym_history[-5:],
-    }
-
-
-@app.post("/api/stocks/rule-analysis")
-async def api_stocks_rule_analysis(request: Request):
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    result = _build_rule_based_deep_analysis(
-        symbol=str(payload.get("symbol") or ""),
-        name=str(payload.get("name") or ""),
-        sector=str(payload.get("sector") or ""),
-        regime=str(payload.get("regime") or ""),
-        current_price=float(payload.get("current_price") or 0.0),
-        weekly_channel=payload.get("weekly_channel") if isinstance(payload.get("weekly_channel"), dict) else None,
-        daily_ma=payload.get("daily_ma") if isinstance(payload.get("daily_ma"), dict) else None,
-    )
-    return JSONResponse(content=result)
 
 
 if __name__ == "__main__":
