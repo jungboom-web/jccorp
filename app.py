@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-app = FastAPI(title="무역 손익 정산  /  MLCC 견적  /  지정 10종목 추세추종 대시보드")
+app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
     CORSMiddleware,
@@ -57,7 +57,7 @@ BACKUP_QUOTES_FILE = os.path.join(BASE_DIR, "mlcc_quotes.json")
 TMP_QUOTES_FILE = "/tmp/jccorp_mlcc_quotes_backup.json"
 DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 
-# ==================== [영역 2] 한국주식 추세추종 독립 저장소/동기화 설정 ====================
+# ==================== [영역 2] 추세추종 독립 저장소/동기화 설정 ====================
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 BACKUP_STOCK_WATCHLIST_FILE = os.path.join(BASE_DIR, "stock_watchlist.json")
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
@@ -257,7 +257,7 @@ async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: s
         return False
 
 
-# ==================== [모듈 A] 무역 손익 정산기  /  MLCC 견적 관리 전용 APIRouter ====================
+# ==================== [모듈 A] 무역 손익 정산기 · MLCC 견적 관리 전용 APIRouter ====================
 
 trade_mlcc_router = APIRouter(prefix="/api", tags=["trade_mlcc"])
 
@@ -569,7 +569,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
     total_border = Border(left=thin_side, right=thin_side, top=med_navy, bottom=double_bottom)
 
     ws.merge_cells("A1:N1")
-    ws["A1"] = "JC CORP  /  MLCC 품목별 / 업체별 제출 견적서 내역"
+    ws["A1"] = "JC CORP · MLCC 품목별·업체별 제출 견적서 내역"
     ws["A1"].font = title_font
     ws["A1"].fill = navy_fill
     ws["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -616,7 +616,7 @@ def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품
         p_rate = q.get("purchase_rate")
         if p_rate is not None and _to_float_safe(p_rate) > 0:
             dec = 3 if p_curr == "JPY" else (6 if p_curr == "USD" else 2)
-            prefix = q.get("rate_mode") or ("1USD->JPY" if p_curr == "JPY" else ("USD->USD" if p_curr == "USD" else "원화->원화"))
+            prefix = q.get("rate_mode") or ("1USD→JPY" if p_curr == "JPY" else ("USD→USD" if p_curr == "USD" else "원화→원화"))
             rate_str = f"{prefix}: {_to_float_safe(p_rate):,.{dec}f}"
         else:
             rate_str = str(q.get("applied_rates") or "")
@@ -1651,21 +1651,21 @@ async def calculate_trade(req: TradeRequest):
     }
 
 
-# ==================== [모듈 B] 한국주식 추세추종 완전 독립 APIRouter 모듈 ====================
+# ==================== [모듈 B] 추세추종 완전 독립 APIRouter 모듈 ====================
 
 stock_router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 
 DEFAULT_FOCUS10_LIST = [
     {"code": "005930", "symbol": "005930.KS", "name": "삼성전자", "market": "KOSPI", "sector": "반도체", "custom": True},
     {"code": "000660", "symbol": "000660.KS", "name": "SK하이닉스", "market": "KOSPI", "sector": "반도체", "custom": True},
-    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오 / 제약", "custom": True},
+    {"code": "068270", "symbol": "068270.KS", "name": "셀트리온", "market": "KOSPI", "sector": "바이오·제약", "custom": True},
     {"code": "000270", "symbol": "000270.KS", "name": "기아", "market": "KOSPI", "sector": "자동차", "custom": True},
     {"code": "005070", "symbol": "005070.KS", "name": "코스모신소재", "market": "KOSPI", "sector": "2차전지소재", "custom": True},
-    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오 / 신약", "custom": True},
-    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비 / 소재", "custom": True},
-    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅 / 밸브 / 반도체", "custom": True},
-    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G / 통신장비", "custom": True},
-    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB / 반도체기판", "custom": True},
+    {"code": "028300", "symbol": "028300.KQ", "name": "HLB", "market": "KOSDAQ", "sector": "바이오·신약", "custom": True},
+    {"code": "029460", "symbol": "029460.KS", "name": "케이씨", "market": "KOSPI", "sector": "반도체장비·소재", "custom": True},
+    {"code": "086670", "symbol": "086670.KQ", "name": "비엠티", "market": "KOSDAQ", "sector": "피팅·밸브·반도체", "custom": True},
+    {"code": "032500", "symbol": "032500.KQ", "name": "케이엠더블유", "market": "KOSDAQ", "sector": "5G·통신장비", "custom": True},
+    {"code": "007810", "symbol": "007810.KS", "name": "코리아써키트", "market": "KOSPI", "sector": "PCB·반도체기판", "custom": True},
 ]
 
 
@@ -2293,7 +2293,7 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
 
     if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and latest_ma[60] is not None and curr_price > latest_ma[60]):
         is_grand_golden_cross = True
-        ggc_detail = "단기(5 / 10 / 20) 장기(60 / 120 / 200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60 / 120 / 200) 그랜드 골든크로스"
+        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -2384,7 +2384,7 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
                     break
         if short_above_long_now and was_below_recently:
             is_grand_golden_cross = True
-            ggc_detail = "주봉 단기(5 / 10 / 20주) -> 장기(60 / 120 / 200주) 그랜드 골든크로스 돌파"
+            ggc_detail = "주봉 단기(5·10·20주) → 장기(60·120·200주) 그랜드 골든크로스 돌파"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -2397,7 +2397,7 @@ def analyze_weekly_ma_structure(weekly_candles: List[dict], curr_price: float) -
     if is_grand_golden_cross:
         tags.append("주봉그랜드골든크로스")
 
-    status_label = "  /  ".join(tags) if tags else "주봉 이평선 수렴/혼조 구간"
+    status_label = " · ".join(tags) if tags else "주봉 이평선 수렴/혼조 구간"
 
     return {
         "ma": {str(p): (round(latest_ma[p], 0) if latest_ma[p] is not None else None) for p in periods},
@@ -2614,11 +2614,11 @@ def compute_weekly_trend_channel(
         regime_code = "sideways"
 
     if channel_pos_pct >= 85:
-        signal_text = "상한 저항선 근접  /  분할 익절/돌파 여부 주시"
+        signal_text = "상한 저항선 근접 · 분할 익절/돌파 여부 주시"
     elif channel_pos_pct <= 20:
-        signal_text = "하한 지지선 근접  /  추세 지지 확인 후 분할 매수 구간"
+        signal_text = "하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간"
     elif weekly_slope_pct > 0.25 and channel_pos_pct > 50:
-        signal_text = "중심 추세선 상단 추종  /  상승 모멘텀 유지"
+        signal_text = "중심 추세선 상단 추종 · 상승 모멘텀 유지"
     else:
         signal_text = "채널 중단부 추이 관찰 구간"
 
@@ -2657,7 +2657,7 @@ def compute_weekly_trend_channel(
     if is_lower_rebound:
         trend_alerts.append({
             "type": "LOWER_REBOUND",
-            "label": " 추세 하단 반등",
+            "label": "🟢 추세 하단 반등",
             "short_label": "하단반등",
             "trigger_price": round(curr_lower, 0),
             "detail": f"주봉 하한 지지선({round(curr_lower):,}원) 터치 후 반등 확인",
@@ -2665,16 +2665,16 @@ def compute_weekly_trend_channel(
     if is_upper_breakout:
         trend_alerts.append({
             "type": "UPPER_BREAKOUT",
-            "label": " 추세 상단 돌파",
+            "label": "🔥 추세 상단 돌파",
             "short_label": "상단돌파",
             "trigger_price": round(curr_upper, 0),
             "detail": f"주봉 상한 저항선({round(curr_upper):,}원) 상향 돌파 포착",
         })
 
     if is_upper_breakout:
-        signal_text = f" 추세 상단 돌파 발생! 상한선({round(curr_upper):,}원) 돌파 구간  /  추세추종 강세 전환"
+        signal_text = f"🔥 추세 상단 돌파 발생! 상한선({round(curr_upper):,}원) 돌파 구간 · 추세추종 강세 전환"
     elif is_lower_rebound:
-        signal_text = f" 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
+        signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
     empty_pad = [None] * n_total
     return {
@@ -2739,7 +2739,7 @@ async def fetch_kr_stock_candles(
     return await fetch_yahoo_candles(symbol, interval, range_str, client)
 
 
-# ==================== 지정 10종목 8대 복합 추세추종 조건검색 전용 수집 / 검증 엔진 ====================
+# ==================== 지정 10종목 8대 복합 추세추종 조건검색 전용 수집·검증 엔진 ====================
 
 async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient) -> dict:
     """
@@ -2890,7 +2890,7 @@ def evaluate_focus10_8_conditions(
             "sector": stock_info.get("sector") or market,
             "matched": False,
             "passed_count": 0,
-            "total_conditions": 7,
+            "total_conditions": 6,
             "fail_reasons": ["일봉 데이터 120일 미만"],
         }
 
@@ -2958,13 +2958,12 @@ def evaluate_focus10_8_conditions(
     cond8_ma_align_ok = (curr_close >= ma5 >= ma10 >= ma20 >= ma60 >= ma120)
 
     checks = [
-        ("일평균거래량>=5만주", cond2_vol_ok),
-        ("직전분기순이익>=1억", cond3_profit_ok),
-        ("저가등락률(-10~30%)", cond4_low_ok),
+        ("일평균거래량≥5만주", cond2_vol_ok),
+               ("저가등락률(-10~30%)", cond4_low_ok),
         ("종가등락률(5~100%)", cond5_close_ok),
         ("체결강도(70~500%)", cond6_strength_ok),
-        ("3일프로그램순매수>=1천주", cond7_prog_ok),
-        ("주가>=5>=10>=20>=60>=120일선", cond8_ma_align_ok),
+        ("3일프로그램순매수≥1천주", cond7_prog_ok),
+        ("주가≥5≥10≥20≥60≥120일선", cond8_ma_align_ok),
     ]
     passed_count = sum(1 for _, ok in checks if ok)
     fail_reasons = [label for label, ok in checks if not ok]
@@ -2983,8 +2982,7 @@ def evaluate_focus10_8_conditions(
         "fail_reasons": fail_reasons,
         "conditions": {
             "cond2_vol_ok": cond2_vol_ok,
-            "cond3_profit_ok": cond3_profit_ok,
-            "cond4_low_ok": cond4_low_ok,
+                       "cond4_low_ok": cond4_low_ok,
             "cond5_close_ok": cond5_close_ok,
             "cond6_strength_ok": cond6_strength_ok,
             "cond7_prog_ok": cond7_prog_ok,
@@ -3069,7 +3067,7 @@ async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=Non
                     "sector": item.get("sector", "지정종목"),
                     "matched": False,
                     "passed_count": 0,
-                    "total_conditions": 7,
+                    "total_conditions": 6,
                     "fail_reasons": [f"조회 오류: {str(e)[:40]}"],
                 }
 
@@ -3089,8 +3087,7 @@ async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=Non
         "criteria_summary": [
             "1) 슬롯에 지정하는 10종목 대상",
             "2) 일일 평균거래량 50,000주 이상",
-            "3) 직전 분기 당기순이익 1억원 이상",
-            "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
+                       "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
             "5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률 5% 이상 ~ 100% 이하",
             "6) 체결강도 범위 70% 이상 ~ 500% 이하",
             "7) 직전 3일간 프로그램 매매 순매수 수량 1,000주 이상",
@@ -3496,7 +3493,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
         "lower_mult": round(req.lower_mult, 3),
         "slope_bias": round(req.slope_bias, 3),
         "anchor_shift_pct": round(req.anchor_shift_pct, 2),
-        "note": req.note or "사용자 상 / 하한 채널 피벗 보정 학습",
+        "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
     })
 
     saved_model = save_stock_learning(model)
