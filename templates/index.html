@@ -1154,7 +1154,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  </select>
  </label>
  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
- <button type="button" onclick="downloadQuotesExcel()" style="padding:8px 14px; font-size:0.82rem; background:#15803d; color:#fff; border:1px solid #22c55e; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;">¥ 엑셀 다운로드 (.xlsx)</button>
+ <button type="button" onclick="downloadQuotesExcel()" style="padding:8px 14px; font-size:0.82rem; background:#15803d; color:#fff; border:1px solid #22c55e; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;"> 엑셀 다운로드 (.xlsx)</button>
  <button type="button" onclick="forceFullBidirectionalSync()" style="padding:8px 14px; font-size:0.82rem; background:#334155; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;">PC·모바일 최신 동기화</button>
  <button type="button" onclick="undoLastDelete()" id="undoDeleteBtn" style="display:none; padding:8px 14px; font-size:0.82rem; background:#059669; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;">직전 삭제 복구</button>
  </div>
@@ -1190,7 +1190,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 <!-- ==================== TAB 3: 추세추종 (지정 10종목 집중 모드 · 듀얼 주봉 차트) ==================== -->
 <div id="stockTab" class="tab-content">
  <div class="section-title">
- <span>¯ 지정 10종목 집중 모드 · 일봉 MA 스캔 &amp; 듀얼 주봉 차트 (추세 채널 + 주봉 6개 이평선)</span>
+ <span> 지정 10종목 집중 모드 · 일봉 MA 스캔 &amp; 듀얼 주봉 차트 (추세 채널 + 주봉 6개 이평선)</span>
  <div style="display:flex; gap:8px; flex-wrap:wrap;">
  <button type="button" class="preview-btn" style="padding:8px 16px; font-size:0.85rem; min-height:36px;" onclick="runKoreanStockScan()"> 지정 10종목 일봉·주봉 스캔 실행</button>
  </div>
@@ -1277,7 +1277,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  지정 10종목 대기 중
  </div>
  <div id="globalLearningCorpusHeaderBadge" style="font-size:0.76rem; font-weight:700; color:#c7d2fe; background:#1e1b4b; padding:5px 10px; border-radius:7px; border:1px solid #6366f1; cursor:pointer;" onclick="syncLearningCorpusFromGitHub(false)" title="클릭 시 GitHub 및 로컬 누적 학습자료를 양방향 동기화합니다">
- §  누적 학습자료: 조회 대기 중
+   누적 학습자료: 조회 대기 중
  </div>
  </div>
  </div>
@@ -1309,8 +1309,8 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 
  <div class="scan-category-tabs">
  <button type="button" class="scan-cat-btn active" id="catBtnAll" onclick="switchScanCategory('all')"> 지정 10종목 전체 현황 <span id="cntAll">(10)</span></button>
- <button type="button" class="scan-cat-btn" id="catBtnRebound" onclick="switchScanCategory('rebound')" style="border-color:#22c55e;">¢ 추세 하단 반등 <span id="cntRebound">(0)</span></button>
- <button type="button" class="scan-cat-btn" id="catBtnBreakout" onclick="switchScanCategory('breakout')" style="border-color:#ef4444;">¥ 추세 상단 돌파 <span id="cntBreakout">(0)</span></button>
+ <button type="button" class="scan-cat-btn" id="catBtnRebound" onclick="switchScanCategory('rebound')" style="border-color:#22c55e;"> 추세 하단 반등 <span id="cntRebound">(0)</span></button>
+ <button type="button" class="scan-cat-btn" id="catBtnBreakout" onclick="switchScanCategory('breakout')" style="border-color:#ef4444;"> 추세 상단 돌파 <span id="cntBreakout">(0)</span></button>
  <button type="button" class="scan-cat-btn" id="catBtnBull" onclick="switchScanCategory('bull')"> 일봉 완전 정배열 <span id="cntBull">(0)</span></button>
  <button type="button" class="scan-cat-btn" id="catBtnGgc" onclick="switchScanCategory('ggc')">⚡ 일봉 그랜드 골든크로스 <span id="cntGgc">(0)</span></button>
  <button type="button" class="scan-cat-btn" id="catBtnBear" onclick="switchScanCategory('bear')">❄️ 일봉 완전 역배열 <span id="cntBear">(0)</span></button>
@@ -1412,7 +1412,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  <div id="wkSignalBanner" style="margin-top:14px; padding:10px 14px; border-radius:8px; background:#1e293b; border-left:4px solid #fbbf24; font-size:0.88rem; font-weight:700; color:#fde68a;"></div>
 
  <div class="section-title" style="margin-top:22px; font-size:1.02rem;">
- <span>§  주봉 상한선·하한선 하이브리드 학습 컨트롤 (계층적 베이지안 누적 학습자료 통합 엔진)</span>
+ <span>  주봉 상한선·하한선 하이브리드 학습 컨트롤 (계층적 베이지안 누적 학습자료 통합 엔진)</span>
  <span id="learningCountTag" style="font-size:0.8rem; color:#4ade80;">누적 학습 0회</span>
  </div>
 
@@ -1426,8 +1426,8 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
  </div>
  <div class="learning-action-btns">
  <button type="button" class="l-btn sync" onclick="syncLearningCorpusFromGitHub(false)"> GitHub 학습자료 불러오기·병합</button>
- <button type="button" class="l-btn backup" onclick="exportLearningCorpusJson()">¤ 학습 JSON 백업</button>
- <button type="button" class="l-btn" onclick="triggerImportLearningJson()">¥ 학습 JSON 복원</button>
+ <button type="button" class="l-btn backup" onclick="exportLearningCorpusJson()"> 학습 JSON 백업</button>
+ <button type="button" class="l-btn" onclick="triggerImportLearningJson()"> 학습 JSON 복원</button>
  <input type="file" id="learningJsonFileInput" accept=".json,application/json" style="display:none;" onchange="handleImportLearningJsonFile(event)" />
  </div>
  </div>
@@ -1461,7 +1461,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 
  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:14px;">
  <input type="text" id="learningNoteInput" placeholder="학습 메모 (예: 2026년 3분기 고점 저항선 기준으로 상한 채널 확장)" style="flex:1; min-width:240px;" />
- <button type="button" class="primary-btn" style="background:#059669;" onclick="commitChannelLearning()">¾ 현재 상·하한선 보정값 학습 저장 (JSON·GitHub 누적)</button>
+ <button type="button" class="primary-btn" style="background:#059669;" onclick="commitChannelLearning()"> 현재 상·하한선 보정값 학습 저장 (JSON·GitHub 누적)</button>
  <button type="button" class="preview-btn" style="background:#475569;" onclick="resetChannelSlidersToAuto()">자동 회귀 기본값 복원</button>
  </div>
 
@@ -3185,11 +3185,11 @@ function renderFocus10Cards() {
  alertBadgesHtml += `<div class="slot-alert-strip">`;
  if (isRebound) {
  const lowRef = chSum.lower_price ? `${Number(chSum.lower_price).toLocaleString()}원` : '';
- alertBadgesHtml += `<div class="slot-alert-badge slot-alert-rebound"><span>¢ 추세 하단 반등</span><span>${lowRef}</span></div>`;
+ alertBadgesHtml += `<div class="slot-alert-badge slot-alert-rebound"><span> 추세 하단 반등</span><span>${lowRef}</span></div>`;
  }
  if (isBreakout) {
  const upRef = chSum.upper_price ? `${Number(chSum.upper_price).toLocaleString()}원` : '';
- alertBadgesHtml += `<div class="slot-alert-badge slot-alert-breakout"><span>¥ 추세 상단 돌파</span><span>${upRef}</span></div>`;
+ alertBadgesHtml += `<div class="slot-alert-badge slot-alert-breakout"><span> 추세 상단 돌파</span><span>${upRef}</span></div>`;
  }
  alertBadgesHtml += `</div>`;
  }
@@ -3354,7 +3354,7 @@ function renderLearningCorpusSummaryUI(summary, priorSourceText = null) {
  const headerBadge = document.getElementById('globalLearningCorpusHeaderBadge');
  if (headerBadge) {
  const ghOk = s.github_sync?.enabled;
- headerBadge.innerText = `§  누적 학습코퍼스: 총 ${totalRec}건 (${symCnt}종목) · ${ghOk ? 'GitHub 연동' : '로컬 저장'}`;
+ headerBadge.innerText = `  누적 학습코퍼스: 총 ${totalRec}건 (${symCnt}종목) · ${ghOk ? 'GitHub 연동' : '로컬 저장'}`;
  }
 
  const elTotal = document.getElementById('lStatTotalRecords');
@@ -3855,7 +3855,7 @@ function buildClientStockAnalysis(info, dailyData, weeklyData, overrides = {}) {
  if (isLowerRebound) {
  trendAlerts.push({
  type: 'LOWER_REBOUND',
- label: '¢ 추세 하단 반등',
+ label: ' 추세 하단 반등',
  short_label: '하단반등',
  trigger_price: currLower,
  detail: `주봉 하한 지지선(${currLower.toLocaleString()}원) 터치 후 반등 확인`
@@ -3864,7 +3864,7 @@ function buildClientStockAnalysis(info, dailyData, weeklyData, overrides = {}) {
  if (isUpperBreakout) {
  trendAlerts.push({
  type: 'UPPER_BREAKOUT',
- label: '¥ 추세 상단 돌파',
+ label: ' 추세 상단 돌파',
  short_label: '상단돌파',
  trigger_price: currUpper,
  detail: `주봉 상한 저항선(${currUpper.toLocaleString()}원) 상향 돌파 포착`
@@ -3872,8 +3872,8 @@ function buildClientStockAnalysis(info, dailyData, weeklyData, overrides = {}) {
  }
 
  let signalText = '채널 중단부 추이 관찰 구간';
- if (isUpperBreakout) signalText = `¥ 추세 상단 돌파 발생! 상한선(${currUpper.toLocaleString()}원) 돌파 구간 · 추세추종 강세 전환`;
- else if (isLowerRebound) signalText = `¢ 추세 하단 반등 포착! 하한 지지선(${currLower.toLocaleString()}원) 지지 확인 후 반등 진행`;
+ if (isUpperBreakout) signalText = ` 추세 상단 돌파 발생! 상한선(${currUpper.toLocaleString()}원) 돌파 구간 · 추세추종 강세 전환`;
+ else if (isLowerRebound) signalText = ` 추세 하단 반등 포착! 하한 지지선(${currLower.toLocaleString()}원) 지지 확인 후 반등 진행`;
  else if (channelPosPct >= 85) signalText = '상한 저항선 근접 · 분할 익절/돌파 여부 주시';
  else if (channelPosPct <= 20) signalText = '하한 지지선 근접 · 추세 지지 확인 후 분할 매수 구간';
  else if (weeklySlopePct > 0.25 && channelPosPct > 50) signalText = '중심 추세선 상단 추종 · 상승 모멘텀 유지';
@@ -4176,14 +4176,14 @@ async function runKoreanStockScan() {
  const bearCnt = allItems.filter(x => x.is_full_bearish).length;
  const badge = document.getElementById('focus10SummaryBadge');
  if (badge) {
- badge.innerText = `스캔 ${allItems.length}/10 · ¢하단반등 ${reboundItems.length} · ¥상단돌파 ${breakoutItems.length} · 정배열 ${bullCnt}`;
+ badge.innerText = `스캔 ${allItems.length}/10 · 하단반등 ${reboundItems.length} · 상단돌파 ${breakoutItems.length} · 정배열 ${bullCnt}`;
  }
  const alertNoticeParts = [];
  if (reboundItems.length > 0) {
- alertNoticeParts.push(`¢ 추세 하단 반등: ${reboundItems.map(x => x.name).join(', ')}`);
+ alertNoticeParts.push(` 추세 하단 반등: ${reboundItems.map(x => x.name).join(', ')}`);
  }
  if (breakoutItems.length > 0) {
- alertNoticeParts.push(`¥ 추세 상단 돌파: ${breakoutItems.map(x => x.name).join(', ')}`);
+ alertNoticeParts.push(` 추세 상단 돌파: ${breakoutItems.map(x => x.name).join(', ')}`);
  }
  const alertSummaryStr = alertNoticeParts.length > 0
  ? ` | [포착 알림] ${alertNoticeParts.join(' / ')}`
@@ -4258,10 +4258,10 @@ function renderStockScanTable() {
 
  let statusHtml = '';
  if (data.is_lower_rebound || data.trend_channel_summary?.is_lower_rebound) {
- statusHtml += `<span class="stock-tag" style="background:#14532d;color:#86efac;border:1px solid #22c55e;">¢추세하단반등</span>`;
+ statusHtml += `<span class="stock-tag" style="background:#14532d;color:#86efac;border:1px solid #22c55e;">추세하단반등</span>`;
  }
  if (data.is_upper_breakout || data.trend_channel_summary?.is_upper_breakout) {
- statusHtml += `<span class="stock-tag" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;">¥추세상단돌파</span>`;
+ statusHtml += `<span class="stock-tag" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;">추세상단돌파</span>`;
  }
  if (data.is_full_bullish) statusHtml += `<span class="stock-tag tag-bull">일봉완전정배열</span>`;
  if (data.is_grand_golden_cross) statusHtml += `<span class="stock-tag tag-ggc">일봉GGC</span>`;
@@ -4422,7 +4422,7 @@ function renderSelectedStockWorkspace(data) {
  slopeEl.innerText = `${slopePct > 0 ? '+' : ''}${slopePct.toFixed(2)}% / 주`;
  slopeEl.style.color = slopePct > 0 ? 'var(--accent-red)' : (slopePct < 0 ? 'var(--accent-blue)' : 'var(--text-main)');
 
- document.getElementById('wkSignalBanner').innerText = `¡ 추세추종 전략 가이드: ${summary.signal_text || ''}`;
+ document.getElementById('wkSignalBanner').innerText = ` 추세추종 전략 가이드: ${summary.signal_text || ''}`;
 
  // Sliders sync
  if (params.lookback_weeks != null) {
