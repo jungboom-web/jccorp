@@ -123,7 +123,7 @@ DEFAULT_SEED_QUOTES = [
 ]
 
 DEFAULT_LEARNING_MODEL = {
-    "version": "2.0",
+    "version": "3.0",
     "global_params": {
         "lookback_weeks": 52,
         "upper_mult": 1.00,
@@ -138,6 +138,20 @@ DEFAULT_LEARNING_MODEL = {
     "sector_profiles": {},
     "symbols": {},
     "history": [],
+    "breakout_indicator_memory": {
+        "samples": [],
+        "prototype": {
+            "vol_ratio_5": 1.65,
+            "vol_surge_ratio": 1.85,
+            "stoch_k": 58.0,
+            "stoch_d": 52.0,
+            "stoch_spread": 6.0,
+            "obv_slope_5_pct": 4.2,
+            "obv_zscore_20": 1.35,
+        },
+        "sample_count": 0,
+        "updated_at": None,
+    },
 }
 
 YAHOO_HEADERS = {
@@ -1887,6 +1901,20 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
                         base["symbols"][sym] = merged_entry
         if isinstance(src.get("history"), list):
             base["history"].extend(src["history"])
+        if isinstance(src.get("breakout_indicator_memory"), dict):
+            s_mem = src["breakout_indicator_memory"]
+            b_mem = base.setdefault("breakout_indicator_memory", {"samples": [], "prototype": {}, "sample_count": 0, "updated_at": None})
+            existing_keys = {x.get("dedup_key") for x in (b_mem.get("samples") or []) if isinstance(x, dict)}
+            for smp in (s_mem.get("samples") or []):
+                if isinstance(smp, dict) and smp.get("dedup_key") not in existing_keys:
+                    b_mem.setdefault("samples", []).append(smp)
+                    existing_keys.add(smp.get("dedup_key"))
+            if isinstance(s_mem.get("prototype"), dict) and s_mem["prototype"]:
+                b_mem["prototype"] = dict(s_mem["prototype"])
+            b_mem["samples"] = (b_mem.get("samples") or [])[-300:]
+            b_mem["sample_count"] = len(b_mem["samples"])
+            if s_mem.get("updated_at"):
+                b_mem["updated_at"] = max(str(b_mem.get("updated_at") or ""), str(s_mem["updated_at"]))
 
     return _recompute_learning_corpus_aggregates(base)
 
@@ -1951,6 +1979,7 @@ def build_learning_corpus_summary(model: dict) -> dict:
         "sector_profiles": sector_profiles,
         "learned_symbols": learned_symbols_list,
         "recent_history": history[-30:][::-1],
+        "breakout_indicator_memory": model.get("breakout_indicator_memory") or {},
         "github_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
@@ -2493,6 +2522,268 @@ def _resolve_prior_learning_params(
     }, prior_source
 
 
+
+# ==================== 보조지표(거래량·Stochastic Slow·OBV) 상승돌파 학습 및 예측 엔진 ====================
+
+def calc_volume_features(candles: List[dict]) -> Dict[str, Any]:
+    """거래량 지표 계산: 5봉 평균/20봉 평균 비율, 직전봉 대비 급증률, 20봉 평균 거래량."""
+    n = len(candles)
+    vols = [float(c.get("volume") or 0.0) for c in candles]
+    if n == 0:
+        return {"vol_ratio_5": 1.0, "vol_ratio_20": 1.0, "vol_surge_ratio": 1.0, "latest_vol": 0.0, "avg_vol_20": 0.0}
+    latest_v = vols[-1]
+    prev_v = vols[-2] if n >= 2 else latest_v
+    avg5 = sum(vols[-5:]) / min(5, n)
+    avg20 = sum(vols[-20:]) / min(20, n)
+    vol_ratio_5 = (latest_v / avg5) if avg5 > 0 else 1.0
+    vol_ratio_20 = (latest_v / avg20) if avg20 > 0 else 1.0
+    vol_surge_ratio = (avg5 / avg20) if avg20 > 0 else 1.0
+    return {
+        "vol_ratio_5": round(vol_ratio_5, 3),
+        "vol_ratio_20": round(vol_ratio_20, 3),
+        "vol_surge_ratio": round(vol_surge_ratio, 3),
+        "latest_vol": int(round(latest_v)),
+        "prev_vol": int(round(prev_v)),
+        "avg_vol_20": int(round(avg20)),
+    }
+
+
+def calc_stochastic_slow_series(
+    candles: List[dict], k_period: int = 12, smooth_k: int = 5, d_period: int = 5
+) -> Dict[str, Any]:
+    """Stochastic Slow (%K, %D) 시계열 계산 및 현재값/골든크로스 여부 반환."""
+    n = len(candles)
+    if n < k_period:
+        return {"slow_k": 50.0, "slow_d": 50.0, "spread": 0.0, "is_golden_cross": False, "series_k": [], "series_d": []}
+
+    fast_k: List[float] = []
+    for i in range(n):
+        start = max(0, i - k_period + 1)
+        window = candles[start : i + 1]
+        hh = max(float(c["high"]) for c in window)
+        ll = min(float(c["low"]) for c in window)
+        cc = float(candles[i]["close"])
+        denom = hh - ll
+        fk = ((cc - ll) / denom * 100.0) if denom > 0 else 50.0
+        fast_k.append(fk)
+
+    def _sma(arr: List[float], p: int) -> List[float]:
+        out: List[float] = []
+        for i in range(len(arr)):
+            s = max(0, i - p + 1)
+            w = arr[s : i + 1]
+            out.append(sum(w) / len(w))
+        return out
+
+    slow_k_arr = _sma(fast_k, smooth_k)
+    slow_d_arr = _sma(slow_k_arr, d_period)
+
+    curr_k = slow_k_arr[-1]
+    curr_d = slow_d_arr[-1]
+    prev_k = slow_k_arr[-2] if n >= 2 else curr_k
+    prev_d = slow_d_arr[-2] if n >= 2 else curr_d
+    is_gc = (prev_k <= prev_d) and (curr_k > curr_d)
+    spread = curr_k - curr_d
+
+    return {
+        "slow_k": round(curr_k, 2),
+        "slow_d": round(curr_d, 2),
+        "prev_k": round(prev_k, 2),
+        "prev_d": round(prev_d, 2),
+        "spread": round(spread, 2),
+        "is_golden_cross": bool(is_gc),
+        "series_k": [round(x, 2) for x in slow_k_arr[-30:]],
+        "series_d": [round(x, 2) for x in slow_d_arr[-30:]],
+    }
+
+
+def calc_obv_features(candles: List[dict]) -> Dict[str, Any]:
+    """OBV (On-Balance Volume) 시계열, 5봉 기울기(%), 20봉 Z-score 계산."""
+    n = len(candles)
+    if n == 0:
+        return {"obv": 0.0, "obv_slope_5_pct": 0.0, "obv_zscore_20": 0.0, "series": []}
+
+    obv_vals: List[float] = [0.0]
+    for i in range(1, n):
+        c_curr = float(candles[i]["close"])
+        c_prev = float(candles[i - 1]["close"])
+        v = float(candles[i].get("volume") or 0.0)
+        if c_curr > c_prev:
+            obv_vals.append(obv_vals[-1] + v)
+        elif c_curr < c_prev:
+            obv_vals.append(obv_vals[-1] - v)
+        else:
+            obv_vals.append(obv_vals[-1])
+
+    latest_obv = obv_vals[-1]
+    prev_5 = obv_vals[-6] if n >= 6 else obv_vals[0]
+    denom_5 = max(1.0, abs(prev_5))
+    obv_slope_5_pct = ((latest_obv - prev_5) / denom_5) * 100.0
+    obv_slope_5_pct = max(-100.0, min(100.0, obv_slope_5_pct))
+
+    win20 = obv_vals[-20:]
+    mean20 = sum(win20) / len(win20)
+    var20 = sum((x - mean20) ** 2 for x in win20) / len(win20)
+    std20 = math.sqrt(var20)
+    obv_zscore_20 = ((latest_obv - mean20) / std20) if std20 > 0 else 0.0
+    obv_zscore_20 = max(-5.0, min(5.0, obv_zscore_20))
+
+    return {
+        "obv": int(round(latest_obv)),
+        "obv_slope_5_pct": round(obv_slope_5_pct, 2),
+        "obv_zscore_20": round(obv_zscore_20, 2),
+        "series": [int(round(x)) for x in obv_vals[-30:]],
+    }
+
+
+def extract_breakout_indicator_snapshot(candles: List[dict]) -> Dict[str, Any]:
+    """현재 캔들 배열에서 거래량 + Stochastic Slow + OBV 특징 벡터를 추출합니다."""
+    vol_f = calc_volume_features(candles)
+    stoch_f = calc_stochastic_slow_series(candles)
+    obv_f = calc_obv_features(candles)
+    return {
+        "volume": vol_f,
+        "stochastic_slow": stoch_f,
+        "obv": obv_f,
+        "vector": {
+            "vol_ratio_5": float(vol_f["vol_ratio_5"]),
+            "vol_surge_ratio": float(vol_f["vol_surge_ratio"]),
+            "stoch_k": float(stoch_f["slow_k"]),
+            "stoch_d": float(stoch_f["slow_d"]),
+            "stoch_spread": float(stoch_f["spread"]),
+            "obv_slope_5_pct": float(obv_f["obv_slope_5_pct"]),
+            "obv_zscore_20": float(obv_f["obv_zscore_20"]),
+        },
+    }
+
+
+def update_breakout_memory_with_sample(
+    model: dict,
+    symbol: str,
+    name: str,
+    snapshot: Dict[str, Any],
+    timestamp: str,
+    source: str = "manual_learning",
+) -> dict:
+    """상승돌파 발생 시 또는 학습 저장 시 보조지표 모습을 누적 기억(prototype 갱신)합니다."""
+    mem = model.setdefault("breakout_indicator_memory", {
+        "samples": [],
+        "prototype": {
+            "vol_ratio_5": 1.65,
+            "vol_surge_ratio": 1.85,
+            "stoch_k": 58.0,
+            "stoch_d": 52.0,
+            "stoch_spread": 6.0,
+            "obv_slope_5_pct": 4.2,
+            "obv_zscore_20": 1.35,
+        },
+        "sample_count": 0,
+        "updated_at": None,
+    })
+    vec = snapshot.get("vector") or {}
+    samples = mem.get("samples") or []
+
+    # 동일 일자·종목·소스 중복 방지
+    dedup_key = f"{symbol}_{timestamp[:10]}_{source}"
+    if any(s.get("dedup_key") == dedup_key for s in samples):
+        return model
+
+    samples.append({
+        "dedup_key": dedup_key,
+        "symbol": symbol,
+        "name": name,
+        "timestamp": timestamp,
+        "source": source,
+        "vector": vec,
+    })
+    samples = samples[-300:]
+    mem["samples"] = samples
+    mem["sample_count"] = len(samples)
+    mem["updated_at"] = timestamp
+
+    keys = ["vol_ratio_5", "vol_surge_ratio", "stoch_k", "stoch_d", "stoch_spread", "obv_slope_5_pct", "obv_zscore_20"]
+    proto = {}
+    for k in keys:
+        vals = [float(s.get("vector", {}).get(k, 0.0)) for s in samples if isinstance(s.get("vector"), dict)]
+        if vals:
+            proto[k] = round(sum(vals) / len(vals), 3)
+    if proto:
+        mem["prototype"] = proto
+
+    return model
+
+
+def predict_breakout_probability(
+    candles: List[dict],
+    learning_model: dict,
+) -> Dict[str, Any]:
+    """
+    기존 학습된 상승돌파 보조지표 프로토타입(거래량·Stochastic Slow·OBV)과
+    현재 종목의 보조지표 모습을 비교하여 상승돌파 예측율(0~100%)을 산출합니다.
+    """
+    snap = extract_breakout_indicator_snapshot(candles)
+    vec = snap["vector"]
+
+    mem = learning_model.get("breakout_indicator_memory") or {}
+    proto = mem.get("prototype") or {
+        "vol_ratio_5": 1.65,
+        "vol_surge_ratio": 1.85,
+        "stoch_k": 58.0,
+        "stoch_d": 52.0,
+        "stoch_spread": 6.0,
+        "obv_slope_5_pct": 4.2,
+        "obv_zscore_20": 1.35,
+    }
+    sample_count = int(mem.get("sample_count") or len(mem.get("samples") or []))
+
+    # 1) 거래량 점수 (0~100)
+    target_vr5 = max(1.0, float(proto.get("vol_ratio_5", 1.65)))
+    target_vsr = max(1.0, float(proto.get("vol_surge_ratio", 1.85)))
+    vol_sim_1 = min(100.0, max(0.0, (vec["vol_ratio_5"] / target_vr5) * 75.0))
+    vol_sim_2 = min(100.0, max(0.0, (vec["vol_surge_ratio"] / target_vsr) * 75.0))
+    vol_score = min(100.0, (vol_sim_1 * 0.55 + vol_sim_2 * 0.45) + (15.0 if vec["vol_ratio_5"] >= 1.5 else 0.0))
+
+    # 2) Stochastic Slow 점수 (0~100)
+    target_k = float(proto.get("stoch_k", 58.0))
+    target_sp = float(proto.get("stoch_spread", 6.0))
+    k_dist = abs(vec["stoch_k"] - target_k)
+    k_sim = max(0.0, 100.0 - k_dist * 1.4)
+    sp_score = 70.0 + min(30.0, vec["stoch_spread"] * 3.0) if vec["stoch_spread"] > 0 else max(10.0, 50.0 + vec["stoch_spread"] * 2.5)
+    gc_bonus = 18.0 if snap["stochastic_slow"]["is_golden_cross"] else 0.0
+    stoch_score = min(100.0, k_sim * 0.45 + sp_score * 0.55 + gc_bonus)
+
+    # 3) OBV 점수 (0~100)
+    target_obv_slp = max(0.5, float(proto.get("obv_slope_5_pct", 4.2)))
+    target_obv_z = max(0.2, float(proto.get("obv_zscore_20", 1.35)))
+    obv_slp_score = min(100.0, max(0.0, 45.0 + (vec["obv_slope_5_pct"] / target_obv_slp) * 40.0))
+    obv_z_score = min(100.0, max(0.0, 45.0 + (vec["obv_zscore_20"] / target_obv_z) * 40.0))
+    obv_score = min(100.0, obv_slp_score * 0.5 + obv_z_score * 0.5)
+
+    # 종합 가중치 (거래량 35% + Stochastic Slow 35% + OBV 30%)
+    total_prob = round(vol_score * 0.35 + stoch_score * 0.35 + obv_score * 0.30, 1)
+    total_prob = max(0.0, min(99.5, total_prob))
+
+    if total_prob >= 75:
+        grade = "높음 (강력 돌파 관심)"
+    elif total_prob >= 55:
+        grade = "보통 (상승 모멘텀 관찰)"
+    else:
+        grade = "낮음 (관망)"
+
+    return {
+        "probability_pct": total_prob,
+        "grade": grade,
+        "sample_count": sample_count,
+        "scores": {
+            "volume_score": round(vol_score, 1),
+            "stochastic_score": round(stoch_score, 1),
+            "obv_score": round(obv_score, 1),
+        },
+        "current": snap,
+        "learned_prototype": proto,
+    }
+
+
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
@@ -2676,9 +2967,12 @@ def compute_weekly_trend_channel(
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
+    breakout_prediction = predict_breakout_probability(display_candles, learning_model)
+
     empty_pad = [None] * n_total
     return {
         "trend_alerts": trend_alerts,
+        "breakout_prediction": breakout_prediction,
         "candles": display_candles,
         "fit_start_idx": fit_start_idx,
         "mid_line": mid_line,
@@ -3338,6 +3632,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                         res["trend_alerts"] = wk_ch.get("trend_alerts") or []
                         res["is_lower_rebound"] = bool((wk_ch.get("summary") or {}).get("is_lower_rebound"))
                         res["is_upper_breakout"] = bool((wk_ch.get("summary") or {}).get("is_upper_breakout"))
+                        res["breakout_prediction"] = wk_ch.get("breakout_prediction") or {}
                     except Exception:
                         res["trend_channel_summary"] = {}
                         res["trend_channel_params"] = {}
@@ -3495,6 +3790,19 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
         "anchor_shift_pct": round(req.anchor_shift_pct, 2),
         "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
     })
+
+    # 상승돌파 학습자료 저장 시 해당 종목의 거래량·Stochastic Slow·OBV 모습도 함께 기억
+    try:
+        async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as _c:
+            _wk = await fetch_kr_stock_candles(sym, "1wk", "5y", _c)
+            _candles = _wk.get("candles") or []
+            if _candles:
+                _snap = extract_breakout_indicator_snapshot(_candles)
+                update_breakout_memory_with_sample(
+                    model, sym, sym_entry["name"], _snap, now_str, source="channel_learning"
+                )
+    except Exception:
+        pass
 
     saved_model = save_stock_learning(model)
     corpus_summary = build_learning_corpus_summary(saved_model)
