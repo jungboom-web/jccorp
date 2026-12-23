@@ -3419,7 +3419,16 @@ async def get_korean_stock_candles_endpoint(
 
 
 @stock_router.get("/watchlist")
-async def get_stocks_watchlist():
+async def get_stocks_watchlist(pull: bool = Query(default=True)):
+    if pull and GITHUB_TOKEN and GITHUB_REPO:
+        try:
+            remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+            if isinstance(remote_wl, list) and remote_wl:
+                normalized_remote = _normalize_watchlist_items(remote_wl)
+                if normalized_remote:
+                    save_stock_watchlist(normalized_remote)
+        except Exception as e:
+            print(f"[Watchlist Pull Warning]: {e}")
     wl = load_stock_watchlist()
     return {
         "status": "ok",
@@ -3463,17 +3472,19 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest, background_tasks: Bac
 
 
 @stock_router.post("/watchlist/sync")
-async def sync_stocks_watchlist(req: WatchlistSyncRequest, background_tasks: BackgroundTasks):
+async def sync_stocks_watchlist(req: WatchlistSyncRequest):
     normalized = _normalize_watchlist_items(req.watchlist)
     save_stock_watchlist(normalized)
-    background_tasks.add_task(
-        github_push_json_file,
-        GITHUB_STOCK_WATCHLIST_PATH,
-        normalized,
-        "chore(stocks): sync watchlist slots",
-    )
+    github_pushed = False
+    if GITHUB_TOKEN and GITHUB_REPO:
+        github_pushed = await github_push_json_file(
+            GITHUB_STOCK_WATCHLIST_PATH,
+            normalized,
+            "chore(stocks): sync watchlist slots",
+        )
     return {
         "status": "success",
+        "github_pushed": github_pushed,
         "count": len(normalized),
         "max_limit": MAX_WATCHLIST_STOCKS,
         "watchlist": normalized,
@@ -3882,12 +3893,9 @@ async def _startup_sync_stocks():
     try:
         remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
         if isinstance(remote_wl, list) and remote_wl:
-            if os.path.exists(STOCK_WATCHLIST_FILE):
-                local_wl = load_stock_watchlist()
-                merged_wl = _normalize_watchlist_items(local_wl + remote_wl)
-            else:
-                merged_wl = _normalize_watchlist_items(remote_wl)
-            save_stock_watchlist(merged_wl)
+            merged_wl = _normalize_watchlist_items(remote_wl)
+            if merged_wl:
+                save_stock_watchlist(merged_wl)
 
         local_learn = load_stock_learning()
         remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
