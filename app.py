@@ -24,7 +24,8 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-app = FastAPI(title="무역 손익 정산 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
+APP_VERSION = "20261223-V3.27"
+app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,6 +70,26 @@ GITHUB_BRANCH = (os.environ.get("GITHUB_BRANCH") or "main").strip()
 GITHUB_QUOTES_PATH = (os.environ.get("GITHUB_QUOTES_PATH") or "mlcc_quotes.json").strip().lstrip("/")
 GITHUB_STOCK_WATCHLIST_PATH = (os.environ.get("GITHUB_STOCK_WATCHLIST_PATH") or "stock_watchlist.json").strip().lstrip("/")
 GITHUB_STOCK_LEARNING_PATH = (os.environ.get("GITHUB_STOCK_LEARNING_PATH") or "stock_trend_learning.json").strip().lstrip("/")
+
+# ==================== [영역 3] 매입원가관리 독립 저장소/동기화 설정 ====================
+PURCHASE_COSTS_FILE = os.path.join(DATA_DIR, "purchase_costs.json")
+BACKUP_PURCHASE_COSTS_FILE = os.path.join(BASE_DIR, "purchase_costs.json")
+TMP_PURCHASE_COSTS_FILE = "/tmp/jccorp_purchase_costs_backup.json"
+DELETED_PC_IDS_FILE = os.path.join(DATA_DIR, "deleted_purchase_cost_ids.json")
+GITHUB_PURCHASE_COSTS_PATH = (os.environ.get("GITHUB_PURCHASE_COSTS_PATH") or "purchase_costs.json").strip().lstrip("/")
+
+PC_SYNC_STATE = {
+    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+    "repo": GITHUB_REPO or None,
+    "branch": GITHUB_BRANCH,
+    "path": GITHUB_PURCHASE_COSTS_PATH,
+    "last_pull_at": None,
+    "last_pull_ok": None,
+    "last_push_at": None,
+    "last_push_ok": None,
+    "last_error": None,
+}
+
 
 GITHUB_SYNC_STATE = {
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
@@ -3861,7 +3882,8 @@ async def home(request: Request):
 async def health_check():
     return {
         "status": "ok",
-        "isolated_modules": ["trade_mlcc_router", "stock_router"],
+        "isolated_modules": ["trade_mlcc_router", "purchase_cost_router", "stock_router"],
+ "version": APP_VERSION,
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
@@ -3869,7 +3891,362 @@ async def health_check():
     }
 
 
+
+
+# ==================== [모듈 C] 매입원가관리 완전 독립 APIRouter 모듈 ====================
+
+purchase_cost_router = APIRouter(prefix="/api/purchase-costs", tags=["purchase_costs"])
+
+
+class PurchaseCostRequest(BaseModel):
+    id: Optional[str] = None
+    part_name: str
+    receipt_date: str
+    vendor: str
+    cost_currency: str = "JPY"
+    cost_amount: float
+    cost_krw: Optional[float] = None
+    is_krw_manual: Optional[bool] = False
+    applied_fx_rate: Optional[float] = None
+    reel_unit: Optional[str] = ""
+    lead_time: Optional[str] = ""
+    notes: Optional[str] = ""
+    created_seq: Optional[int] = None
+
+
+class PurchaseCostUpdateRequest(BaseModel):
+    part_name: str
+    receipt_date: str
+    vendor: str
+    cost_currency: str = "JPY"
+    cost_amount: float
+    cost_krw: Optional[float] = None
+    is_krw_manual: Optional[bool] = False
+    applied_fx_rate: Optional[float] = None
+    reel_unit: Optional[str] = ""
+    lead_time: Optional[str] = ""
+    notes: Optional[str] = ""
+
+
+class PurchaseCostSyncBulkRequest(BaseModel):
+    items: List[dict]
+    deleted_ids: Optional[List[str]] = []
+
+
+def _load_deleted_pc_ids() -> set[str]:
+    if os.path.exists(DELETED_PC_IDS_FILE):
+        try:
+            with open(DELETED_PC_IDS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
+        except Exception:
+            pass
+    return set()
+
+
+def _save_deleted_pc_ids(ids: set[str]) -> None:
+    try:
+        parent = os.path.dirname(DELETED_PC_IDS_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(DELETED_PC_IDS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(ids), f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Deleted PC IDs save warning: {e}")
+
+
+DELETED_PC_IDS: set[str] = _load_deleted_pc_ids()
+
+
+def _read_json_pc(path: str) -> List[dict]:
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
+        except Exception:
+            pass
+    return []
+
+
+def _merge_pc_lists(*lists: List[dict]) -> List[dict]:
+    merged_by_id = {}
+    for p_list in lists:
+        if not p_list:
+            continue
+        for item in p_list:
+            if not isinstance(item, dict):
+                continue
+            iid = str(item.get("id") or "")
+            key = iid if iid else f"{item.get('part_name','')}_{item.get('receipt_date','')}_{item.get('vendor','')}_{item.get('created_at','')}"
+            existing = merged_by_id.get(key)
+            if not existing:
+                merged_by_id[key] = item
+            else:
+                prev_ts = existing.get("updated_at") or existing.get("created_at") or ""
+                curr_ts = item.get("updated_at") or item.get("created_at") or ""
+                if curr_ts >= prev_ts:
+                    merged_by_id[key] = item
+    return list(merged_by_id.values())
+
+
+def sort_purchase_costs(items: List[dict]) -> List[dict]:
+    # 품목별 그룹(오름차순) + 동일 품목 내 접수일 내림차순
+    by_date_desc = sorted(
+        items,
+        key=lambda x: (
+            str(x.get("receipt_date") or ""),
+            int(x.get("created_seq") or 0),
+            str(x.get("created_at") or ""),
+            str(x.get("id") or ""),
+        ),
+        reverse=True,
+    )
+    return sorted(by_date_desc, key=lambda x: str(x.get("part_name") or "").strip().lower())
+
+
+def load_purchase_costs() -> List[dict]:
+    primary = _read_json_pc(PURCHASE_COSTS_FILE)
+    backup = _read_json_pc(BACKUP_PURCHASE_COSTS_FILE)
+    tmp_bak = _read_json_pc(TMP_PURCHASE_COSTS_FILE)
+    merged = _merge_pc_lists(backup, tmp_bak, primary)
+    if DELETED_PC_IDS:
+        merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
+    return sort_purchase_costs(merged)
+
+
+def save_purchase_costs(items: List[dict]) -> None:
+    payload = json.dumps(items, ensure_ascii=False, indent=2)
+    for target in {PURCHASE_COSTS_FILE, BACKUP_PURCHASE_COSTS_FILE, TMP_PURCHASE_COSTS_FILE}:
+        try:
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{target}.tmp.{os.getpid()}"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp_path, target)
+        except Exception as e:
+            print(f"Purchase cost save warning ({target}): {e}")
+
+
+def extract_pc_part_names(items: List[dict]) -> List[dict]:
+    stats: dict[str, dict] = {}
+    for it in sort_purchase_costs(items):
+        p_name = str(it.get("part_name") or "").strip()
+        if not p_name:
+            continue
+        vendor = str(it.get("vendor") or "").strip()
+        r_date = str(it.get("receipt_date") or "").strip()
+        if p_name not in stats:
+            stats[p_name] = {
+                "part_name": p_name,
+                "count": 1,
+                "latest_date": r_date,
+                "latest_vendor": vendor,
+                "vendors": [vendor] if vendor else [],
+            }
+        else:
+            entry = stats[p_name]
+            entry["count"] += 1
+            if vendor and vendor not in entry["vendors"]:
+                entry["vendors"].append(vendor)
+            if r_date and (not entry["latest_date"] or r_date > entry["latest_date"]):
+                entry["latest_date"] = r_date
+                if vendor:
+                    entry["latest_vendor"] = vendor
+    return list(stats.values())
+
+
+@purchase_cost_router.get("")
+async def get_purchase_costs(part_name: Optional[str] = Query(default=None), pull: bool = Query(default=True)):
+    if pull and PC_SYNC_STATE["enabled"]:
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        remote_items, _ = await github_pull_json_file(GITHUB_PURCHASE_COSTS_PATH)
+        if isinstance(remote_items, list):
+            local_before = load_purchase_costs()
+            merged = _merge_pc_lists(local_before, remote_items)
+            if DELETED_PC_IDS:
+                merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
+            save_purchase_costs(merged)
+            PC_SYNC_STATE.update({"last_pull_at": now_str, "last_pull_ok": True, "last_error": None})
+
+    all_items = load_purchase_costs()
+    part_summary = extract_pc_part_names(all_items)
+    visible = all_items
+    if part_name:
+        visible = [x for x in all_items if str(x.get("part_name") or "").strip() == part_name.strip()]
+    return {
+        "status": "ok",
+        "items": sort_purchase_costs(visible),
+        "part_names": [p["part_name"] for p in part_summary],
+        "part_summary": part_summary,
+        "github_sync": PC_SYNC_STATE,
+    }
+
+
+@purchase_cost_router.post("")
+async def create_purchase_cost(req: PurchaseCostRequest, background_tasks: BackgroundTasks):
+    curr = req.cost_currency.upper()
+    dec = 3 if curr == "JPY" else (6 if curr == "USD" else 2)
+    amt_fmt = fmt_num(req.cost_amount, dec)
+
+    rates = await get_current_rate_dict()
+    fx_rate = req.applied_fx_rate
+    if not fx_rate or fx_rate <= 0:
+        fx_rate = rates["JPY_KRW"] if curr == "JPY" else (rates["USD_KRW"] if curr == "USD" else 1.0)
+
+    if req.is_krw_manual and req.cost_krw is not None:
+        krw_val = float(req.cost_krw)
+    else:
+        krw_val = req.cost_amount * fx_rate if curr != "KRW" else req.cost_amount
+
+    item_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
+    if str(item_id) in DELETED_PC_IDS:
+        DELETED_PC_IDS.discard(str(item_id))
+        _save_deleted_pc_ids(DELETED_PC_IDS)
+
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    new_item = {
+        "id": item_id,
+        "part_name": req.part_name.strip(),
+        "receipt_date": req.receipt_date,
+        "vendor": req.vendor.strip(),
+        "cost_currency": curr,
+        "cost_amount": req.cost_amount,
+        "cost_formatted": amt_fmt,
+        "cost_krw": fmt_num(krw_val, 2),
+        "cost_krw_raw": round(krw_val, 2),
+        "is_krw_manual": bool(req.is_krw_manual),
+        "applied_fx_rate": round(float(fx_rate), 6),
+        "reel_unit": (req.reel_unit or "").strip(),
+        "lead_time": (req.lead_time or "").strip(),
+        "notes": (req.notes or "").strip(),
+        "created_seq": req.created_seq,
+        "created_at": now_str,
+        "updated_at": now_str,
+    }
+
+    items = load_purchase_costs()
+    items = [x for x in items if str(x.get("id")) != str(item_id)]
+    items.append(new_item)
+    save_purchase_costs(items)
+
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_PURCHASE_COSTS_PATH,
+        items,
+        f"feat(purchase-costs): add {req.part_name} ({req.vendor})",
+    )
+    return {"status": "success", "item": new_item, "github_sync": PC_SYNC_STATE}
+
+
+@purchase_cost_router.put("/{item_id}")
+async def update_purchase_cost(item_id: str, req: PurchaseCostUpdateRequest, background_tasks: BackgroundTasks):
+    items = load_purchase_costs()
+    idx = next((i for i, x in enumerate(items) if str(x.get("id")) == str(item_id)), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="해당 매입원가 내역을 찾을 수 없습니다.")
+
+    curr = req.cost_currency.upper()
+    dec = 3 if curr == "JPY" else (6 if curr == "USD" else 2)
+    rates = await get_current_rate_dict()
+    fx_rate = req.applied_fx_rate
+    if not fx_rate or fx_rate <= 0:
+        fx_rate = rates["JPY_KRW"] if curr == "JPY" else (rates["USD_KRW"] if curr == "USD" else 1.0)
+
+    if req.is_krw_manual and req.cost_krw is not None:
+        krw_val = float(req.cost_krw)
+    else:
+        krw_val = req.cost_amount * fx_rate if curr != "KRW" else req.cost_amount
+
+    items[idx].update({
+        "part_name": req.part_name.strip(),
+        "receipt_date": req.receipt_date,
+        "vendor": req.vendor.strip(),
+        "cost_currency": curr,
+        "cost_amount": req.cost_amount,
+        "cost_formatted": fmt_num(req.cost_amount, dec),
+        "cost_krw": fmt_num(krw_val, 2),
+        "cost_krw_raw": round(krw_val, 2),
+        "is_krw_manual": bool(req.is_krw_manual),
+        "applied_fx_rate": round(float(fx_rate), 6),
+        "reel_unit": (req.reel_unit or "").strip(),
+        "lead_time": (req.lead_time or "").strip(),
+        "notes": (req.notes or "").strip(),
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    save_purchase_costs(items)
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_PURCHASE_COSTS_PATH,
+        items,
+        f"chore(purchase-costs): update {req.part_name} ({req.vendor})",
+    )
+    return {"status": "success", "item": items[idx], "github_sync": PC_SYNC_STATE}
+
+
+@purchase_cost_router.delete("/{item_id}")
+async def delete_purchase_cost(item_id: str, background_tasks: BackgroundTasks):
+    items = load_purchase_costs()
+    new_items = [x for x in items if str(x.get("id")) != str(item_id)]
+    if len(new_items) == len(items):
+        raise HTTPException(status_code=404, detail="해당 매입원가 내역을 찾을 수 없습니다.")
+    DELETED_PC_IDS.add(str(item_id))
+    _save_deleted_pc_ids(DELETED_PC_IDS)
+    save_purchase_costs(new_items)
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_PURCHASE_COSTS_PATH,
+        new_items,
+        f"chore(purchase-costs): delete {item_id}",
+    )
+    return {"status": "success", "message": "매입원가 내역이 삭제되었습니다.", "github_sync": PC_SYNC_STATE}
+
+
+@purchase_cost_router.post("/sync/push")
+async def push_purchase_costs_sync(req: Optional[PurchaseCostSyncBulkRequest] = None):
+    if req and req.deleted_ids:
+        for did in req.deleted_ids:
+            if did:
+                DELETED_PC_IDS.add(str(did))
+        _save_deleted_pc_ids(DELETED_PC_IDS)
+
+    local_items = load_purchase_costs()
+    if req and req.items:
+        local_items = _merge_pc_lists(local_items, req.items)
+        if DELETED_PC_IDS:
+            local_items = [x for x in local_items if str(x.get("id")) not in DELETED_PC_IDS]
+    save_purchase_costs(local_items)
+    pushed = await github_push_json_file(GITHUB_PURCHASE_COSTS_PATH, local_items, "chore(purchase-costs): client sync push")
+    return {
+        "status": "success" if pushed else ("disabled" if not PC_SYNC_STATE["enabled"] else "error"),
+        "pushed": pushed,
+        "items": sort_purchase_costs(local_items),
+        "github_sync": PC_SYNC_STATE,
+    }
+
+
+async def _startup_sync_purchase_costs():
+    try:
+        local_items = load_purchase_costs()
+        if PC_SYNC_STATE["enabled"]:
+            remote_items, _ = await github_pull_json_file(GITHUB_PURCHASE_COSTS_PATH)
+            if isinstance(remote_items, list):
+                merged = _merge_pc_lists(local_items, remote_items)
+                if DELETED_PC_IDS:
+                    merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
+                save_purchase_costs(merged)
+                if len(merged) != len(remote_items):
+                    await github_push_json_file(GITHUB_PURCHASE_COSTS_PATH, merged, "chore(purchase-costs): startup auto-sync push")
+    except Exception as e:
+        print(f"[Startup Warning - PurchaseCosts]: {e}")
+
+
 app.include_router(trade_mlcc_router)
+app.include_router(purchase_cost_router)
 app.include_router(stock_router)
 
 
@@ -3923,6 +4300,7 @@ async def on_startup():
     await asyncio.gather(
         _startup_sync_trade_mlcc(),
         _startup_sync_stocks(),
+ _startup_sync_purchase_costs(),
     )
 
 
