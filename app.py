@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261223-V3.27"
+APP_VERSION = "20261224-V3.29"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -61,8 +61,10 @@ DELETED_IDS_FILE = os.path.join(DATA_DIR, "deleted_quote_ids.json")
 # ==================== [영역 2] 추세추종 독립 저장소/동기화 설정 ====================
 STOCK_WATCHLIST_FILE = os.path.join(DATA_DIR, "stock_watchlist.json")
 BACKUP_STOCK_WATCHLIST_FILE = os.path.join(BASE_DIR, "stock_watchlist.json")
+TMP_STOCK_WATCHLIST_FILE = "/tmp/jccorp_stock_watchlist_backup.json"
 STOCK_LEARNING_FILE = os.path.join(DATA_DIR, "stock_trend_learning.json")
 BACKUP_STOCK_LEARNING_FILE = os.path.join(BASE_DIR, "stock_trend_learning.json")
+TMP_STOCK_LEARNING_FILE = "/tmp/jccorp_stock_trend_learning_backup.json"
 
 GITHUB_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
 GITHUB_REPO = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
@@ -1748,9 +1750,22 @@ def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
     return list(dedup.values())
 
 
+def has_saved_stock_watchlist_file() -> bool:
+    for path in (STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE):
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, list) and data:
+                        return True
+            except Exception:
+                pass
+    return False
+
+
 def load_stock_watchlist() -> List[dict]:
     items = []
-    for path in (STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE):
+    for path in (STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE):
         if os.path.exists(path):
             try:
                 with open(path, "r", encoding="utf-8") as f:
@@ -1770,7 +1785,7 @@ def load_stock_watchlist() -> List[dict]:
 def save_stock_watchlist(watchlist: List[dict]) -> None:
     trimmed = _normalize_watchlist_items(watchlist)
     payload = json.dumps(trimmed, ensure_ascii=False, indent=2)
-    for target in {STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE}:
+    for target in {STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE}:
         try:
             parent = os.path.dirname(target)
             if parent:
@@ -1943,13 +1958,15 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
 def load_stock_learning() -> dict:
     primary = _read_single_learning_file(STOCK_LEARNING_FILE)
     backup = _read_single_learning_file(BACKUP_STOCK_LEARNING_FILE)
-    return merge_learning_models(backup, primary)
+    tmp_bak = _read_single_learning_file(TMP_STOCK_LEARNING_FILE)
+    merged = merge_learning_models(tmp_bak, backup)
+    return merge_learning_models(merged, primary)
 
 
 def save_stock_learning(model: dict) -> dict:
     normalized = _recompute_learning_corpus_aggregates(model)
     payload = json.dumps(normalized, ensure_ascii=False, indent=2)
-    for target in {STOCK_LEARNING_FILE, BACKUP_STOCK_LEARNING_FILE}:
+    for target in {STOCK_LEARNING_FILE, BACKUP_STOCK_LEARNING_FILE, TMP_STOCK_LEARNING_FILE}:
         try:
             parent = os.path.dirname(target)
             if parent:
@@ -3441,6 +3458,7 @@ async def get_korean_stock_candles_endpoint(
 
 @stock_router.get("/watchlist")
 async def get_stocks_watchlist(pull: bool = Query(default=True)):
+    pulled_from_github = False
     if pull and GITHUB_TOKEN and GITHUB_REPO:
         try:
             remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
@@ -3448,13 +3466,26 @@ async def get_stocks_watchlist(pull: bool = Query(default=True)):
                 normalized_remote = _normalize_watchlist_items(remote_wl)
                 if normalized_remote:
                     save_stock_watchlist(normalized_remote)
+                    pulled_from_github = True
         except Exception as e:
             print(f"[Watchlist Pull Warning]: {e}")
+    has_local_file = has_saved_stock_watchlist_file()
     wl = load_stock_watchlist()
+    if pulled_from_github:
+        source = "github"
+        is_default = False
+    elif has_local_file:
+        source = "local"
+        is_default = False
+    else:
+        source = "default"
+        is_default = True
     return {
         "status": "ok",
         "count": len(wl),
         "max_limit": MAX_WATCHLIST_STOCKS,
+        "source": source,
+        "is_default": is_default,
         "watchlist": wl,
     }
 
@@ -3532,7 +3563,7 @@ async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundT
 
 
 @stock_router.get("/learning")
-async def get_stock_learning_corpus(pull: bool = Query(default=False)):
+async def get_stock_learning_corpus(pull: bool = Query(default=True)):
     local_model = load_stock_learning()
     if pull and STOCK_LEARNING_SYNC_STATE["enabled"]:
         now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
@@ -3933,6 +3964,10 @@ class PurchaseCostSyncBulkRequest(BaseModel):
     deleted_ids: Optional[List[str]] = []
 
 
+class PurchaseCostImportExcelRequest(BaseModel):
+ items: List[dict]
+
+
 def _load_deleted_pc_ids() -> set[str]:
     if os.path.exists(DELETED_PC_IDS_FILE):
         try:
@@ -4227,6 +4262,85 @@ async def push_purchase_costs_sync(req: Optional[PurchaseCostSyncBulkRequest] = 
         "items": sort_purchase_costs(local_items),
         "github_sync": PC_SYNC_STATE,
     }
+
+
+
+@purchase_cost_router.post("/import-bulk")
+async def import_purchase_costs_bulk(req: PurchaseCostImportExcelRequest, background_tasks: BackgroundTasks):
+ if not req.items:
+  raise HTTPException(status_code=400, detail="업로드할 매입원가 데이터가 없습니다.")
+ rates = await get_current_rate_dict()
+ now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+ existing_items = load_purchase_costs()
+ max_seq = max((int(x.get("created_seq") or 0) for x in existing_items), default=0)
+ imported = []
+ for idx, raw in enumerate(req.items):
+  if not isinstance(raw, dict):
+   continue
+  part_name = str(raw.get("part_name") or "").strip()
+  receipt_date = str(raw.get("receipt_date") or "").strip()
+  vendor = str(raw.get("vendor") or "").strip()
+  if not part_name:
+   continue
+  if not receipt_date:
+   receipt_date = datetime.now(KST).strftime("%Y-%m-%d")
+  curr = str(raw.get("cost_currency") or "JPY").strip().upper()
+  if curr not in ("JPY", "USD", "KRW"):
+   curr = "JPY"
+  dec = 3 if curr == "JPY" else (6 if curr == "USD" else 2)
+  cost_amount = _to_float_safe(raw.get("cost_amount"), 0.0)
+  fx_rate = _to_float_safe(raw.get("applied_fx_rate"), 0.0)
+  if fx_rate <= 0:
+   fx_rate = rates["JPY_KRW"] if curr == "JPY" else (rates["USD_KRW"] if curr == "USD" else 1.0)
+  raw_krw = raw.get("cost_krw")
+  is_manual = bool(raw.get("is_krw_manual")) or (raw_krw is not None and str(raw_krw).strip() != "")
+  if is_manual and raw_krw is not None and _to_float_safe(raw_krw, 0.0) > 0:
+   krw_val = _to_float_safe(raw_krw, 0.0)
+  else:
+   krw_val = cost_amount * fx_rate if curr != "KRW" else cost_amount
+   is_manual = False
+  max_seq += 1
+  item_id = str(raw.get("id") or f"{datetime.now(KST).strftime('%Y%m%d%H%M%S%f')}_{idx}")
+  if item_id in DELETED_PC_IDS:
+   DELETED_PC_IDS.discard(item_id)
+  imported.append({
+   "id": item_id,
+   "part_name": part_name,
+   "receipt_date": receipt_date,
+   "vendor": vendor,
+   "cost_currency": curr,
+   "cost_amount": cost_amount,
+   "cost_formatted": fmt_num(cost_amount, dec),
+   "cost_krw": fmt_num(krw_val, 2),
+   "cost_krw_raw": round(krw_val, 2),
+   "is_krw_manual": is_manual,
+   "applied_fx_rate": round(float(fx_rate), 6),
+   "reel_unit": str(raw.get("reel_unit") or "").strip(),
+   "lead_time": str(raw.get("lead_time") or "").strip(),
+   "notes": str(raw.get("notes") or "").strip(),
+   "created_seq": max_seq,
+   "created_at": now_str,
+   "updated_at": now_str,
+  })
+ _save_deleted_pc_ids(DELETED_PC_IDS)
+ merged = _merge_pc_lists(existing_items, imported)
+ if DELETED_PC_IDS:
+  merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
+ merged = sort_purchase_costs(merged)
+ save_purchase_costs(merged)
+ background_tasks.add_task(
+  github_push_json_file,
+  GITHUB_PURCHASE_COSTS_PATH,
+  merged,
+  f"feat(purchase-costs): excel bulk import ({len(imported)} rows)",
+ )
+ return {
+  "status": "success",
+  "imported_count": len(imported),
+  "total_count": len(merged),
+  "items": merged,
+  "github_sync": PC_SYNC_STATE,
+ }
 
 
 async def _startup_sync_purchase_costs():
