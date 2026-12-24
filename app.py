@@ -13,7 +13,7 @@ import zoneinfo
 import httpx
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 try:
@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261224-V3.29"
+APP_VERSION = "20261224-V3.30"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -3891,30 +3891,144 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
 
 # ==================== 엔트리포인트 & 독립 라우터 등록 ====================
 
-@app.get("/", response_class=HTMLResponse)
+SERVICE_WORKER_JS = f"""
+const CACHE_NAME = 'jccorp-shell-{APP_VERSION}';
+const SHELL_URL = '/';
+const NETWORK_TIMEOUT_MS = 1800;
+
+async function fetchAndCacheIfValid(request) {{
+  const res = await fetch(request, {{ cache: 'no-store', credentials: 'same-origin' }});
+  if (!res || res.status !== 200) return {{ res, valid: false }};
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('text/html')) return {{ res, valid: false }};
+  const bodyText = await res.clone().text();
+  const isAppShell = bodyText.includes('id="tradeTab"') && bodyText.includes('id="appVersionDisplay"');
+  if (isAppShell) {{
+    try {{
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(SHELL_URL, new Response(bodyText, {{
+        status: 200,
+        headers: {{ 'Content-Type': 'text/html; charset=utf-8' }}
+      }}));
+    }} catch (e) {{}}
+  }}
+  return {{ res, valid: isAppShell }};
+}}
+
+self.addEventListener('install', (event) => {{
+  self.skipWaiting();
+  event.waitUntil((async () => {{
+    try {{
+      await fetchAndCacheIfValid(new Request(SHELL_URL, {{ cache: 'no-store', credentials: 'same-origin' }}));
+    }} catch (e) {{}}
+  }})());
+}});
+
+self.addEventListener('activate', (event) => {{
+  event.waitUntil((async () => {{
+    try {{
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith('jccorp-shell-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      );
+    }} catch (e) {{}}
+    await self.clients.claim();
+  }})());
+}});
+
+self.addEventListener('fetch', (event) => {{
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try {{
+    url = new URL(req.url);
+  }} catch (e) {{
+    return;
+  }}
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/health' || url.pathname === '/sw.js') return;
+  if (url.pathname !== '/') return;
+
+  const networkPromise = fetchAndCacheIfValid(req)
+    .then((result) => result)
+    .catch(() => ({{ res: null, valid: false }}));
+
+  event.waitUntil(networkPromise);
+
+  event.respondWith((async () => {{
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(SHELL_URL);
+
+    if (!cached) {{
+      const net = await networkPromise;
+      if (net && net.res) return net.res;
+      return new Response('서버에 연결할 수 없습니다. 잠시 후 새로고침해 주세요.', {{
+        status: 503,
+        headers: {{ 'Content-Type': 'text/plain; charset=utf-8' }}
+      }});
+    }}
+
+    let timerId = null;
+    const timeoutPromise = new Promise((resolve) => {{
+      timerId = setTimeout(() => resolve({{ res: null, valid: false, timedOut: true }}), NETWORK_TIMEOUT_MS);
+    }});
+
+    const raceResult = await Promise.race([
+      networkPromise.finally(() => {{ if (timerId) clearTimeout(timerId); }}),
+      timeoutPromise
+    ]);
+
+    if (raceResult && raceResult.valid && raceResult.res) {{
+      return raceResult.res;
+    }}
+    return cached;
+  }})());
+}});
+""".strip() + "\n"
+
+
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home(request: Request):
+    headers = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    }
+    if request.method == "HEAD":
+        return Response(status_code=200, media_type="text/html; charset=utf-8", headers=headers)
     try:
         today = datetime.now(KST).date()
         default_date = today.isoformat()
         html_content = load_index_html(default_date)
-        return HTMLResponse(
-            content=html_content,
-            headers={
-                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            },
-        )
+        return HTMLResponse(content=html_content, headers=headers)
     except Exception as e:
         return HTMLResponse(content=f"<h3>서버 내부 오류: {str(e)}</h3>", status_code=500)
 
 
-@app.get("/health")
-async def health_check():
+@app.get("/sw.js")
+async def service_worker():
+    return Response(
+        content=SERVICE_WORKER_JS,
+        media_type="application/javascript; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+            "Service-Worker-Allowed": "/",
+        },
+    )
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
+async def health_check(request: Request):
+    if request.method == "HEAD":
+        return Response(status_code=200)
     return {
         "status": "ok",
         "isolated_modules": ["trade_mlcc_router", "purchase_cost_router", "stock_router"],
- "version": APP_VERSION,
+        "version": APP_VERSION,
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
@@ -3965,7 +4079,7 @@ class PurchaseCostSyncBulkRequest(BaseModel):
 
 
 class PurchaseCostImportExcelRequest(BaseModel):
- items: List[dict]
+    items: List[dict]
 
 
 def _load_deleted_pc_ids() -> set[str]:
@@ -4267,80 +4381,80 @@ async def push_purchase_costs_sync(req: Optional[PurchaseCostSyncBulkRequest] = 
 
 @purchase_cost_router.post("/import-bulk")
 async def import_purchase_costs_bulk(req: PurchaseCostImportExcelRequest, background_tasks: BackgroundTasks):
- if not req.items:
-  raise HTTPException(status_code=400, detail="업로드할 매입원가 데이터가 없습니다.")
- rates = await get_current_rate_dict()
- now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
- existing_items = load_purchase_costs()
- max_seq = max((int(x.get("created_seq") or 0) for x in existing_items), default=0)
- imported = []
- for idx, raw in enumerate(req.items):
-  if not isinstance(raw, dict):
-   continue
-  part_name = str(raw.get("part_name") or "").strip()
-  receipt_date = str(raw.get("receipt_date") or "").strip()
-  vendor = str(raw.get("vendor") or "").strip()
-  if not part_name:
-   continue
-  if not receipt_date:
-   receipt_date = datetime.now(KST).strftime("%Y-%m-%d")
-  curr = str(raw.get("cost_currency") or "JPY").strip().upper()
-  if curr not in ("JPY", "USD", "KRW"):
-   curr = "JPY"
-  dec = 3 if curr == "JPY" else (6 if curr == "USD" else 2)
-  cost_amount = _to_float_safe(raw.get("cost_amount"), 0.0)
-  fx_rate = _to_float_safe(raw.get("applied_fx_rate"), 0.0)
-  if fx_rate <= 0:
-   fx_rate = rates["JPY_KRW"] if curr == "JPY" else (rates["USD_KRW"] if curr == "USD" else 1.0)
-  raw_krw = raw.get("cost_krw")
-  is_manual = bool(raw.get("is_krw_manual")) or (raw_krw is not None and str(raw_krw).strip() != "")
-  if is_manual and raw_krw is not None and _to_float_safe(raw_krw, 0.0) > 0:
-   krw_val = _to_float_safe(raw_krw, 0.0)
-  else:
-   krw_val = cost_amount * fx_rate if curr != "KRW" else cost_amount
-   is_manual = False
-  max_seq += 1
-  item_id = str(raw.get("id") or f"{datetime.now(KST).strftime('%Y%m%d%H%M%S%f')}_{idx}")
-  if item_id in DELETED_PC_IDS:
-   DELETED_PC_IDS.discard(item_id)
-  imported.append({
-   "id": item_id,
-   "part_name": part_name,
-   "receipt_date": receipt_date,
-   "vendor": vendor,
-   "cost_currency": curr,
-   "cost_amount": cost_amount,
-   "cost_formatted": fmt_num(cost_amount, dec),
-   "cost_krw": fmt_num(krw_val, 2),
-   "cost_krw_raw": round(krw_val, 2),
-   "is_krw_manual": is_manual,
-   "applied_fx_rate": round(float(fx_rate), 6),
-   "reel_unit": str(raw.get("reel_unit") or "").strip(),
-   "lead_time": str(raw.get("lead_time") or "").strip(),
-   "notes": str(raw.get("notes") or "").strip(),
-   "created_seq": max_seq,
-   "created_at": now_str,
-   "updated_at": now_str,
-  })
- _save_deleted_pc_ids(DELETED_PC_IDS)
- merged = _merge_pc_lists(existing_items, imported)
- if DELETED_PC_IDS:
-  merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
- merged = sort_purchase_costs(merged)
- save_purchase_costs(merged)
- background_tasks.add_task(
-  github_push_json_file,
-  GITHUB_PURCHASE_COSTS_PATH,
-  merged,
-  f"feat(purchase-costs): excel bulk import ({len(imported)} rows)",
- )
- return {
-  "status": "success",
-  "imported_count": len(imported),
-  "total_count": len(merged),
-  "items": merged,
-  "github_sync": PC_SYNC_STATE,
- }
+    if not req.items:
+        raise HTTPException(status_code=400, detail="업로드할 매입원가 데이터가 없습니다.")
+    rates = await get_current_rate_dict()
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    existing_items = load_purchase_costs()
+    max_seq = max((int(x.get("created_seq") or 0) for x in existing_items), default=0)
+    imported = []
+    for idx, raw in enumerate(req.items):
+        if not isinstance(raw, dict):
+            continue
+        part_name = str(raw.get("part_name") or "").strip()
+        receipt_date = str(raw.get("receipt_date") or "").strip()
+        vendor = str(raw.get("vendor") or "").strip()
+        if not part_name:
+            continue
+        if not receipt_date:
+            receipt_date = datetime.now(KST).strftime("%Y-%m-%d")
+        curr = str(raw.get("cost_currency") or "JPY").strip().upper()
+        if curr not in ("JPY", "USD", "KRW"):
+            curr = "JPY"
+        dec = 3 if curr == "JPY" else (6 if curr == "USD" else 2)
+        cost_amount = _to_float_safe(raw.get("cost_amount"), 0.0)
+        fx_rate = _to_float_safe(raw.get("applied_fx_rate"), 0.0)
+        if fx_rate <= 0:
+            fx_rate = rates["JPY_KRW"] if curr == "JPY" else (rates["USD_KRW"] if curr == "USD" else 1.0)
+        raw_krw = raw.get("cost_krw")
+        is_manual = bool(raw.get("is_krw_manual")) or (raw_krw is not None and str(raw_krw).strip() != "")
+        if is_manual and raw_krw is not None and _to_float_safe(raw_krw, 0.0) > 0:
+            krw_val = _to_float_safe(raw_krw, 0.0)
+        else:
+            krw_val = cost_amount * fx_rate if curr != "KRW" else cost_amount
+            is_manual = False
+        max_seq += 1
+        item_id = str(raw.get("id") or f"{datetime.now(KST).strftime('%Y%m%d%H%M%S%f')}_{idx}")
+        if item_id in DELETED_PC_IDS:
+            DELETED_PC_IDS.discard(item_id)
+        imported.append({
+            "id": item_id,
+            "part_name": part_name,
+            "receipt_date": receipt_date,
+            "vendor": vendor,
+            "cost_currency": curr,
+            "cost_amount": cost_amount,
+            "cost_formatted": fmt_num(cost_amount, dec),
+            "cost_krw": fmt_num(krw_val, 2),
+            "cost_krw_raw": round(krw_val, 2),
+            "is_krw_manual": is_manual,
+            "applied_fx_rate": round(float(fx_rate), 6),
+            "reel_unit": str(raw.get("reel_unit") or "").strip(),
+            "lead_time": str(raw.get("lead_time") or "").strip(),
+            "notes": str(raw.get("notes") or "").strip(),
+            "created_seq": max_seq,
+            "created_at": now_str,
+            "updated_at": now_str,
+        })
+    _save_deleted_pc_ids(DELETED_PC_IDS)
+    merged = _merge_pc_lists(existing_items, imported)
+    if DELETED_PC_IDS:
+        merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
+    merged = sort_purchase_costs(merged)
+    save_purchase_costs(merged)
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_PURCHASE_COSTS_PATH,
+        merged,
+        f"feat(purchase-costs): excel bulk import ({len(imported)} rows)",
+    )
+    return {
+        "status": "success",
+        "imported_count": len(imported),
+        "total_count": len(merged),
+        "items": merged,
+        "github_sync": PC_SYNC_STATE,
+    }
 
 
 async def _startup_sync_purchase_costs():
@@ -4409,13 +4523,21 @@ async def _startup_sync_stocks():
         print(f"[Startup Warning - Stocks]: {e}")
 
 
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
+
+
+def _spawn_background_task(coro):
+    task = asyncio.create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return task
+
+
 @app.on_event("startup")
 async def on_startup():
-    await asyncio.gather(
-        _startup_sync_trade_mlcc(),
-        _startup_sync_stocks(),
- _startup_sync_purchase_costs(),
-    )
+    _spawn_background_task(_startup_sync_trade_mlcc())
+    _spawn_background_task(_startup_sync_stocks())
+    _spawn_background_task(_startup_sync_purchase_costs())
 
 
 if __name__ == "__main__":
