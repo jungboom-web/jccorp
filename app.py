@@ -3,6 +3,7 @@ import os
 import io
 import ast
 import json
+import uuid
 import math
 import base64
 import asyncio
@@ -30,7 +31,7 @@ app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -444,8 +445,10 @@ def _save_deleted_ids(ids: set[str]) -> None:
         parent = os.path.dirname(DELETED_IDS_FILE)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        with open(DELETED_IDS_FILE, "w", encoding="utf-8") as f:
+        tmp_path = f"{DELETED_IDS_FILE}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(sorted(ids), f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, DELETED_IDS_FILE)
     except Exception as e:
         print(f"Deleted IDs save warning: {e}")
 
@@ -462,7 +465,7 @@ async def github_pull_quotes() -> tuple[Optional[List[dict]], Optional[str]]:
         return None, None
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.get(
                 _github_contents_url(),
                 headers=_github_headers(),
@@ -518,7 +521,7 @@ async def github_push_quotes(quotes: List[dict], commit_message: Optional[str] =
     encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
 
     try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
+        async with httpx.AsyncClient(timeout=25.0) as client:
             sha = GITHUB_SYNC_STATE.get("last_sha")
             get_resp = await client.get(
                 _github_contents_url(),
@@ -673,7 +676,7 @@ def save_quotes(quotes: List[dict]):
             parent = os.path.dirname(target)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{target}.tmp.{os.getpid()}"
+            tmp_path = f"{target}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp_path, target)
@@ -691,6 +694,13 @@ def _to_float_safe(val, default: float = 0.0) -> float:
         return float(cleaned)
     except Exception:
         return default
+
+
+def _excel_safe_text(val) -> str:
+    s = "" if val is None else str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
 
 
 def build_quotes_excel_bytes(quotes: List[dict], filter_label: str = "전체 품목") -> bytes:
@@ -1909,7 +1919,7 @@ def save_stock_watchlist(watchlist: List[dict]) -> None:
             parent = os.path.dirname(target)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{target}.tmp.{os.getpid()}"
+            tmp_path = f"{target}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp_path, target)
@@ -2164,7 +2174,7 @@ def save_stock_learning(model: dict) -> dict:
             parent = os.path.dirname(target)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{target}.tmp.{os.getpid()}"
+            tmp_path = f"{target}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp_path, target)
@@ -4754,7 +4764,7 @@ def save_purchase_costs(items: List[dict]) -> None:
             parent = os.path.dirname(target)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{target}.tmp.{os.getpid()}"
+            tmp_path = f"{target}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp_path, target)
