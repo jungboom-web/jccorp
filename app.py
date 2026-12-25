@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261225-V3.31"
+APP_VERSION = "20261225-V3.32"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -113,10 +113,29 @@ STOCK_LEARNING_SYNC_STATE = {
     "path": GITHUB_STOCK_LEARNING_PATH,
     "last_pull_at": None,
     "last_pull_ok": None,
+    "pull_status": None,
     "last_push_at": None,
     "last_push_ok": None,
+    "last_source": None,
+    "last_sha": None,
     "last_error": None,
+    "startup_ready": False,
+    "pending_push": False,
 }
+
+_STOCK_LEARNING_LOCK_OBJ: Optional[asyncio.Lock] = None
+_STOCK_LEARNING_LOCK_LOOP: Optional[Any] = None
+_LAST_LEARNING_AUTO_PULL_TS: float = 0.0
+_LEARNING_AUTO_PULL_COOLDOWN_SEC: float = 10.0
+
+
+def _get_stock_learning_lock() -> asyncio.Lock:
+    global _STOCK_LEARNING_LOCK_OBJ, _STOCK_LEARNING_LOCK_LOOP
+    loop = asyncio.get_running_loop()
+    if _STOCK_LEARNING_LOCK_OBJ is None or _STOCK_LEARNING_LOCK_LOOP is not loop:
+        _STOCK_LEARNING_LOCK_OBJ = asyncio.Lock()
+        _STOCK_LEARNING_LOCK_LOOP = loop
+    return _STOCK_LEARNING_LOCK_OBJ
 
 DEFAULT_SEED_QUOTES = [
     {
@@ -239,59 +258,159 @@ def _github_contents_url_for(repo_path: str) -> str:
     return f"https://api.github.com/repos/{GITHUB_REPO}/contents/{clean_path}"
 
 
-async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
+async def github_pull_json_file_ex(repo_path: str) -> tuple[Optional[Any], Optional[str], str, Optional[str]]:
+    """
+    GitHub Contents API에서 JSON 파일을 안전하게 조회.
+    반환: (data, sha, status, error_message)
+    status: 'ok' | 'not_found' | 'disabled' | 'error'
+    - 404(최초 파일 미생성)와 네트워크/권한/5xx 오류를 명확히 구분
+    - 1MB 초과 파일(content 빈 값/encoding=none) 시 raw/download_url 자동 폴백
+    """
     if not (GITHUB_TOKEN and GITHUB_REPO):
-        return None, None
+        return None, None, "disabled", "GitHub 환경변수(GITHUB_TOKEN/GITHUB_REPO) 미설정"
+    url = _github_contents_url_for(repo_path)
+    headers = dict(_github_headers())
+    headers["Cache-Control"] = "no-cache"
+    headers["Pragma"] = "no-cache"
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
-            )
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+            resp = await client.get(url, headers=headers, params={"ref": GITHUB_BRANCH})
+            if resp.status_code == 404:
+                return None, None, "not_found", "GitHub 파일 없음 (최초 저장 시 생성)"
             if resp.status_code != 200:
-                return None, None
+                snippet = (resp.text or "").strip().replace("\n", " ")[:180]
+                return None, None, "error", f"GitHub GET HTTP {resp.status_code}: {snippet}"
+
             body = resp.json()
             sha = body.get("sha")
-            raw_b64 = body.get("content", "")
-            decoded = base64.b64decode(raw_b64).decode("utf-8")
-            return json.loads(decoded), sha
-    except Exception:
-        return None, None
+            raw_b64 = body.get("content") or ""
+            decoded_text = ""
+
+            if raw_b64.strip():
+                try:
+                    decoded_text = base64.b64decode(raw_b64).decode("utf-8")
+                except Exception as dec_err:
+                    return None, sha, "error", f"GitHub Base64 디코딩 실패: {dec_err}"
+
+            # 1MB 초과 파일 등은 Contents JSON 응답에 content가 비어 있음 -> raw/download_url 폴백
+            if not decoded_text.strip():
+                raw_headers = dict(headers)
+                raw_headers["Accept"] = "application/vnd.github.raw+json"
+                raw_resp = await client.get(url, headers=raw_headers, params={"ref": GITHUB_BRANCH})
+                if raw_resp.status_code == 200 and (raw_resp.text or "").strip():
+                    decoded_text = raw_resp.text
+                else:
+                    dl_url = body.get("download_url")
+                    if dl_url:
+                        dl_headers = {"Cache-Control": "no-cache", "User-Agent": "JCCorp-Dashboard-Sync"}
+                        if "api.github.com" in dl_url:
+                            dl_headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+                        dl_resp = await client.get(dl_url, headers=dl_headers)
+                        if dl_resp.status_code == 200 and (dl_resp.text or "").strip():
+                            decoded_text = dl_resp.text
+                        else:
+                            return None, sha, "error", f"GitHub 대용량 파일 폴백 실패 (HTTP {dl_resp.status_code})"
+                    else:
+                        return None, sha, "error", f"GitHub raw 조회 실패 (HTTP {raw_resp.status_code})"
+
+            try:
+                parsed = json.loads(decoded_text)
+            except Exception as json_err:
+                return None, sha, "error", f"GitHub JSON 파싱 실패: {json_err}"
+
+            return parsed, sha, "ok", None
+    except Exception as e:
+        return None, None, "error", f"GitHub GET 예외: {str(e)}"
+
+
+async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
+    data, sha, _status, _err = await github_pull_json_file_ex(repo_path)
+    return data, sha
+
+
+async def github_push_json_file_ex(
+    repo_path: str,
+    data_obj: Any,
+    commit_message: str,
+    known_sha: Optional[str] = None,
+    max_retries: int = 3,
+    retry_on_conflict: bool = True,
+) -> tuple[bool, Optional[str], int, Optional[str]]:
+    """
+    GitHub Contents API로 JSON 파일을 안전하게 Push.
+    반환: (ok, new_sha, status_code, error_message)
+    - 409(SHA 충돌) / 422 / 5xx 발생 시 최신 SHA 재조회 후 최대 max_retries회 재시도
+    - 대용량(>900KB) JSON은 자동 압축 직렬화로 전송 안정성 확보
+    """
+    if not (GITHUB_TOKEN and GITHUB_REPO):
+        return False, None, 0, "GitHub 환경변수(GITHUB_TOKEN/GITHUB_REPO) 미설정"
+
+    payload_str = json.dumps(data_obj, ensure_ascii=False, indent=2)
+    if len(payload_str.encode("utf-8")) > 900_000:
+        payload_str = json.dumps(data_obj, ensure_ascii=False, separators=(",", ":"))
+    encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
+
+    url = _github_contents_url_for(repo_path)
+    headers = dict(_github_headers())
+    headers["Cache-Control"] = "no-cache"
+    headers["Pragma"] = "no-cache"
+
+    last_status = 0
+    last_error = None
+    try:
+        async with httpx.AsyncClient(timeout=25.0, follow_redirects=True) as client:
+            sha = known_sha
+            for attempt in range(max(1, max_retries)):
+                if attempt > 0 or sha is None:
+                    get_resp = await client.get(url, headers=headers, params={"ref": GITHUB_BRANCH})
+                    if get_resp.status_code == 200:
+                        sha = get_resp.json().get("sha")
+                    elif get_resp.status_code == 404:
+                        sha = None
+                    else:
+                        last_status = get_resp.status_code
+                        snippet = (get_resp.text or "").strip().replace("\n", " ")[:180]
+                        last_error = f"GitHub SHA 조회 실패 HTTP {get_resp.status_code}: {snippet}"
+                        if get_resp.status_code in (500, 502, 503, 504) and attempt + 1 < max_retries:
+                            await asyncio.sleep(0.4 * (attempt + 1))
+                            continue
+                        return False, None, last_status, last_error
+
+                put_body = {
+                    "message": commit_message,
+                    "content": encoded_b64,
+                    "branch": GITHUB_BRANCH,
+                }
+                if sha:
+                    put_body["sha"] = sha
+
+                put_resp = await client.put(url, headers=headers, json=put_body)
+                last_status = put_resp.status_code
+                if put_resp.status_code in (200, 201):
+                    new_sha = None
+                    try:
+                        body_json = put_resp.json()
+                        new_sha = (body_json.get("content") or {}).get("sha")
+                    except Exception:
+                        pass
+                    return True, new_sha, put_resp.status_code, None
+
+                snippet = (put_resp.text or "").strip().replace("\n", " ")[:200]
+                last_error = f"GitHub PUT HTTP {put_resp.status_code}: {snippet}"
+                retry_codes = (409, 422, 500, 502, 503, 504) if retry_on_conflict else (500, 502, 503, 504)
+                if put_resp.status_code in retry_codes and attempt + 1 < max_retries:
+                    sha = None
+                    await asyncio.sleep(0.4 * (attempt + 1))
+                    continue
+                return False, None, last_status, last_error
+    except Exception as e:
+        return False, None, last_status, f"GitHub PUT 예외: {str(e)}"
+    return False, None, last_status, last_error or "GitHub PUT 알 수 없는 실패"
 
 
 async def github_push_json_file(repo_path: str, data_obj: Any, commit_message: str) -> bool:
-    if not (GITHUB_TOKEN and GITHUB_REPO):
-        return False
-    payload_str = json.dumps(data_obj, ensure_ascii=False, indent=2)
-    encoded_b64 = base64.b64encode(payload_str.encode("utf-8")).decode("ascii")
-    try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
-            sha = None
-            get_resp = await client.get(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                params={"ref": GITHUB_BRANCH},
-            )
-            if get_resp.status_code == 200:
-                sha = get_resp.json().get("sha")
-
-            put_body = {
-                "message": commit_message,
-                "content": encoded_b64,
-                "branch": GITHUB_BRANCH,
-            }
-            if sha:
-                put_body["sha"] = sha
-
-            put_resp = await client.put(
-                _github_contents_url_for(repo_path),
-                headers=_github_headers(),
-                json=put_body,
-            )
-            return put_resp.status_code in (200, 201)
-    except Exception:
-        return False
+    ok, _new_sha, _code, _err = await github_push_json_file_ex(repo_path, data_obj, commit_message)
+    return ok
 
 
 # ==================== [모듈 A] 무역 손익 정산기 · MLCC 견적 관리 전용 APIRouter ====================
@@ -1910,13 +2029,67 @@ def _recompute_learning_corpus_aggregates(model: dict) -> dict:
     return model
 
 
+def has_saved_learning_data(model: Optional[dict]) -> bool:
+    if not isinstance(model, dict):
+        return False
+    if isinstance(model.get("history"), list) and len(model["history"]) > 0:
+        return True
+    if isinstance(model.get("symbols"), dict) and len(model["symbols"]) > 0:
+        return True
+    b_mem = model.get("breakout_indicator_memory")
+    if isinstance(b_mem, dict) and isinstance(b_mem.get("samples"), list) and len(b_mem["samples"]) > 0:
+        return True
+    gp = model.get("global_params")
+    if isinstance(gp, dict):
+        if int(gp.get("feedback_count") or 0) > 0:
+            return True
+        if gp.get("updated_at"):
+            return True
+    return False
+
+
+def _learning_corpus_fingerprint(model: Optional[dict]) -> tuple[int, int, int, int]:
+    if not isinstance(model, dict):
+        return (0, 0, 0, 0)
+    hist_cnt = len(model.get("history") or [])
+    sym_cnt = len(model.get("symbols") or {})
+    b_mem = model.get("breakout_indicator_memory") or {}
+    samp_cnt = len(b_mem.get("samples") or [])
+    gp = model.get("global_params") or {}
+    fb_cnt = max(int(gp.get("feedback_count") or 0), hist_cnt)
+    return (hist_cnt, sym_cnt, samp_cnt, fb_cnt)
+
+
+def _learning_is_strictly_richer(candidate: Optional[dict], reference: Optional[dict]) -> bool:
+    c_fp = _learning_corpus_fingerprint(candidate)
+    r_fp = _learning_corpus_fingerprint(reference)
+    return any(c > r for c, r in zip(c_fp, r_fp))
+
+
 def merge_learning_models(local_model: Optional[dict], remote_model: Optional[dict]) -> dict:
     base = json.loads(json.dumps(DEFAULT_LEARNING_MODEL))
     for src in (local_model, remote_model):
         if not isinstance(src, dict):
             continue
         if isinstance(src.get("global_params"), dict):
-            base["global_params"].update(src["global_params"])
+            src_gp = src["global_params"]
+            base_gp = base["global_params"]
+            prev_fb = int(base_gp.get("feedback_count") or 0)
+            curr_fb = int(src_gp.get("feedback_count") or 0)
+            prev_upd = str(base_gp.get("updated_at") or "")
+            curr_upd = str(src_gp.get("updated_at") or "")
+            src_meaningful = has_saved_learning_data(src)
+            base_meaningful = bool(prev_fb > 0 or prev_upd or base.get("history") or base.get("symbols"))
+            if src_meaningful or not base_meaningful:
+                if (curr_fb > prev_fb) or (curr_fb == prev_fb and curr_upd >= prev_upd) or (not base_meaningful):
+                    for k, v in src_gp.items():
+                        if k in ("feedback_count", "updated_at"):
+                            continue
+                        if v is not None:
+                            base_gp[k] = v
+            base_gp["feedback_count"] = max(prev_fb, curr_fb)
+            if curr_upd and curr_upd >= prev_upd:
+                base_gp["updated_at"] = curr_upd
         if isinstance(src.get("symbols"), dict):
             for sym, entry in src["symbols"].items():
                 if not isinstance(entry, dict):
@@ -1929,7 +2102,7 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
                     curr_cnt = int(entry.get("feedback_count") or 0)
                     prev_ts = str(prev.get("updated_at") or "")
                     curr_ts = str(entry.get("updated_at") or "")
-                    if curr_cnt > prev_cnt or curr_ts >= prev_ts:
+                    if curr_cnt > prev_cnt or (curr_cnt == prev_cnt and curr_ts >= prev_ts):
                         merged_entry = dict(prev)
                         merged_entry.update(entry)
                         merged_entry["feedback_count"] = max(prev_cnt, curr_cnt)
@@ -2038,6 +2211,7 @@ def build_learning_corpus_summary(model: dict) -> dict:
         "global_feedback_count": global_feedback_count,
         "learned_symbol_count": len(learned_symbols_list),
         "breakout_sample_count": breakout_sample_count,
+        "has_data": has_saved_learning_data(model),
         "unlimited_history": True,
         "global_params": g,
         "regime_profiles": regime_profiles,
@@ -2045,8 +2219,173 @@ def build_learning_corpus_summary(model: dict) -> dict:
         "learned_symbols": learned_symbols_list,
         "recent_history": history[-30:][::-1],
         "breakout_indicator_memory": b_mem,
-        "github_sync": STOCK_LEARNING_SYNC_STATE,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
     }
+
+
+async def _pull_and_merge_learning_locked(
+    local_extra_model: Optional[dict] = None,
+    force_pull: bool = True,
+) -> tuple[dict, str, str, Optional[str], Optional[dict]]:
+    """
+    _get_stock_learning_lock() 내부에서 호출.
+    로컬 저장소 + (선택) 클라이언트 전달 모델 + GitHub 원격 학습자료를 무손실 병합.
+    반환: (merged_model, source, pull_status, remote_sha, remote_raw_model)
+    source: 'github' | 'local' | 'default'
+    pull_status: 'ok' | 'not_found' | 'disabled' | 'error' | 'skipped'
+    """
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    local_model = load_stock_learning()
+    if isinstance(local_extra_model, dict):
+        local_model = merge_learning_models(local_model, local_extra_model)
+
+    if not force_pull:
+        src = "local" if has_saved_learning_data(local_model) else "default"
+        return local_model, src, "skipped", STOCK_LEARNING_SYNC_STATE.get("last_sha"), None
+
+    if not STOCK_LEARNING_SYNC_STATE["enabled"]:
+        STOCK_LEARNING_SYNC_STATE.update({
+            "pull_status": "disabled",
+            "last_source": "local" if has_saved_learning_data(local_model) else "default",
+        })
+        src = "local" if has_saved_learning_data(local_model) else "default"
+        return local_model, src, "disabled", None, None
+
+    remote_learn, remote_sha, pull_status, pull_err = await github_pull_json_file_ex(GITHUB_STOCK_LEARNING_PATH)
+    if pull_status == "ok" and isinstance(remote_learn, dict):
+        merged = merge_learning_models(local_model, remote_learn)
+        remote_has = has_saved_learning_data(remote_learn)
+        merged_has = has_saved_learning_data(merged)
+        if merged_has:
+            merged = save_stock_learning(merged)
+        source = "github" if remote_has else ("local" if merged_has else "default")
+        STOCK_LEARNING_SYNC_STATE.update({
+            "last_pull_at": now_str,
+            "last_pull_ok": True,
+            "pull_status": "ok",
+            "last_sha": remote_sha,
+            "last_source": source,
+            "last_error": None,
+        })
+        return merged, source, "ok", remote_sha, remote_learn
+
+    if pull_status == "ok" and not isinstance(remote_learn, dict):
+        pull_status = "error"
+        pull_err = "GitHub 학습자료 JSON 형식이 올바르지 않습니다(객체 아님)."
+
+    if pull_status == "not_found":
+        local_has = has_saved_learning_data(local_model)
+        if local_has:
+            local_model = save_stock_learning(local_model)
+        source = "local" if local_has else "default"
+        STOCK_LEARNING_SYNC_STATE.update({
+            "last_pull_at": now_str,
+            "last_pull_ok": True,
+            "pull_status": "not_found",
+            "last_sha": None,
+            "last_source": source,
+            "last_error": pull_err,
+        })
+        return local_model, source, "not_found", None, None
+
+    local_has = has_saved_learning_data(local_model)
+    source = "local" if local_has else "default"
+    STOCK_LEARNING_SYNC_STATE.update({
+        "last_pull_at": now_str,
+        "last_pull_ok": False,
+        "pull_status": "error",
+        "last_source": source,
+        "last_error": pull_err or "GitHub 학습자료 원격 조회 실패",
+    })
+    return local_model, source, "error", None, None
+
+
+async def _push_merged_learning_with_conflict_retry(
+    model_to_push: dict,
+    commit_message: str,
+    known_sha: Optional[str] = None,
+    max_rounds: int = 3,
+) -> tuple[bool, dict, str, Optional[str]]:
+    """
+    _get_stock_learning_lock() 내부에서 호출.
+    Push 시 409/422 충돌 발생 시 최신 원격을 재조회·재병합 후 재시도해 무손실 Push 보장.
+    반환: (pushed, final_model, push_status, push_error)
+    """
+    if not STOCK_LEARNING_SYNC_STATE["enabled"]:
+        STOCK_LEARNING_SYNC_STATE["pending_push"] = True
+        return False, model_to_push, "disabled", "GitHub 환경변수 미설정"
+
+    if not has_saved_learning_data(model_to_push):
+        return False, model_to_push, "skipped_empty", "빈 기본 모델은 GitHub에 덮어쓰지 않습니다"
+
+    current_model = save_stock_learning(model_to_push)
+    sha = known_sha
+    last_err = None
+    for round_idx in range(max(1, max_rounds)):
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        ok, new_sha, status_code, err = await github_push_json_file_ex(
+            GITHUB_STOCK_LEARNING_PATH,
+            current_model,
+            commit_message,
+            known_sha=sha,
+            max_retries=2,
+            retry_on_conflict=False,
+        )
+        if ok:
+            STOCK_LEARNING_SYNC_STATE.update({
+                "last_push_at": now_str,
+                "last_push_ok": True,
+                "last_sha": new_sha or sha,
+                "last_source": "github",
+                "pending_push": False,
+                "last_error": None,
+            })
+            return True, current_model, "ok", None
+
+        last_err = err
+        if status_code in (409, 422) and round_idx + 1 < max_rounds:
+            rem, rem_sha, p_status, _p_err = await github_pull_json_file_ex(GITHUB_STOCK_LEARNING_PATH)
+            if p_status == "ok" and isinstance(rem, dict):
+                current_model = save_stock_learning(merge_learning_models(current_model, rem))
+                sha = rem_sha
+                continue
+            elif p_status == "not_found":
+                sha = None
+                continue
+        break
+
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    STOCK_LEARNING_SYNC_STATE.update({
+        "last_push_at": now_str,
+        "last_push_ok": False,
+        "pending_push": True,
+        "last_error": last_err or "GitHub PUSH 실패",
+    })
+    return False, current_model, "error", last_err
+
+
+async def _ensure_learning_hydrated_if_empty() -> dict:
+    """
+    서버 슬립 재가동 직후 startup sync 완료 전에 /scan, /analyze가 호출된 경우
+    로컬이 비어 있으면 즉시 GitHub에서 학습자료를 1회 복구(쿨다운 적용).
+    """
+    global _LAST_LEARNING_AUTO_PULL_TS
+    local_now = load_stock_learning()
+    if has_saved_learning_data(local_now) or not STOCK_LEARNING_SYNC_STATE["enabled"]:
+        return local_now
+    now_mono = asyncio.get_running_loop().time()
+    if (now_mono - _LAST_LEARNING_AUTO_PULL_TS) < _LEARNING_AUTO_PULL_COOLDOWN_SEC:
+        return local_now
+    async with _get_stock_learning_lock():
+        local_recheck = load_stock_learning()
+        if has_saved_learning_data(local_recheck):
+            return local_recheck
+        now_mono = asyncio.get_running_loop().time()
+        if (now_mono - _LAST_LEARNING_AUTO_PULL_TS) < _LEARNING_AUTO_PULL_COOLDOWN_SEC:
+            return local_recheck
+        _LAST_LEARNING_AUTO_PULL_TS = now_mono
+        merged, _src, _pstat, _rsha, _rraw = await _pull_and_merge_learning_locked(force_pull=True)
+        return merged
 
 
 def normalize_kr_symbol(raw_input: str) -> str:
@@ -3746,69 +4085,93 @@ async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundT
 
 @stock_router.get("/learning")
 async def get_stock_learning_corpus(pull: bool = Query(default=True)):
-    local_model = load_stock_learning()
-    if pull and STOCK_LEARNING_SYNC_STATE["enabled"]:
-        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict):
-            local_model = merge_learning_models(local_model, remote_learn)
-            save_stock_learning(local_model)
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-            })
-        else:
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": False,
-                "last_error": "GitHub 학습자료 파일이 없거나 조회 실패",
-            })
+    async with _get_stock_learning_lock():
+        merged_model, source, pull_status, remote_sha, remote_raw = await _pull_and_merge_learning_locked(
+            force_pull=bool(pull and STOCK_LEARNING_SYNC_STATE["enabled"])
+        )
+        if (
+            pull
+            and STOCK_LEARNING_SYNC_STATE["enabled"]
+            and STOCK_LEARNING_SYNC_STATE.get("pending_push")
+            and pull_status in ("ok", "not_found")
+            and has_saved_learning_data(merged_model)
+        ):
+            _ok, merged_model, _pst, _perr = await _push_merged_learning_with_conflict_retry(
+                merged_model,
+                f"chore(stocks-ai): auto-reconcile pending learning corpus ({len(merged_model.get('history') or [])} records)",
+                known_sha=remote_sha,
+            )
+            if _ok:
+                source = "github"
 
-    summary = build_learning_corpus_summary(local_model)
+    has_data = has_saved_learning_data(merged_model)
+    summary = build_learning_corpus_summary(merged_model)
     return {
         "status": "success",
-        "model": local_model,
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "pull_status": pull_status,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
+        "model": merged_model,
         "summary": summary,
     }
 
 
 @stock_router.post("/learning/sync")
 async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] = None):
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    local_model = load_stock_learning()
+    want_push = (not req) or bool(req.push_github)
+    client_model = req.model if (req and isinstance(req.model, dict)) else None
 
-    if req and isinstance(req.model, dict):
-        local_model = merge_learning_models(local_model, req.model)
-
-    if STOCK_LEARNING_SYNC_STATE["enabled"]:
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict):
-            local_model = merge_learning_models(local_model, remote_learn)
-            STOCK_LEARNING_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "last_error": None,
-            })
-
-    saved_model = save_stock_learning(local_model)
-    pushed = False
-    if STOCK_LEARNING_SYNC_STATE["enabled"] and (not req or req.push_github):
-        pushed = await github_push_json_file(
-            GITHUB_STOCK_LEARNING_PATH,
-            saved_model,
-            f"chore(stocks-ai): sync accumulated learning corpus ({len(saved_model.get('history') or [])} records)",
+    async with _get_stock_learning_lock():
+        merged_model, source, pull_status, remote_sha, remote_raw = await _pull_and_merge_learning_locked(
+            local_extra_model=client_model,
+            force_pull=True,
         )
-        STOCK_LEARNING_SYNC_STATE.update({
-            "last_push_at": now_str,
-            "last_push_ok": pushed,
-            "last_error": None if pushed else "GitHub PUSH 실패",
-        })
+        has_data = has_saved_learning_data(merged_model)
+        saved_model = save_stock_learning(merged_model) if has_data else merged_model
 
+        pushed = False
+        push_status = "skipped"
+        push_error = None
+
+        if want_push:
+            if not STOCK_LEARNING_SYNC_STATE["enabled"]:
+                push_status = "disabled"
+                push_error = "GitHub 환경변수 미설정"
+                if has_data:
+                    STOCK_LEARNING_SYNC_STATE["pending_push"] = True
+            elif pull_status == "error":
+                # 원격 파일 조회가 실패한 상태에서 Push하면 기존 GitHub 데이터를 덮어쓸 수 있으므로 차단
+                push_status = "skipped_remote_error"
+                push_error = STOCK_LEARNING_SYNC_STATE.get("last_error") or "GitHub 원격 조회 오류"
+                if has_data:
+                    STOCK_LEARNING_SYNC_STATE["pending_push"] = True
+            elif not has_data:
+                push_status = "skipped_empty"
+                push_error = "저장할 학습자료가 없어 원격 덮어쓰기를 건너뛰었습니다"
+            else:
+                pushed, saved_model, push_status, push_error = await _push_merged_learning_with_conflict_retry(
+                    saved_model,
+                    f"chore(stocks-ai): sync accumulated learning corpus ({len(saved_model.get('history') or [])} records)",
+                    known_sha=remote_sha,
+                )
+                if pushed:
+                    source = "github"
+
+    has_data = has_saved_learning_data(saved_model)
     summary = build_learning_corpus_summary(saved_model)
     return {
         "status": "success",
         "github_pushed": pushed,
+        "push_status": push_status,
+        "push_error": push_error,
+        "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "pull_status": pull_status,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
         "model": saved_model,
         "summary": summary,
     }
@@ -3848,7 +4211,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
             "all_stocks": [],
         }
 
-    shared_learning_model = load_stock_learning()
+    shared_learning_model = await _ensure_learning_hydrated_if_empty()
     corpus_summary = build_learning_corpus_summary(shared_learning_model)
     sem = asyncio.Semaphore(3)
 
@@ -3933,7 +4296,7 @@ async def analyze_korean_stock_detail(
             daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
             daily_analysis = analyze_daily_ma_structure(info, daily_data)
-            learning_model = load_stock_learning()
+            learning_model = await _ensure_learning_hydrated_if_empty()
 
             overrides: Dict[str, Any] = {}
             if lookback_weeks is not None:
@@ -3980,10 +4343,20 @@ async def analyze_korean_stock_detail(
 
 
 @stock_router.post("/learn")
-async def save_stock_channel_learning(req: TrendFeedbackRequest, background_tasks: BackgroundTasks):
+async def save_stock_channel_learning(req: TrendFeedbackRequest):
     sym = normalize_kr_symbol(req.symbol)
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    model = load_stock_learning()
+
+    # 락 밖에서 주봉 보조지표 스냅샷을 미리 조회하여 동시 요청 블로킹 방지
+    breakout_snap = None
+    try:
+        async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as _c:
+            _wk = await fetch_kr_stock_candles(sym, "1wk", "5y", _c)
+            _candles = _wk.get("candles") or []
+            if _candles:
+                breakout_snap = extract_breakout_indicator_snapshot(_candles)
+    except Exception:
+        breakout_snap = None
 
     wl_match = next((x for x in load_stock_watchlist() if x["symbol"] == sym), None)
     sector_val = (req.sector or (wl_match.get("sector") if wl_match else "") or "지정종목").strip()
@@ -3991,80 +4364,106 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest, background_task
     if not regime_val:
         regime_val = "uptrend" if req.slope_bias > 0.05 else ("downtrend" if req.slope_bias < -0.05 else "sideways")
 
-    sym_entry = model["symbols"].get(sym) or {
-        "symbol": sym,
-        "name": req.name or (wl_match.get("name") if wl_match else sym),
-        "sector": sector_val,
-        "lookback_weeks": req.lookback_weeks,
-        "upper_mult": req.upper_mult,
-        "lower_mult": req.lower_mult,
-        "slope_bias": req.slope_bias,
-        "anchor_shift_pct": req.anchor_shift_pct,
-        "feedback_count": 0,
-    }
-    sym_lr = 0.65
-    if int(sym_entry.get("feedback_count") or 0) == 0:
-        sym_entry["upper_mult"] = round(req.upper_mult, 4)
-        sym_entry["lower_mult"] = round(req.lower_mult, 4)
-        sym_entry["slope_bias"] = round(req.slope_bias, 4)
-        sym_entry["anchor_shift_pct"] = round(req.anchor_shift_pct, 3)
-        sym_entry["lookback_weeks"] = int(req.lookback_weeks)
-    else:
-        sym_entry["upper_mult"] = round(float(sym_entry["upper_mult"]) * (1 - sym_lr) + req.upper_mult * sym_lr, 4)
-        sym_entry["lower_mult"] = round(float(sym_entry["lower_mult"]) * (1 - sym_lr) + req.lower_mult * sym_lr, 4)
-        sym_entry["slope_bias"] = round(float(sym_entry["slope_bias"]) * (1 - sym_lr) + req.slope_bias * sym_lr, 4)
-        sym_entry["anchor_shift_pct"] = round(float(sym_entry.get("anchor_shift_pct", 0.0)) * (1 - sym_lr) + req.anchor_shift_pct * sym_lr, 3)
-        sym_entry["lookback_weeks"] = int(round(float(sym_entry.get("lookback_weeks", 52)) * (1 - sym_lr) + req.lookback_weeks * sym_lr))
+    async with _get_stock_learning_lock():
+        # 저장 전 반드시 GitHub 원격 학습자료를 Pull·병합하여 슬립 재가동 직후 덮어쓰기 방지
+        model, source, pull_status, remote_sha, _remote_raw = await _pull_and_merge_learning_locked(
+            force_pull=STOCK_LEARNING_SYNC_STATE["enabled"]
+        )
 
-    sym_entry["name"] = req.name or sym_entry.get("name") or sym
-    sym_entry["sector"] = sector_val
-    sym_entry["feedback_count"] = int(sym_entry.get("feedback_count", 0)) + 1
-    sym_entry["updated_at"] = now_str
-    model["symbols"][sym] = sym_entry
+        sym_entry = dict(model["symbols"].get(sym) or {
+            "symbol": sym,
+            "name": req.name or (wl_match.get("name") if wl_match else sym),
+            "sector": sector_val,
+            "lookback_weeks": req.lookback_weeks,
+            "upper_mult": req.upper_mult,
+            "lower_mult": req.lower_mult,
+            "slope_bias": req.slope_bias,
+            "anchor_shift_pct": req.anchor_shift_pct,
+            "feedback_count": 0,
+        })
+        sym_lr = 0.65
+        if int(sym_entry.get("feedback_count") or 0) == 0:
+            sym_entry["upper_mult"] = round(req.upper_mult, 4)
+            sym_entry["lower_mult"] = round(req.lower_mult, 4)
+            sym_entry["slope_bias"] = round(req.slope_bias, 4)
+            sym_entry["anchor_shift_pct"] = round(req.anchor_shift_pct, 3)
+            sym_entry["lookback_weeks"] = int(req.lookback_weeks)
+        else:
+            sym_entry["upper_mult"] = round(float(sym_entry["upper_mult"]) * (1 - sym_lr) + req.upper_mult * sym_lr, 4)
+            sym_entry["lower_mult"] = round(float(sym_entry["lower_mult"]) * (1 - sym_lr) + req.lower_mult * sym_lr, 4)
+            sym_entry["slope_bias"] = round(float(sym_entry["slope_bias"]) * (1 - sym_lr) + req.slope_bias * sym_lr, 4)
+            sym_entry["anchor_shift_pct"] = round(float(sym_entry.get("anchor_shift_pct", 0.0)) * (1 - sym_lr) + req.anchor_shift_pct * sym_lr, 3)
+            sym_entry["lookback_weeks"] = int(round(float(sym_entry.get("lookback_weeks", 52)) * (1 - sym_lr) + req.lookback_weeks * sym_lr))
 
-    model["history"].append({
-        "timestamp": now_str,
-        "symbol": sym,
-        "name": sym_entry["name"],
-        "sector": sector_val,
-        "regime": regime_val,
-        "lookback_weeks": int(req.lookback_weeks),
-        "upper_mult": round(req.upper_mult, 3),
-        "lower_mult": round(req.lower_mult, 3),
-        "slope_bias": round(req.slope_bias, 3),
-        "anchor_shift_pct": round(req.anchor_shift_pct, 2),
-        "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
-    })
+        sym_entry["name"] = req.name or sym_entry.get("name") or sym
+        sym_entry["sector"] = sector_val
+        sym_entry["feedback_count"] = int(sym_entry.get("feedback_count", 0)) + 1
+        sym_entry["updated_at"] = now_str
+        model["symbols"][sym] = sym_entry
 
-    # 상승돌파 학습자료 저장 시 해당 종목의 거래량·Stochastic Slow·OBV 모습도 함께 기억
-    try:
-        async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as _c:
-            _wk = await fetch_kr_stock_candles(sym, "1wk", "5y", _c)
-            _candles = _wk.get("candles") or []
-            if _candles:
-                _snap = extract_breakout_indicator_snapshot(_candles)
+        model["history"].append({
+            "timestamp": now_str,
+            "symbol": sym,
+            "name": sym_entry["name"],
+            "sector": sector_val,
+            "regime": regime_val,
+            "lookback_weeks": int(req.lookback_weeks),
+            "upper_mult": round(req.upper_mult, 3),
+            "lower_mult": round(req.lower_mult, 3),
+            "slope_bias": round(req.slope_bias, 3),
+            "anchor_shift_pct": round(req.anchor_shift_pct, 2),
+            "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
+        })
+
+        # 상승돌파 학습자료 저장 시 해당 종목의 거래량·Stochastic Slow·OBV 모습도 함께 기억
+        if breakout_snap:
+            try:
                 update_breakout_memory_with_sample(
-                    model, sym, sym_entry["name"], _snap, now_str, source="channel_learning"
+                    model, sym, sym_entry["name"], breakout_snap, now_str, source="channel_learning"
                 )
-    except Exception:
-        pass
+            except Exception:
+                pass
 
-    saved_model = save_stock_learning(model)
+        saved_model = save_stock_learning(model)
+
+        github_pushed = False
+        push_status = "disabled"
+        push_error = None
+        if not STOCK_LEARNING_SYNC_STATE["enabled"]:
+            push_status = "disabled"
+            push_error = "GitHub 환경변수 미설정"
+            STOCK_LEARNING_SYNC_STATE["pending_push"] = True
+        elif pull_status == "error":
+            push_status = "skipped_remote_error"
+            push_error = STOCK_LEARNING_SYNC_STATE.get("last_error") or "GitHub 원격 조회 실패"
+            STOCK_LEARNING_SYNC_STATE["pending_push"] = True
+        else:
+            github_pushed, saved_model, push_status, push_error = await _push_merged_learning_with_conflict_retry(
+                saved_model,
+                f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
+                known_sha=remote_sha,
+            )
+            if github_pushed:
+                source = "github"
+
+    latest_sym_entry = (saved_model.get("symbols") or {}).get(sym) or sym_entry
     corpus_summary = build_learning_corpus_summary(saved_model)
-
-    background_tasks.add_task(
-        github_push_json_file,
-        GITHUB_STOCK_LEARNING_PATH,
-        saved_model,
-        f"chore(stocks-ai): learn weekly channel weights for {sym_entry['name']} ({sym})",
-    )
+    has_data = has_saved_learning_data(saved_model)
 
     return {
         "status": "success",
-        "github_pushed": STOCK_LEARNING_SYNC_STATE["enabled"],
+        "github_pushed": github_pushed,
+        "push_status": push_status,
+        "push_error": push_error,
+        "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
+        "model": saved_model,
         "learning_state": {
             "global": saved_model["global_params"],
-            "symbol": sym_entry,
+            "symbol": latest_sym_entry,
             "recent_history": (saved_model["history"] or [])[-20:][::-1],
             "summary": corpus_summary,
         },
@@ -4684,25 +5083,27 @@ async def _startup_sync_stocks():
             if merged_wl:
                 save_stock_watchlist(merged_wl)
 
-        local_learn = load_stock_learning()
-        remote_learn, _ = await github_pull_json_file(GITHUB_STOCK_LEARNING_PATH)
-        if isinstance(remote_learn, dict) and (remote_learn.get("global_params") or remote_learn.get("history")):
-            merged_learn = merge_learning_models(local_learn, remote_learn)
-            save_stock_learning(merged_learn)
-            if len(merged_learn.get("history") or []) > len(remote_learn.get("history") or []):
-                await github_push_json_file(
-                    GITHUB_STOCK_LEARNING_PATH,
-                    merged_learn,
-                    "chore(stocks-ai): startup reconcile accumulated learning corpus",
-                )
-        elif local_learn.get("history"):
-            await github_push_json_file(
-                GITHUB_STOCK_LEARNING_PATH,
-                local_learn,
-                "chore(stocks-ai): startup push local learning corpus",
+        async with _get_stock_learning_lock():
+            merged_learn, _src, pull_status, remote_sha, remote_learn = await _pull_and_merge_learning_locked(
+                force_pull=STOCK_LEARNING_SYNC_STATE["enabled"]
             )
+            if pull_status == "ok" and isinstance(remote_learn, dict):
+                if has_saved_learning_data(merged_learn) and _learning_is_strictly_richer(merged_learn, remote_learn):
+                    await _push_merged_learning_with_conflict_retry(
+                        merged_learn,
+                        "chore(stocks-ai): startup reconcile accumulated learning corpus",
+                        known_sha=remote_sha,
+                    )
+            elif pull_status == "not_found" and has_saved_learning_data(merged_learn):
+                await _push_merged_learning_with_conflict_retry(
+                    merged_learn,
+                    "chore(stocks-ai): startup push local learning corpus",
+                    known_sha=None,
+                )
     except Exception as e:
         print(f"[Startup Warning - Stocks]: {e}")
+    finally:
+        STOCK_LEARNING_SYNC_STATE["startup_ready"] = True
 
 
 _BACKGROUND_TASKS: set[asyncio.Task] = set()
