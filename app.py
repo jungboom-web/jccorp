@@ -25,7 +25,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261225-V3.32"
+APP_VERSION = "20261225-V3.33"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -3516,9 +3516,149 @@ def compute_weekly_trend_channel(
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
+    # 과거 구간 포함 주봉 캔들별 거래량·Stochastic Slow·OBV·학습 자체채점 기반 상승돌파 예측율 시계열 생성
+    # 및 실제 돌파구간(상단 돌파 / 하단 반등) 데이터 추출
+    breakout_series: List[Dict[str, Any]] = []
+    breakout_points: List[Dict[str, Any]] = []
+    empirical_vectors: List[Dict[str, float]] = []
+
+    for i in range(n_total):
+        c_i = display_candles[i]
+        c_prev = display_candles[i - 1] if i >= 1 else c_i
+        u_i = upper_line[i]
+        m_i = mid_line[i]
+        l_i = lower_line[i]
+        u_prev = upper_line[i - 1] if (i >= 1 and upper_line[i - 1] is not None) else u_i
+        l_prev = lower_line[i - 1] if (i >= 1 and lower_line[i - 1] is not None) else l_i
+
+        i_is_upper_brk = False
+        i_is_lower_reb = False
+        i_ch_pos = 50.0
+        if u_i is not None and l_i is not None and u_i > l_i:
+            i_ch_pos = round(((c_i["close"] - l_i) / max(1.0, u_i - l_i)) * 100.0, 1)
+            i_is_upper_brk = bool(
+                (c_i["close"] > u_i and c_prev["close"] <= (u_prev or u_i) * 1.01)
+                or (c_i["close"] > u_i * 1.002)
+                or (c_i["high"] > u_i and c_i["close"] >= u_i * 0.995 and c_i["close"] > c_i["open"])
+            )
+            i_touched_low = (
+                (c_i["low"] <= l_i * 1.035)
+                or (c_prev["low"] <= (l_prev or l_i) * 1.035)
+                or (c_prev["close"] <= (l_prev or l_i) * 1.02)
+            )
+            i_is_lower_reb = bool(
+                i_touched_low and (c_i["close"] > l_i) and ((c_i["close"] > c_i["open"]) or (c_i["close"] > c_prev["close"]))
+            )
+
+        sub_candles = display_candles[: i + 1]
+        bp_i = predict_breakout_probability(
+            sub_candles,
+            learning_model,
+            symbol=symbol,
+            sector=sector,
+            channel_summary={
+                "channel_pos_pct": i_ch_pos,
+                "weekly_slope_pct": weekly_slope_pct,
+                "regime_code": regime_code,
+                "is_lower_rebound": i_is_lower_reb,
+                "is_upper_breakout": i_is_upper_brk,
+            },
+            prior_params={
+                "lookback_weeks": lookback,
+                "upper_mult": upper_mult,
+                "lower_mult": lower_mult,
+                "slope_bias": slope_bias,
+                "anchor_shift_pct": anchor_shift_pct,
+                "raw_regime": regime_code,
+            },
+        )
+        cur_snap = bp_i.get("current") or {}
+        vol_snap = cur_snap.get("volume") or {}
+        st_snap = cur_snap.get("stochastic_slow") or {}
+        obv_snap = cur_snap.get("obv") or {}
+        sc_snap = bp_i.get("scores") or {}
+
+        event_type = None
+        event_label = ""
+        if i_is_upper_brk:
+            event_type = "UPPER_BREAKOUT"
+            event_label = "상단돌파"
+        elif i_is_lower_reb:
+            event_type = "LOWER_REBOUND"
+            event_label = "하단반등"
+
+        point_info = {
+            "idx": i,
+            "date": c_i["date"],
+            "close": c_i["close"],
+            "event_type": event_type,
+            "event_label": event_label,
+            "probability_pct": bp_i["probability_pct"],
+            "grade": bp_i["grade"],
+            "score_sum_400": bp_i.get("score_sum_400", 0.0),
+            "scores": {
+                "volume_score": sc_snap.get("volume_score", 0.0),
+                "stochastic_score": sc_snap.get("stochastic_score", 0.0),
+                "obv_score": sc_snap.get("obv_score", 0.0),
+                "learned_self_score": sc_snap.get("learned_self_score", 0.0),
+            },
+            "volume": {
+                "latest_vol": vol_snap.get("latest_vol", 0),
+                "avg_vol_20": vol_snap.get("avg_vol_20", 0),
+                "vol_ratio_5": vol_snap.get("vol_ratio_5", 1.0),
+                "vol_surge_ratio": vol_snap.get("vol_surge_ratio", 1.0),
+            },
+            "stochastic_slow": {
+                "slow_k": st_snap.get("slow_k", 50.0),
+                "slow_d": st_snap.get("slow_d", 50.0),
+                "spread": st_snap.get("spread", 0.0),
+                "is_golden_cross": bool(st_snap.get("is_golden_cross")),
+            },
+            "obv": {
+                "obv": obv_snap.get("obv", 0),
+                "obv_slope_5_pct": obv_snap.get("obv_slope_5_pct", 0.0),
+                "obv_zscore_20": obv_snap.get("obv_zscore_20", 0.0),
+            },
+            "channel_pos_pct": i_ch_pos,
+        }
+        breakout_series.append(point_info)
+        if event_type is not None:
+            breakout_points.append(point_info)
+            if isinstance(cur_snap.get("vector"), dict):
+                empirical_vectors.append(cur_snap["vector"])
+
+    # 실제 포착된 돌파구간들의 거래량·Stochastic Slow·OBV 평균 프로파일을 반영하여
+    # 현재 시점의 돌파 예측 점수를 고도화(기존 학습 모델 + 실제 돌파구간 패턴 보정)
+    effective_model = learning_model
+    if empirical_vectors:
+        import copy
+        effective_model = copy.deepcopy(learning_model) if isinstance(learning_model, dict) else {}
+        mem = effective_model.setdefault("breakout_indicator_memory", {
+            "samples": [],
+            "prototype": {},
+            "sample_count": 0,
+            "updated_at": None,
+        })
+        base_proto = mem.get("prototype") or {
+            "vol_ratio_5": 1.65,
+            "vol_surge_ratio": 1.85,
+            "stoch_k": 58.0,
+            "stoch_d": 52.0,
+            "stoch_spread": 6.0,
+            "obv_slope_5_pct": 4.2,
+            "obv_zscore_20": 1.35,
+        }
+        blended_proto = dict(base_proto)
+        for pk in ["vol_ratio_5", "vol_surge_ratio", "stoch_k", "stoch_d", "stoch_spread", "obv_slope_5_pct", "obv_zscore_20"]:
+            vals = [float(v.get(pk, 0.0)) for v in empirical_vectors if pk in v]
+            if vals:
+                emp_avg = sum(vals) / len(vals)
+                blended_proto[pk] = round(float(base_proto.get(pk, emp_avg)) * 0.65 + emp_avg * 0.35, 3)
+        mem["prototype"] = blended_proto
+
     breakout_prediction = predict_breakout_probability(
         display_candles,
-        learning_model,
+        effective_model,
         symbol=symbol,
         sector=sector,
         channel_summary={
@@ -3537,11 +3677,21 @@ def compute_weekly_trend_channel(
             "raw_regime": regime_code,
         },
     )
+    breakout_prediction["historical_breakout_count"] = len(breakout_points)
+
+    # 마지막 캔들 시계열 값도 최종 보정된 예측치와 일치시킴
+    if breakout_series:
+        breakout_series[-1]["probability_pct"] = breakout_prediction["probability_pct"]
+        breakout_series[-1]["grade"] = breakout_prediction["grade"]
+        breakout_series[-1]["score_sum_400"] = breakout_prediction.get("score_sum_400", 0.0)
+        breakout_series[-1]["scores"] = dict(breakout_prediction.get("scores") or breakout_series[-1]["scores"])
 
     empty_pad = [None] * n_total
     return {
         "trend_alerts": trend_alerts,
         "breakout_prediction": breakout_prediction,
+        "breakout_series": breakout_series,
+        "breakout_points": breakout_points,
         "candles": display_candles,
         "fit_start_idx": fit_start_idx,
         "mid_line": mid_line,
