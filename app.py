@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261225-V3.33"
+APP_VERSION = "20261225-V3.32"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -92,6 +92,7 @@ PC_SYNC_STATE = {
     "last_error": None,
 }
 
+
 GITHUB_SYNC_STATE = {
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
     "repo": GITHUB_REPO or None,
@@ -103,21 +104,6 @@ GITHUB_SYNC_STATE = {
     "last_push_ok": None,
     "last_error": None,
     "last_sha": None,
-}
-
-STOCK_WATCHLIST_SYNC_STATE = {
-    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
-    "repo": GITHUB_REPO or None,
-    "branch": GITHUB_BRANCH,
-    "path": GITHUB_STOCK_WATCHLIST_PATH,
-    "last_pull_at": None,
-    "last_pull_ok": None,
-    "pull_status": None,
-    "last_push_at": None,
-    "last_push_ok": None,
-    "last_sha": None,
-    "last_error": None,
-    "pending_push": False,
 }
 
 STOCK_LEARNING_SYNC_STATE = {
@@ -150,7 +136,6 @@ def _get_stock_learning_lock() -> asyncio.Lock:
         _STOCK_LEARNING_LOCK_OBJ = asyncio.Lock()
         _STOCK_LEARNING_LOCK_LOOP = loop
     return _STOCK_LEARNING_LOCK_OBJ
-
 
 DEFAULT_SEED_QUOTES = [
     {
@@ -253,9 +238,9 @@ def load_index_html(default_date: str) -> str:
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
                 content = f.read()
-            content = content.replace("{{ default_date }}", default_date)
-            content = content.replace('value="2026-12-14"', f'value="{default_date}"')
-            return content
+                content = content.replace("{{ default_date }}", default_date)
+                content = content.replace('value="2026-12-14"', f'value="{default_date}"')
+                return content
     return "<html><body style='background:#0f172a;color:#fff;'><h1>index.html 로드 실패</h1></body></html>"
 
 
@@ -307,6 +292,7 @@ async def github_pull_json_file_ex(repo_path: str) -> tuple[Optional[Any], Optio
                 except Exception as dec_err:
                     return None, sha, "error", f"GitHub Base64 디코딩 실패: {dec_err}"
 
+            # 1MB 초과 파일 등은 Contents JSON 응답에 content가 비어 있음 -> raw/download_url 폴백
             if not decoded_text.strip():
                 raw_headers = dict(headers)
                 raw_headers["Accept"] = "application/vnd.github.raw+json"
@@ -1061,8 +1047,8 @@ async def fetch_historical_fx_series(fetch_start: str, fetch_end: str, client: h
                                 if c is not None and float(c) > 0:
                                     d_k = datetime.fromtimestamp(ts, tz=KST).strftime("%Y-%m-%d")
                                     out[d_k] = float(c)
-                        if out:
-                            return out
+                            if out:
+                                return out
                 except Exception:
                     continue
             return out
@@ -2101,9 +2087,9 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
                             continue
                         if v is not None:
                             base_gp[k] = v
-                base_gp["feedback_count"] = max(prev_fb, curr_fb)
-                if curr_upd and curr_upd >= prev_upd:
-                    base_gp["updated_at"] = curr_upd
+            base_gp["feedback_count"] = max(prev_fb, curr_fb)
+            if curr_upd and curr_upd >= prev_upd:
+                base_gp["updated_at"] = curr_upd
         if isinstance(src.get("symbols"), dict):
             for sym, entry in src["symbols"].items():
                 if not isinstance(entry, dict):
@@ -2241,6 +2227,13 @@ async def _pull_and_merge_learning_locked(
     local_extra_model: Optional[dict] = None,
     force_pull: bool = True,
 ) -> tuple[dict, str, str, Optional[str], Optional[dict]]:
+    """
+    _get_stock_learning_lock() 내부에서 호출.
+    로컬 저장소 + (선택) 클라이언트 전달 모델 + GitHub 원격 학습자료를 무손실 병합.
+    반환: (merged_model, source, pull_status, remote_sha, remote_raw_model)
+    source: 'github' | 'local' | 'default'
+    pull_status: 'ok' | 'not_found' | 'disabled' | 'error' | 'skipped'
+    """
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     local_model = load_stock_learning()
     if isinstance(local_extra_model, dict):
@@ -2313,6 +2306,11 @@ async def _push_merged_learning_with_conflict_retry(
     known_sha: Optional[str] = None,
     max_rounds: int = 3,
 ) -> tuple[bool, dict, str, Optional[str]]:
+    """
+    _get_stock_learning_lock() 내부에서 호출.
+    Push 시 409/422 충돌 발생 시 최신 원격을 재조회·재병합 후 재시도해 무손실 Push 보장.
+    반환: (pushed, final_model, push_status, push_error)
+    """
     if not STOCK_LEARNING_SYNC_STATE["enabled"]:
         STOCK_LEARNING_SYNC_STATE["pending_push"] = True
         return False, model_to_push, "disabled", "GitHub 환경변수 미설정"
@@ -2367,6 +2365,10 @@ async def _push_merged_learning_with_conflict_retry(
 
 
 async def _ensure_learning_hydrated_if_empty() -> dict:
+    """
+    서버 슬립 재가동 직후 startup sync 완료 전에 /scan, /analyze가 호출된 경우
+    로컬이 비어 있으면 즉시 GitHub에서 학습자료를 1회 복구(쿨다운 적용).
+    """
     global _LAST_LEARNING_AUTO_PULL_TS
     local_now = load_stock_learning()
     if has_saved_learning_data(local_now) or not STOCK_LEARNING_SYNC_STATE["enabled"]:
@@ -2691,40 +2693,40 @@ def analyze_daily_ma_structure(symbol_info: dict, daily_data: dict) -> Optional[
             curr_price < latest_ma[5] < latest_ma[10] < latest_ma[20] < latest_ma[60] < latest_ma[120] < latest_ma[200]
         )
 
-        lookback = min(15, len(candles) - 1)
-        idx_now = len(candles) - 1
-        idx_past = idx_now - lookback
+    lookback = min(15, len(candles) - 1)
+    idx_now = len(candles) - 1
+    idx_past = idx_now - lookback
 
-        short_above_long_now = (
-            latest_ma[5] is not None and latest_ma[60] is not None
-            and latest_ma[10] is not None and latest_ma[120] is not None
-            and latest_ma[20] is not None and latest_ma[200] is not None
-            and latest_ma[5] > latest_ma[60]
-            and latest_ma[10] > latest_ma[120]
-            and latest_ma[20] > latest_ma[200]
-            and curr_price > latest_ma[20]
-        )
-        was_below_recently = False
+    short_above_long_now = (
+        latest_ma[5] is not None and latest_ma[60] is not None
+        and latest_ma[10] is not None and latest_ma[120] is not None
+        and latest_ma[20] is not None and latest_ma[200] is not None
+        and latest_ma[5] > latest_ma[60]
+        and latest_ma[10] > latest_ma[120]
+        and latest_ma[20] > latest_ma[200]
+        and curr_price > latest_ma[20]
+    )
+    was_below_recently = False
+    for k in range(idx_past, idx_now):
+        m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
+        m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+        if None not in (m5, m10, m20, m60, m120, m200):
+            if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
+                was_below_recently = True
+                break
+
+    long_ma_cross_recent = False
+    if latest_ma[60] is not None and latest_ma[120] is not None and latest_ma[200] is not None:
         for k in range(idx_past, idx_now):
-            m5, m10, m20 = ma_series[5][k], ma_series[10][k], ma_series[20][k]
-            m60, m120, m200 = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-            if None not in (m5, m10, m20, m60, m120, m200):
-                if (m5 <= m60) or (m10 <= m120) or (m20 <= m200):
-                    was_below_recently = True
+            m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
+            if None not in (m60_k, m120_k, m200_k):
+                if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
+                    long_ma_cross_recent = True
                     break
 
-        long_ma_cross_recent = False
-        if latest_ma[60] is not None and latest_ma[120] is not None and latest_ma[200] is not None:
-            for k in range(idx_past, idx_now):
-                m60_k, m120_k, m200_k = ma_series[60][k], ma_series[120][k], ma_series[200][k]
-                if None not in (m60_k, m120_k, m200_k):
-                    if (m60_k <= m120_k and latest_ma[60] > latest_ma[120]) or (m60_k <= m200_k and latest_ma[60] > latest_ma[200]):
-                        long_ma_cross_recent = True
-                        break
-
-        if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and latest_ma[60] is not None and curr_price > latest_ma[60]):
-            is_grand_golden_cross = True
-            ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
+    if (short_above_long_now and was_below_recently) or (long_ma_cross_recent and latest_ma[60] is not None and curr_price > latest_ma[60]):
+        is_grand_golden_cross = True
+        ggc_detail = "단기(5·10·20) 장기(60·120·200) 다중 골든크로스 돌파" if (short_above_long_now and was_below_recently) else "중장기(60·120·200) 그랜드 골든크로스"
 
     ma200 = latest_ma[200]
     gap_200_pct = round(((curr_price - ma200) / ma200 * 100.0), 2) if ma200 else None
@@ -2924,6 +2926,7 @@ def _resolve_prior_learning_params(
     }, prior_source
 
 
+
 # ==================== 보조지표(거래량·Stochastic Slow·OBV) 상승돌파 학습 및 예측 엔진 ====================
 
 def calc_volume_features(candles: List[dict]) -> Dict[str, Any]:
@@ -2931,7 +2934,7 @@ def calc_volume_features(candles: List[dict]) -> Dict[str, Any]:
     n = len(candles)
     vols = [float(c.get("volume") or 0.0) for c in candles]
     if n == 0:
-        return {"vol_ratio_5": 1.0, "vol_ratio_20": 1.0, "vol_surge_ratio": 1.0, "latest_vol": 0.0, "prev_vol": 0.0, "avg_vol_20": 0.0}
+        return {"vol_ratio_5": 1.0, "vol_ratio_20": 1.0, "vol_surge_ratio": 1.0, "latest_vol": 0.0, "avg_vol_20": 0.0}
     latest_v = vols[-1]
     prev_v = vols[-2] if n >= 2 else latest_v
     avg5 = sum(vols[-5:]) / min(5, n)
@@ -2955,7 +2958,7 @@ def calc_stochastic_slow_series(
     """Stochastic Slow (%K, %D) 시계열 계산 및 현재값/골든크로스 여부 반환."""
     n = len(candles)
     if n < k_period:
-        return {"slow_k": 50.0, "slow_d": 50.0, "prev_k": 50.0, "prev_d": 50.0, "spread": 0.0, "is_golden_cross": False, "series_k": [], "series_d": []}
+        return {"slow_k": 50.0, "slow_d": 50.0, "spread": 0.0, "is_golden_cross": False, "series_k": [], "series_d": []}
 
     fast_k: List[float] = []
     for i in range(n):
@@ -3084,6 +3087,7 @@ def update_breakout_memory_with_sample(
     vec = snapshot.get("vector") or {}
     samples = mem.get("samples") or []
 
+    # 동일 일자·종목·소스 중복 방지
     dedup_key = f"{symbol}_{timestamp[:10]}_{source}"
     if any(s.get("dedup_key") == dedup_key for s in samples):
         return model
@@ -3119,18 +3123,16 @@ def predict_breakout_probability(
     sector: str = "",
     channel_summary: Optional[dict] = None,
     prior_params: Optional[dict] = None,
-    reference_date: Optional[str] = None,
-    causal_only: bool = False,
 ) -> Dict[str, Any]:
     """
     거래량 · Stochastic Slow · OBV · 학습 자체채점 점수 4개 지표(각 25%, 400점 만점 ÷ 4)를
     합산하여 상승돌파 예측율(0~99.5%)을 산출합니다.
-    causal_only=True & reference_date 지정 시 해당 날짜 이전의 학습 샘플/이력만 참조해 인과관계를 보장합니다.
     """
     snap = extract_breakout_indicator_snapshot(candles)
     vec = snap["vector"]
 
-    default_proto = {
+    mem = (learning_model or {}).get("breakout_indicator_memory") or {}
+    proto = mem.get("prototype") or {
         "vol_ratio_5": 1.65,
         "vol_surge_ratio": 1.85,
         "stoch_k": 58.0,
@@ -3139,41 +3141,8 @@ def predict_breakout_probability(
         "obv_slope_5_pct": 4.2,
         "obv_zscore_20": 1.35,
     }
-    mem = (learning_model or {}).get("breakout_indicator_memory") or {}
-    all_raw_samples = mem.get("samples") or []
-    all_history = (learning_model or {}).get("history") or []
-
-    ref_date_10 = str(reference_date or "")[:10]
-    if causal_only and ref_date_10:
-        raw_samples = [
-            s for s in all_raw_samples
-            if isinstance(s, dict) and str(s.get("timestamp") or "")[:10] <= ref_date_10
-        ]
-        history = [
-            h for h in all_history
-            if isinstance(h, dict) and str(h.get("timestamp") or "")[:10] <= ref_date_10
-        ]
-        if raw_samples:
-            proto_keys = list(default_proto.keys())
-            proto = {}
-            for pk in proto_keys:
-                vals = [
-                    float(s.get("vector", {}).get(pk, 0.0))
-                    for s in raw_samples
-                    if isinstance(s.get("vector"), dict) and pk in s.get("vector", {})
-                ]
-                proto[pk] = round(sum(vals) / len(vals), 3) if vals else default_proto[pk]
-        else:
-            proto = dict(default_proto)
-        sample_count = len(raw_samples)
-        global_cnt = len(history)
-    else:
-        raw_samples = all_raw_samples
-        history = all_history
-        proto = mem.get("prototype") or dict(default_proto)
-        sample_count = int(mem.get("sample_count") or len(raw_samples))
-        global_p_tmp = (learning_model or {}).get("global_params") or {}
-        global_cnt = max(int(global_p_tmp.get("feedback_count") or 0), len(history))
+    raw_samples = mem.get("samples") or []
+    sample_count = int(mem.get("sample_count") or len(raw_samples))
 
     # 1) 거래량 점수 (0~100)
     target_vr5 = max(1.0, float(proto.get("vol_ratio_5", 1.65)))
@@ -3199,28 +3168,27 @@ def predict_breakout_probability(
 
     # 4) 학습 자체채점 점수 (0~100) = A. 누적 학습 경험치(25) + B. 채널·추세 정합도(40) + C. 기억 패턴 유사도(35)
     global_p = (learning_model or {}).get("global_params") or {}
+    history = (learning_model or {}).get("history") or []
+    global_cnt = max(int(global_p.get("feedback_count") or 0), len(history))
+
     ch_sum = channel_summary or {}
     wk_slope = float(ch_sum.get("weekly_slope_pct") or 0.0)
     raw_regime = str(ch_sum.get("regime_code") or (prior_params or {}).get("raw_regime") or "").strip()
     if not raw_regime:
         raw_regime = "uptrend" if wk_slope > 0.25 else ("downtrend" if wk_slope < -0.25 else "sideways")
 
-    if causal_only and ref_date_10:
-        sym_u_tmp = symbol.strip().upper()
-        regime_cnt = sum(1 for h in history if str(h.get("regime") or "").strip() == raw_regime)
-        sector_cnt = sum(1 for h in history if sector and str(h.get("sector") or "").strip() == sector)
-        symbol_cnt = sum(1 for h in history if sym_u_tmp and str(h.get("symbol") or "").strip().upper() == sym_u_tmp)
-    else:
-        regime_cnt = int((((learning_model or {}).get("regime_profiles") or {}).get(raw_regime) or {}).get("count") or 0)
-        sector_cnt = int((((learning_model or {}).get("sector_profiles") or {}).get(sector) or {}).get("count") or 0) if sector else 0
-        symbol_cnt = int((((learning_model or {}).get("symbols") or {}).get(symbol) or {}).get("feedback_count") or 0) if symbol else 0
+    regime_cnt = int((((learning_model or {}).get("regime_profiles") or {}).get(raw_regime) or {}).get("count") or 0)
+    sector_cnt = int((((learning_model or {}).get("sector_profiles") or {}).get(sector) or {}).get("count") or 0) if sector else 0
+    symbol_cnt = int((((learning_model or {}).get("symbols") or {}).get(symbol) or {}).get("feedback_count") or 0) if symbol else 0
 
+    # A. 누적 학습 경험치·신뢰도 (최대 25점, 로그 포화로 무제한 누적 안전)
     global_exp = min(10.0, 2.5 * math.log1p(max(0, global_cnt)))
     regime_exp = min(5.0, 1.5 * math.log1p(max(0, regime_cnt)))
     sector_exp = min(5.0, 1.8 * math.log1p(max(0, sector_cnt)))
     symbol_exp = min(5.0, 2.2 * math.log1p(max(0, symbol_cnt)))
     corpus_exp_score = min(25.0, global_exp + regime_exp + sector_exp + symbol_exp)
 
+    # B. 학습 채널·추세 정합도 (최대 40점)
     slope_bias = float(
         (prior_params or {}).get("slope_bias")
         if prior_params and prior_params.get("slope_bias") is not None
@@ -3261,6 +3229,7 @@ def predict_breakout_probability(
         b3_dir = max(0.0, min(10.0, (up_weeks / max(1, steps)) * 6.0 + max(0.0, min(4.0, 2.0 + ret_4w_pct * 0.2))))
     channel_fit_score = max(0.0, min(40.0, b1_slope + b2_channel + b3_dir))
 
+    # C. 기억 패턴 유사도 채점 (7차원 가우시안 RBF, 최대 35점; 샘플 0건 시 기본 프로토타입 × 0.80)
     feat_scales = {
         "vol_ratio_5": 0.9,
         "vol_surge_ratio": 0.9,
@@ -3304,6 +3273,7 @@ def predict_breakout_probability(
 
     learned_self_score = min(100.0, max(0.0, corpus_exp_score + channel_fit_score + pattern_similarity_score))
 
+    # 4개 점수 동일 비중(각 25%) = 400점 만점 합계 ÷ 4
     r_vol = round(vol_score, 1)
     r_stoch = round(stoch_score, 1)
     r_obv = round(obv_score, 1)
@@ -3324,8 +3294,6 @@ def predict_breakout_probability(
         "sample_count": sample_count,
         "global_learning_count": global_cnt,
         "score_sum_400": score_sum_400,
-        "causal_filtered": bool(causal_only and ref_date_10),
-        "reference_date": ref_date_10 or None,
         "weights": {
             "volume": 0.25,
             "stochastic": 0.25,
@@ -3355,102 +3323,12 @@ def predict_breakout_probability(
     }
 
 
-def _compact_breakout_record(
-    idx: int,
-    candle: dict,
-    upper_val: float,
-    lower_val: float,
-    ch_pos_pct: float,
-    is_upper_breakout: bool,
-    is_lower_rebound: bool,
-    pred: Dict[str, Any],
-) -> Dict[str, Any]:
-    cur = pred.get("current") or {}
-    vol = cur.get("volume") or {}
-    stoch = cur.get("stochastic_slow") or {}
-    obv = cur.get("obv") or {}
-    return {
-        "idx": idx,
-        "date": candle.get("date"),
-        "close": round(float(candle.get("close") or 0.0), 0),
-        "high": round(float(candle.get("high") or 0.0), 0),
-        "low": round(float(candle.get("low") or 0.0), 0),
-        "upper": round(float(upper_val), 0),
-        "lower": round(float(lower_val), 0),
-        "channel_pos_pct": ch_pos_pct,
-        "is_upper_breakout": bool(is_upper_breakout),
-        "is_lower_rebound": bool(is_lower_rebound),
-        "probability_pct": pred.get("probability_pct"),
-        "grade": pred.get("grade"),
-        "score_sum_400": pred.get("score_sum_400"),
-        "sample_count": pred.get("sample_count"),
-        "global_learning_count": pred.get("global_learning_count"),
-        "causal_filtered": bool(pred.get("causal_filtered")),
-        "reference_date": pred.get("reference_date"),
-        "weights": pred.get("weights"),
-        "scores": pred.get("scores"),
-        "self_score_breakdown": pred.get("self_score_breakdown"),
-        "current": {
-            "volume": {
-                "vol_ratio_5": vol.get("vol_ratio_5"),
-                "vol_ratio_20": vol.get("vol_ratio_20"),
-                "vol_surge_ratio": vol.get("vol_surge_ratio"),
-                "latest_vol": vol.get("latest_vol"),
-                "avg_vol_20": vol.get("avg_vol_20"),
-            },
-            "stochastic_slow": {
-                "slow_k": stoch.get("slow_k"),
-                "slow_d": stoch.get("slow_d"),
-                "spread": stoch.get("spread"),
-                "is_golden_cross": bool(stoch.get("is_golden_cross")),
-            },
-            "obv": {
-                "obv": obv.get("obv"),
-                "obv_slope_5_pct": obv.get("obv_slope_5_pct"),
-                "obv_zscore_20": obv.get("obv_zscore_20"),
-            },
-        },
-    }
-
-
-def _evaluate_bar_channel_signals(
-    curr_c: dict,
-    prev_c: dict,
-    curr_upper: float,
-    curr_lower: float,
-    prev_upper: float,
-    prev_lower: float,
-) -> tuple[bool, bool]:
-    c_open = float(curr_c["open"])
-    c_low = float(curr_c["low"])
-    c_high = float(curr_c["high"])
-    c_close = float(curr_c["close"])
-    p_low = float(prev_c["low"])
-    p_close = float(prev_c["close"])
-
-    touched_lower_zone = (
-        (c_low <= curr_lower * 1.035)
-        or (p_low <= prev_lower * 1.035)
-        or (p_close <= prev_lower * 1.02)
-    )
-    is_rebounding_up = (c_close > curr_lower) and ((c_close > c_open) or (c_close > p_close))
-    is_lower_rebound = bool(touched_lower_zone and is_rebounding_up)
-
-    is_upper_breakout = bool(
-        (c_close > curr_upper and p_close <= prev_upper * 1.01)
-        or (c_close > curr_upper * 1.002)
-        or (c_high > curr_upper and c_close >= curr_upper * 0.995 and c_close > c_open)
-    )
-    return is_lower_rebound, is_upper_breakout
-
-
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
     learning_model: dict,
     override_params: Optional[dict] = None,
     sector: str = "",
-    include_history: bool = True,
 ) -> dict:
     if not weekly_candles:
         raise HTTPException(status_code=404, detail="주봉 데이터가 존재하지 않습니다.")
@@ -3490,7 +3368,6 @@ def compute_weekly_trend_channel(
     display_len = max(lookback, 75)
     display_candles = weekly_candles[-display_len:]
     n_total = len(display_candles)
-    full_offset = len(weekly_candles) - n_total
     fit_len = min(lookback, n_total)
     fit_start_idx = n_total - fit_len
     fit_slice = display_candles[fit_start_idx:]
@@ -3583,11 +3460,27 @@ def compute_weekly_trend_channel(
     }
 
     prev_candle = display_candles[-2] if n_total >= 2 else display_candles[-1]
+    prev_close = prev_candle["close"]
+    prev_low = prev_candle["low"]
+    curr_open = display_candles[-1]["open"]
+    curr_low = display_candles[-1]["low"]
+    curr_high = display_candles[-1]["high"]
+
     prev_lower = lower_line[-2] if (n_total >= 2 and lower_line[-2] is not None) else curr_lower
     prev_upper = upper_line[-2] if (n_total >= 2 and upper_line[-2] is not None) else curr_upper
 
-    is_lower_rebound, is_upper_breakout = _evaluate_bar_channel_signals(
-        display_candles[-1], prev_candle, curr_upper, curr_lower, prev_upper, prev_lower
+    touched_lower_zone = (
+        (curr_low <= curr_lower * 1.035)
+        or (prev_low <= prev_lower * 1.035)
+        or (prev_close <= prev_lower * 1.02)
+    )
+    is_rebounding_up = (curr_close > curr_lower) and ((curr_close > curr_open) or (curr_close > prev_close))
+    is_lower_rebound = bool(touched_lower_zone and is_rebounding_up)
+
+    is_upper_breakout = bool(
+        (curr_close > curr_upper and prev_close <= prev_upper * 1.01)
+        or (curr_close > curr_upper * 1.002)
+        or (curr_high > curr_upper and curr_close >= curr_upper * 0.995 and curr_close > curr_open)
     )
 
     trend_alerts = []
@@ -3613,17 +3506,8 @@ def compute_weekly_trend_channel(
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
-    prior_param_snapshot = {
-        "lookback_weeks": lookback,
-        "upper_mult": upper_mult,
-        "lower_mult": lower_mult,
-        "slope_bias": slope_bias,
-        "anchor_shift_pct": anchor_shift_pct,
-        "raw_regime": regime_code,
-    }
-
     breakout_prediction = predict_breakout_probability(
-        weekly_candles,
+        display_candles,
         learning_model,
         symbol=symbol,
         sector=sector,
@@ -3634,62 +3518,20 @@ def compute_weekly_trend_channel(
             "is_lower_rebound": is_lower_rebound,
             "is_upper_breakout": is_upper_breakout,
         },
-        prior_params=prior_param_snapshot,
+        prior_params={
+            "lookback_weeks": lookback,
+            "upper_mult": upper_mult,
+            "lower_mult": lower_mult,
+            "slope_bias": slope_bias,
+            "anchor_shift_pct": anchor_shift_pct,
+            "raw_regime": regime_code,
+        },
     )
-
-    candle_breakout_scores: List[Optional[Dict[str, Any]]] = [None] * n_total
-    breakout_events: List[Dict[str, Any]] = []
-    rebound_events: List[Dict[str, Any]] = []
-
-    if include_history:
-        for i in range(fit_start_idx, n_total):
-            c_i = display_candles[i]
-            u_i = upper_line[i]
-            l_i = lower_line[i]
-            if u_i is None or l_i is None:
-                continue
-            p_c = display_candles[i - 1] if i >= 1 else c_i
-            p_u = upper_line[i - 1] if (i >= 1 and upper_line[i - 1] is not None) else u_i
-            p_l = lower_line[i - 1] if (i >= 1 and lower_line[i - 1] is not None) else l_i
-
-            reb_i, brk_i = _evaluate_bar_channel_signals(c_i, p_c, u_i, l_i, p_u, p_l)
-            ch_pos_i = round(((float(c_i["close"]) - float(l_i)) / max(1.0, float(u_i) - float(l_i))) * 100.0, 1)
-
-            if i == n_total - 1:
-                pred_i = breakout_prediction
-            else:
-                prefix_candles = weekly_candles[: full_offset + i + 1]
-                pred_i = predict_breakout_probability(
-                    prefix_candles,
-                    learning_model,
-                    symbol=symbol,
-                    sector=sector,
-                    channel_summary={
-                        "channel_pos_pct": ch_pos_i,
-                        "weekly_slope_pct": weekly_slope_pct,
-                        "regime_code": regime_code,
-                        "is_lower_rebound": reb_i,
-                        "is_upper_breakout": brk_i,
-                    },
-                    prior_params=prior_param_snapshot,
-                    reference_date=str(c_i.get("date") or ""),
-                    causal_only=True,
-                )
-
-            rec = _compact_breakout_record(i, c_i, u_i, l_i, ch_pos_i, brk_i, reb_i, pred_i)
-            candle_breakout_scores[i] = rec
-            if brk_i:
-                breakout_events.append(rec)
-            if reb_i:
-                rebound_events.append(rec)
 
     empty_pad = [None] * n_total
     return {
         "trend_alerts": trend_alerts,
         "breakout_prediction": breakout_prediction,
-        "candle_breakout_scores": candle_breakout_scores,
-        "breakout_events": breakout_events,
-        "rebound_events": rebound_events,
         "candles": display_candles,
         "fit_start_idx": fit_start_idx,
         "mid_line": mid_line,
@@ -3750,12 +3592,12 @@ async def fetch_kr_stock_candles(
     return await fetch_yahoo_candles(symbol, interval, range_str, client)
 
 
-# ==================== 지정 10종목 6대 복합 추세추종 조건검색 전용 수집·검증 엔진 ====================
+# ==================== 지정 10종목 8대 복합 추세추종 조건검색 전용 수집·검증 엔진 ====================
 
 async def fetch_naver_fundamental_and_flow(code: str, client: httpx.AsyncClient) -> dict:
     """
     네이버 증권 모바일/웹 API를 통해 종목의
-    1) 직전 분기 당기순이익 (억원, 참고용 조회)
+    1) 직전 분기 당기순이익 (억원)
     2) 체결강도 (%)
     3) 직전 3일간 프로그램 매매 순매수 수량 (주)
     을 조회합니다.
@@ -3878,13 +3720,15 @@ def evaluate_focus10_8_conditions(
     fund_flow: dict,
 ) -> dict:
     """
-    슬롯에 지정된 10종목 각각에 대해 6대 핵심 조건(직전 분기 당기순이익 조건 제외)을 검증합니다:
-    1) 일일 평균거래량 >= 50,000주 (최근 20영업일 평균)
-    2) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ +30% 이하
-    3) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 +5% 이상 ~ +100% 이하
-    4) 체결강도 범위가 70% 이상 ~ 500% 이하
-    5) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
-    6) 주가(종가) >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선
+    슬롯에 지정된 10종목 각각에 대해 8가지 세부 조건을 모두 검증하고 상세 결과를 반환합니다:
+    1) 슬롯에 지정된 10종목 대상
+    2) 일일 평균거래량 >= 50,000주 (최근 20영업일 평균)
+    3) 직전 분기의 당기순이익 >= 1억원
+    4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
+    5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
+    6) 체결강도 범위가 70% 이상 ~ 500% 이하
+    7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
+    8) 주가(종가) >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
     """
     sym = str(stock_info.get("symbol") or "").upper()
     market = str(stock_info.get("market") or ("KOSDAQ" if sym.endswith(".KQ") else "KOSPI")).upper()
@@ -3914,20 +3758,23 @@ def evaluate_focus10_8_conditions(
     prev_close = closes[-2] if len(closes) >= 2 else curr_close
     chg_pct = round(((curr_close - prev_close) / prev_close * 100.0), 2) if prev_close > 0 else 0.0
 
-    # ① 일일 평균거래량 >= 50,000주
+    # 2) 일일 평균거래량 >= 50,000주
     recent_20_vols = vols[-20:]
     avg_daily_vol = sum(recent_20_vols) / len(recent_20_vols)
     cond2_vol_ok = avg_daily_vol >= 50000
 
+    # 이동평균선 계산
     ma5 = sum(closes[-5:]) / 5.0
     ma10 = sum(closes[-10:]) / 10.0
     ma20 = sum(closes[-20:]) / 20.0
     ma60 = sum(closes[-60:]) / 60.0
     ma120 = sum(closes[-120:]) / 120.0
 
+    # 3) 직전 분기의 당기순이익 >= 1억원
     net_income_100m = fund_flow.get("net_income_100m")
+    cond3_profit_ok = (net_income_100m is not None and net_income_100m >= 1.0)
 
-    # ② 5/10/20일선 대비 저가 등락률 -10% ~ +30%
+    # 4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하
     low_vs_ma5 = ((curr_low - ma5) / ma5) * 100.0 if ma5 > 0 else -999.0
     low_vs_ma10 = ((curr_low - ma10) / ma10) * 100.0 if ma10 > 0 else -999.0
     low_vs_ma20 = ((curr_low - ma20) / ma20) * 100.0 if ma20 > 0 else -999.0
@@ -3937,7 +3784,7 @@ def evaluate_focus10_8_conditions(
         and (-10.0 <= low_vs_ma20 <= 30.0)
     )
 
-    # ③ 5/10/20일선 대비 종가 등락률 +5% ~ +100%
+    # 5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하
     close_vs_ma5 = ((curr_close - ma5) / ma5) * 100.0 if ma5 > 0 else -999.0
     close_vs_ma10 = ((curr_close - ma10) / ma10) * 100.0 if ma10 > 0 else -999.0
     close_vs_ma20 = ((curr_close - ma20) / ma20) * 100.0 if ma20 > 0 else -999.0
@@ -3947,7 +3794,7 @@ def evaluate_focus10_8_conditions(
         and (5.0 <= close_vs_ma20 <= 100.0)
     )
 
-    # ④ 체결강도 70% ~ 500%
+    # 6) 체결강도 범위 70% 이상 ~ 500% 이하
     exec_strength = fund_flow.get("exec_strength")
     if exec_strength is None:
         candle_span = max(1.0, curr_high - curr_low)
@@ -3956,16 +3803,16 @@ def evaluate_focus10_8_conditions(
         exec_strength = round(max(50.0, min(500.0, 65.0 + buy_pressure * 0.6 + vol_boost * 0.4)), 1)
     cond6_strength_ok = (70.0 <= float(exec_strength) <= 500.0)
 
-    # ⑤ 직전 3일간 프로그램 매매 순매수 >= 1,000주
+    # 7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상
     prog_net_3d = fund_flow.get("program_net_3d_qty")
     cond7_prog_ok = (prog_net_3d is not None and int(prog_net_3d) >= 1000)
 
-    # ⑥ 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선
+    # 8) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
     cond8_ma_align_ok = (curr_close >= ma5 >= ma10 >= ma20 >= ma60 >= ma120)
 
     checks = [
         ("일평균거래량≥5만주", cond2_vol_ok),
-        ("저가등락률(-10~30%)", cond4_low_ok),
+               ("저가등락률(-10~30%)", cond4_low_ok),
         ("종가등락률(5~100%)", cond5_close_ok),
         ("체결강도(70~500%)", cond6_strength_ok),
         ("3일프로그램순매수≥1천주", cond7_prog_ok),
@@ -3988,7 +3835,7 @@ def evaluate_focus10_8_conditions(
         "fail_reasons": fail_reasons,
         "conditions": {
             "cond2_vol_ok": cond2_vol_ok,
-            "cond4_low_ok": cond4_low_ok,
+                       "cond4_low_ok": cond4_low_ok,
             "cond5_close_ok": cond5_close_ok,
             "cond6_strength_ok": cond6_strength_ok,
             "cond7_prog_ok": cond7_prog_ok,
@@ -4025,7 +3872,15 @@ def evaluate_focus10_8_conditions(
 @stock_router.get("/screen-focus10")
 async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=None)):
     """
-    슬롯 지정 10종목 중 6대 복합 조건(직전 분기 당기순이익 조건 제외)에 부합하는 종목 검색 엔드포인트
+    1) 슬롯에 지정하는 10종목 중
+    2) 일일 평균거래량이 50,000주 이상 &
+    3) 직전 분기의 당기순이익이 1억원 이상 &
+    4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률이 -10% 이상 ~ 30% 이하 &
+    5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률이 5% 이상 ~ 100% 이하 &
+    6) 체결강도 범위가 70% 이상 ~ 500% 이하 &
+    7) 직전 3일간 프로그램 매매 순매수 수량이 1,000주 이상 &
+    8) 주가 >= 5일이동평균선 >= 10일이동평균선 >= 20일이동평균선 >= 60일이동평균선 >= 120일이동평균선
+    조건에 부합하는 종목 검색 엔드포인트
     """
     watchlist = load_stock_watchlist()
     if symbols:
@@ -4083,12 +3938,13 @@ async def screen_focus10_8_conditions(symbols: Optional[str] = Query(default=Non
         "slot_total": len(evaluated_all),
         "matched_count": len(matched_stocks),
         "criteria_summary": [
-            "① 일일 평균거래량 50,000주 이상",
-            "② 5·10·20일선 대비 저가 등락률 -10% ~ +30%",
-            "③ 5·10·20일선 대비 종가 등락률 +5% ~ +100%",
-            "④ 체결강도 범위 70% ~ 500%",
-            "⑤ 직전 3일간 프로그램 매매 순매수 1,000주 이상",
-            "⑥ 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선",
+            "1) 슬롯에 지정하는 10종목 대상",
+            "2) 일일 평균거래량 50,000주 이상",
+                       "4) 5일/10일/20일 각각 이동평균선 대비 저가 등락률 -10% 이상 ~ 30% 이하",
+            "5) 5일/10일/20일 각각 이동평균선 대비 종가 등락률 5% 이상 ~ 100% 이하",
+            "6) 체결강도 범위 70% 이상 ~ 500% 이하",
+            "7) 직전 3일간 프로그램 매매 순매수 수량 1,000주 이상",
+            "8) 주가 >= 5일선 >= 10일선 >= 20일선 >= 60일선 >= 120일선",
         ],
         "matched_stocks": matched_stocks,
         "all_evaluated": evaluated_all,
@@ -4123,40 +3979,17 @@ async def get_korean_stock_candles_endpoint(
 
 @stock_router.get("/watchlist")
 async def get_stocks_watchlist(pull: bool = Query(default=True)):
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     pulled_from_github = False
-    pull_status = "skipped"
-    if pull and STOCK_WATCHLIST_SYNC_STATE["enabled"]:
-        remote_wl, remote_sha, p_status, p_err = await github_pull_json_file_ex(GITHUB_STOCK_WATCHLIST_PATH)
-        pull_status = p_status
-        if p_status == "ok" and isinstance(remote_wl, list) and remote_wl:
-            normalized_remote = _normalize_watchlist_items(remote_wl)
-            if normalized_remote:
-                save_stock_watchlist(normalized_remote)
-                pulled_from_github = True
-                STOCK_WATCHLIST_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "pull_status": "ok",
-                    "last_sha": remote_sha,
-                    "last_error": None,
-                })
-        elif p_status == "not_found":
-            STOCK_WATCHLIST_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": True,
-                "pull_status": "not_found",
-                "last_sha": None,
-                "last_error": p_err,
-            })
-        else:
-            STOCK_WATCHLIST_SYNC_STATE.update({
-                "last_pull_at": now_str,
-                "last_pull_ok": False,
-                "pull_status": "error",
-                "last_error": p_err or "GitHub 슬롯 조회 실패",
-            })
-
+    if pull and GITHUB_TOKEN and GITHUB_REPO:
+        try:
+            remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+            if isinstance(remote_wl, list) and remote_wl:
+                normalized_remote = _normalize_watchlist_items(remote_wl)
+                if normalized_remote:
+                    save_stock_watchlist(normalized_remote)
+                    pulled_from_github = True
+        except Exception as e:
+            print(f"[Watchlist Pull Warning]: {e}")
     has_local_file = has_saved_stock_watchlist_file()
     wl = load_stock_watchlist()
     if pulled_from_github:
@@ -4174,33 +4007,8 @@ async def get_stocks_watchlist(pull: bool = Query(default=True)):
         "max_limit": MAX_WATCHLIST_STOCKS,
         "source": source,
         "is_default": is_default,
-        "pull_status": pull_status,
-        "github_sync": dict(STOCK_WATCHLIST_SYNC_STATE),
         "watchlist": wl,
     }
-
-
-async def _push_watchlist_ex(watchlist: List[dict], commit_msg: str) -> bool:
-    if not STOCK_WATCHLIST_SYNC_STATE["enabled"]:
-        STOCK_WATCHLIST_SYNC_STATE["pending_push"] = True
-        return False
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-    ok, new_sha, _code, err = await github_push_json_file_ex(
-        GITHUB_STOCK_WATCHLIST_PATH,
-        watchlist,
-        commit_msg,
-        known_sha=STOCK_WATCHLIST_SYNC_STATE.get("last_sha"),
-        max_retries=3,
-        retry_on_conflict=True,
-    )
-    STOCK_WATCHLIST_SYNC_STATE.update({
-        "last_push_at": now_str,
-        "last_push_ok": ok,
-        "last_sha": new_sha or STOCK_WATCHLIST_SYNC_STATE.get("last_sha"),
-        "pending_push": not ok,
-        "last_error": None if ok else err,
-    })
-    return ok
 
 
 @stock_router.post("/watchlist")
@@ -4208,31 +4016,32 @@ async def add_stock_to_watchlist(req: WatchlistAddRequest, background_tasks: Bac
     wl = load_stock_watchlist()
     async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=10.0, follow_redirects=True) as client:
         info = await resolve_korean_stock(req.query, client)
-    info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
-    info["custom"] = True
+        info["sector"] = (req.sector or info.get("sector") or "지정종목").strip()
+        info["custom"] = True
 
-    exists = any(x["symbol"] == info["symbol"] for x in wl)
-    if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+        exists = any(x["symbol"] == info["symbol"] for x in wl)
+        if not exists and len(wl) >= MAX_WATCHLIST_STOCKS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"지정 종목은 최대 {MAX_WATCHLIST_STOCKS}개까지만 등록할 수 있습니다. 기존 종목 1개를 삭제한 뒤 추가해 주세요.",
+            )
+
+        updated = [x for x in wl if x["symbol"] != info["symbol"]]
+        updated.append(info)
+        save_stock_watchlist(updated)
+        background_tasks.add_task(
+            github_push_json_file,
+            GITHUB_STOCK_WATCHLIST_PATH,
+            updated,
+            f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
         )
-
-    updated = [x for x in wl if x["symbol"] != info["symbol"]]
-    updated.append(info)
-    save_stock_watchlist(updated)
-    background_tasks.add_task(
-        _push_watchlist_ex,
-        updated,
-        f"feat(stocks): add watchlist {info['name']} ({info['symbol']})",
-    )
-    return {
-        "status": "success",
-        "stock": info,
-        "count": len(updated),
-        "max_limit": MAX_WATCHLIST_STOCKS,
-        "watchlist": updated,
-    }
+        return {
+            "status": "success",
+            "stock": info,
+            "count": len(updated),
+            "max_limit": MAX_WATCHLIST_STOCKS,
+            "watchlist": updated,
+        }
 
 
 @stock_router.post("/watchlist/sync")
@@ -4240,8 +4049,9 @@ async def sync_stocks_watchlist(req: WatchlistSyncRequest):
     normalized = _normalize_watchlist_items(req.watchlist)
     save_stock_watchlist(normalized)
     github_pushed = False
-    if STOCK_WATCHLIST_SYNC_STATE["enabled"]:
-        github_pushed = await _push_watchlist_ex(
+    if GITHUB_TOKEN and GITHUB_REPO:
+        github_pushed = await github_push_json_file(
+            GITHUB_STOCK_WATCHLIST_PATH,
             normalized,
             "chore(stocks): sync watchlist slots",
         )
@@ -4250,7 +4060,6 @@ async def sync_stocks_watchlist(req: WatchlistSyncRequest):
         "github_pushed": github_pushed,
         "count": len(normalized),
         "max_limit": MAX_WATCHLIST_STOCKS,
-        "github_sync": dict(STOCK_WATCHLIST_SYNC_STATE),
         "watchlist": normalized,
     }
 
@@ -4261,7 +4070,8 @@ async def remove_stock_from_watchlist(symbol: str, background_tasks: BackgroundT
     wl = [x for x in load_stock_watchlist() if x["symbol"] != sym]
     save_stock_watchlist(wl)
     background_tasks.add_task(
-        _push_watchlist_ex,
+        github_push_json_file,
+        GITHUB_STOCK_WATCHLIST_PATH,
         wl,
         f"chore(stocks): remove watchlist {sym}",
     )
@@ -4294,18 +4104,18 @@ async def get_stock_learning_corpus(pull: bool = Query(default=True)):
             if _ok:
                 source = "github"
 
-        has_data = has_saved_learning_data(merged_model)
-        summary = build_learning_corpus_summary(merged_model)
-        return {
-            "status": "success",
-            "source": source,
-            "is_default": not has_data,
-            "has_data": has_data,
-            "pull_status": pull_status,
-            "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
-            "model": merged_model,
-            "summary": summary,
-        }
+    has_data = has_saved_learning_data(merged_model)
+    summary = build_learning_corpus_summary(merged_model)
+    return {
+        "status": "success",
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "pull_status": pull_status,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
+        "model": merged_model,
+        "summary": summary,
+    }
 
 
 @stock_router.post("/learning/sync")
@@ -4332,6 +4142,7 @@ async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] =
                 if has_data:
                     STOCK_LEARNING_SYNC_STATE["pending_push"] = True
             elif pull_status == "error":
+                # 원격 파일 조회가 실패한 상태에서 Push하면 기존 GitHub 데이터를 덮어쓸 수 있으므로 차단
                 push_status = "skipped_remote_error"
                 push_error = STOCK_LEARNING_SYNC_STATE.get("last_error") or "GitHub 원격 조회 오류"
                 if has_data:
@@ -4348,22 +4159,22 @@ async def sync_stock_learning_corpus(req: Optional[TrendLearningImportRequest] =
                 if pushed:
                     source = "github"
 
-        has_data = has_saved_learning_data(saved_model)
-        summary = build_learning_corpus_summary(saved_model)
-        return {
-            "status": "success",
-            "github_pushed": pushed,
-            "push_status": push_status,
-            "push_error": push_error,
-            "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
-            "source": source,
-            "is_default": not has_data,
-            "has_data": has_data,
-            "pull_status": pull_status,
-            "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
-            "model": saved_model,
-            "summary": summary,
-        }
+    has_data = has_saved_learning_data(saved_model)
+    summary = build_learning_corpus_summary(saved_model)
+    return {
+        "status": "success",
+        "github_pushed": pushed,
+        "push_status": push_status,
+        "push_error": push_error,
+        "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "pull_status": pull_status,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
+        "model": saved_model,
+        "summary": summary,
+    }
 
 
 @stock_router.get("/scan")
@@ -4423,7 +4234,6 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                             wk_candles,
                             shared_learning_model,
                             sector=item.get("sector", ""),
-                            include_history=False,
                         )
                         res["trend_channel_summary"] = wk_ch.get("summary") or {}
                         res["trend_channel_params"] = wk_ch.get("params") or {}
@@ -4485,48 +4295,47 @@ async def analyze_korean_stock_detail(
             weekly_task = fetch_kr_stock_candles(info["symbol"], "1wk", "5y", client)
             daily_data, weekly_data = await asyncio.gather(daily_task, weekly_task)
 
-        daily_analysis = analyze_daily_ma_structure(info, daily_data)
-        learning_model = await _ensure_learning_hydrated_if_empty()
+            daily_analysis = analyze_daily_ma_structure(info, daily_data)
+            learning_model = await _ensure_learning_hydrated_if_empty()
 
-        overrides: Dict[str, Any] = {}
-        if lookback_weeks is not None:
-            overrides["lookback_weeks"] = lookback_weeks
-        if upper_mult is not None:
-            overrides["upper_mult"] = upper_mult
-        if lower_mult is not None:
-            overrides["lower_mult"] = lower_mult
-        if slope_bias is not None:
-            overrides["slope_bias"] = slope_bias
-        if anchor_shift_pct is not None:
-            overrides["anchor_shift_pct"] = anchor_shift_pct
+            overrides: Dict[str, Any] = {}
+            if lookback_weeks is not None:
+                overrides["lookback_weeks"] = lookback_weeks
+            if upper_mult is not None:
+                overrides["upper_mult"] = upper_mult
+            if lower_mult is not None:
+                overrides["lower_mult"] = lower_mult
+            if slope_bias is not None:
+                overrides["slope_bias"] = slope_bias
+            if anchor_shift_pct is not None:
+                overrides["anchor_shift_pct"] = anchor_shift_pct
 
-        weekly_candles = weekly_data.get("candles") or []
-        if not weekly_candles and daily_data.get("candles"):
-            weekly_candles = daily_data["candles"]
+            weekly_candles = weekly_data.get("candles") or []
+            if not weekly_candles and daily_data.get("candles"):
+                weekly_candles = daily_data["candles"]
 
-        weekly_analysis = compute_weekly_trend_channel(
-            info["symbol"],
-            weekly_candles,
-            learning_model,
-            override_params=overrides if overrides else None,
-            sector=info.get("sector", ""),
-            include_history=True,
-        )
+            weekly_analysis = compute_weekly_trend_channel(
+                info["symbol"],
+                weekly_candles,
+                learning_model,
+                override_params=overrides if overrides else None,
+                sector=info.get("sector", ""),
+            )
 
-        corpus_summary = build_learning_corpus_summary(learning_model)
+            corpus_summary = build_learning_corpus_summary(learning_model)
 
-        return {
-            "status": "success",
-            "stock": info,
-            "daily": daily_analysis,
-            "weekly": weekly_analysis,
-            "learning_state": {
-                "global": learning_model.get("global_params"),
-                "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
-                "recent_history": (learning_model.get("history") or [])[-20:][::-1],
-                "summary": corpus_summary,
-            },
-        }
+            return {
+                "status": "success",
+                "stock": info,
+                "daily": daily_analysis,
+                "weekly": weekly_analysis,
+                "learning_state": {
+                    "global": learning_model.get("global_params"),
+                    "symbol": (learning_model.get("symbols") or {}).get(info["symbol"]),
+                    "recent_history": (learning_model.get("history") or [])[-20:][::-1],
+                    "summary": corpus_summary,
+                },
+            }
     except HTTPException:
         raise
     except Exception as e:
@@ -4538,6 +4347,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
     sym = normalize_kr_symbol(req.symbol)
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
 
+    # 락 밖에서 주봉 보조지표 스냅샷을 미리 조회하여 동시 요청 블로킹 방지
     breakout_snap = None
     try:
         async with httpx.AsyncClient(headers=YAHOO_HEADERS, timeout=12.0, follow_redirects=True) as _c:
@@ -4555,6 +4365,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
         regime_val = "uptrend" if req.slope_bias > 0.05 else ("downtrend" if req.slope_bias < -0.05 else "sideways")
 
     async with _get_stock_learning_lock():
+        # 저장 전 반드시 GitHub 원격 학습자료를 Pull·병합하여 슬립 재가동 직후 덮어쓰기 방지
         model, source, pull_status, remote_sha, _remote_raw = await _pull_and_merge_learning_locked(
             force_pull=STOCK_LEARNING_SYNC_STATE["enabled"]
         )
@@ -4604,6 +4415,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
             "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
         })
 
+        # 상승돌파 학습자료 저장 시 해당 종목의 거래량·Stochastic Slow·OBV 모습도 함께 기억
         if breakout_snap:
             try:
                 update_breakout_memory_with_sample(
@@ -4634,28 +4446,28 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
             if github_pushed:
                 source = "github"
 
-        latest_sym_entry = (saved_model.get("symbols") or {}).get(sym) or sym_entry
-        corpus_summary = build_learning_corpus_summary(saved_model)
-        has_data = has_saved_learning_data(saved_model)
+    latest_sym_entry = (saved_model.get("symbols") or {}).get(sym) or sym_entry
+    corpus_summary = build_learning_corpus_summary(saved_model)
+    has_data = has_saved_learning_data(saved_model)
 
-        return {
-            "status": "success",
-            "github_pushed": github_pushed,
-            "push_status": push_status,
-            "push_error": push_error,
-            "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
-            "source": source,
-            "is_default": not has_data,
-            "has_data": has_data,
-            "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
-            "model": saved_model,
-            "learning_state": {
-                "global": saved_model["global_params"],
-                "symbol": latest_sym_entry,
-                "recent_history": (saved_model["history"] or [])[-20:][::-1],
-                "summary": corpus_summary,
-            },
-        }
+    return {
+        "status": "success",
+        "github_pushed": github_pushed,
+        "push_status": push_status,
+        "push_error": push_error,
+        "pending_push": bool(STOCK_LEARNING_SYNC_STATE.get("pending_push")),
+        "source": source,
+        "is_default": not has_data,
+        "has_data": has_data,
+        "github_sync": dict(STOCK_LEARNING_SYNC_STATE),
+        "model": saved_model,
+        "learning_state": {
+            "global": saved_model["global_params"],
+            "symbol": latest_sym_entry,
+            "recent_history": (saved_model["history"] or [])[-20:][::-1],
+            "summary": corpus_summary,
+        },
+    }
 
 
 # ==================== 엔트리포인트 & 독립 라우터 등록 ====================
@@ -4666,94 +4478,94 @@ const SHELL_URL = '/';
 const NETWORK_TIMEOUT_MS = 1800;
 
 async function fetchAndCacheIfValid(request) {{
-    const res = await fetch(request, {{ cache: 'no-store', credentials: 'same-origin' }});
-    if (!res || res.status !== 200) return {{ res, valid: false }};
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('text/html')) return {{ res, valid: false }};
-    const bodyText = await res.clone().text();
-    const isAppShell = bodyText.includes('id="tradeTab"') && bodyText.includes('id="appVersionDisplay"');
-    if (isAppShell) {{
-        try {{
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(SHELL_URL, new Response(bodyText, {{
-                status: 200,
-                headers: {{ 'Content-Type': 'text/html; charset=utf-8' }}
-            }}));
-        }} catch (e) {{}}
-    }}
-    return {{ res, valid: isAppShell }};
+  const res = await fetch(request, {{ cache: 'no-store', credentials: 'same-origin' }});
+  if (!res || res.status !== 200) return {{ res, valid: false }};
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('text/html')) return {{ res, valid: false }};
+  const bodyText = await res.clone().text();
+  const isAppShell = bodyText.includes('id="tradeTab"') && bodyText.includes('id="appVersionDisplay"');
+  if (isAppShell) {{
+    try {{
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(SHELL_URL, new Response(bodyText, {{
+        status: 200,
+        headers: {{ 'Content-Type': 'text/html; charset=utf-8' }}
+      }}));
+    }} catch (e) {{}}
+  }}
+  return {{ res, valid: isAppShell }};
 }}
 
 self.addEventListener('install', (event) => {{
-    self.skipWaiting();
-    event.waitUntil((async () => {{
-        try {{
-            await fetchAndCacheIfValid(new Request(SHELL_URL, {{ cache: 'no-store', credentials: 'same-origin' }}));
-        }} catch (e) {{}}
-    }})());
+  self.skipWaiting();
+  event.waitUntil((async () => {{
+    try {{
+      await fetchAndCacheIfValid(new Request(SHELL_URL, {{ cache: 'no-store', credentials: 'same-origin' }}));
+    }} catch (e) {{}}
+  }})());
 }});
 
 self.addEventListener('activate', (event) => {{
-    event.waitUntil((async () => {{
-        try {{
-            const keys = await caches.keys();
-            await Promise.all(
-                keys
-                    .filter((k) => k.startsWith('jccorp-shell-') && k !== CACHE_NAME)
-                    .map((k) => caches.delete(k))
-            );
-        }} catch (e) {{}}
-        await self.clients.claim();
-    }})());
+  event.waitUntil((async () => {{
+    try {{
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith('jccorp-shell-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      );
+    }} catch (e) {{}}
+    await self.clients.claim();
+  }})());
 }});
 
 self.addEventListener('fetch', (event) => {{
-    const req = event.request;
-    if (req.method !== 'GET') return;
-    let url;
-    try {{
-        url = new URL(req.url);
-    }} catch (e) {{
-        return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try {{
+    url = new URL(req.url);
+  }} catch (e) {{
+    return;
+  }}
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/health' || url.pathname === '/sw.js') return;
+  if (url.pathname !== '/') return;
+
+  const networkPromise = fetchAndCacheIfValid(req)
+    .then((result) => result)
+    .catch(() => ({{ res: null, valid: false }}));
+
+  event.waitUntil(networkPromise);
+
+  event.respondWith((async () => {{
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(SHELL_URL);
+
+    if (!cached) {{
+      const net = await networkPromise;
+      if (net && net.res) return net.res;
+      return new Response('서버에 연결할 수 없습니다. 잠시 후 새로고침해 주세요.', {{
+        status: 503,
+        headers: {{ 'Content-Type': 'text/plain; charset=utf-8' }}
+      }});
     }}
-    if (url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith('/api/') || url.pathname === '/health' || url.pathname === '/sw.js') return;
-    if (url.pathname !== '/') return;
 
-    const networkPromise = fetchAndCacheIfValid(req)
-        .then((result) => result)
-        .catch(() => ({{ res: null, valid: false }}));
+    let timerId = null;
+    const timeoutPromise = new Promise((resolve) => {{
+      timerId = setTimeout(() => resolve({{ res: null, valid: false, timedOut: true }}), NETWORK_TIMEOUT_MS);
+    }});
 
-    event.waitUntil(networkPromise);
+    const raceResult = await Promise.race([
+      networkPromise.finally(() => {{ if (timerId) clearTimeout(timerId); }}),
+      timeoutPromise
+    ]);
 
-    event.respondWith((async () => {{
-        const cache = await caches.open(CACHE_NAME);
-        const cached = await cache.match(SHELL_URL);
-
-        if (!cached) {{
-            const net = await networkPromise;
-            if (net && net.res) return net.res;
-            return new Response('서버에 연결할 수 없습니다. 잠시 후 새로고침해 주세요.', {{
-                status: 503,
-                headers: {{ 'Content-Type': 'text/plain; charset=utf-8' }}
-            }});
-        }}
-
-        let timerId = null;
-        const timeoutPromise = new Promise((resolve) => {{
-            timerId = setTimeout(() => resolve({{ res: null, valid: false, timedOut: true }}), NETWORK_TIMEOUT_MS);
-        }});
-
-        const raceResult = await Promise.race([
-            networkPromise.finally(() => {{ if (timerId) clearTimeout(timerId); }}),
-            timeoutPromise
-        ]);
-
-        if (raceResult && raceResult.valid && raceResult.res) {{
-            return raceResult.res;
-        }}
-        return cached;
-    }})());
+    if (raceResult && raceResult.valid && raceResult.res) {{
+      return raceResult.res;
+    }}
+    return cached;
+  }})());
 }});
 """.strip() + "\n"
 
@@ -4801,9 +4613,10 @@ async def health_check(request: Request):
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
         "github_sync": GITHUB_SYNC_STATE,
-        "stock_watchlist_sync": STOCK_WATCHLIST_SYNC_STATE,
         "stock_learning_sync": STOCK_LEARNING_SYNC_STATE,
     }
+
+
 
 
 # ==================== [모듈 C] 매입원가관리 완전 독립 APIRouter 모듈 ====================
@@ -4910,6 +4723,7 @@ def _merge_pc_lists(*lists: List[dict]) -> List[dict]:
 
 
 def sort_purchase_costs(items: List[dict]) -> List[dict]:
+    # 품목별 그룹(오름차순) + 동일 품목 내 접수일 내림차순
     by_date_desc = sorted(
         items,
         key=lambda x: (
@@ -4971,8 +4785,8 @@ def extract_pc_part_names(items: List[dict]) -> List[dict]:
                 entry["vendors"].append(vendor)
             if r_date and (not entry["latest_date"] or r_date > entry["latest_date"]):
                 entry["latest_date"] = r_date
-            if vendor:
-                entry["latest_vendor"] = vendor
+                if vendor:
+                    entry["latest_vendor"] = vendor
     return list(stats.values())
 
 
@@ -5133,8 +4947,8 @@ async def push_purchase_costs_sync(req: Optional[PurchaseCostSyncBulkRequest] = 
     local_items = load_purchase_costs()
     if req and req.items:
         local_items = _merge_pc_lists(local_items, req.items)
-    if DELETED_PC_IDS:
-        local_items = [x for x in local_items if str(x.get("id")) not in DELETED_PC_IDS]
+        if DELETED_PC_IDS:
+            local_items = [x for x in local_items if str(x.get("id")) not in DELETED_PC_IDS]
     save_purchase_costs(local_items)
     pushed = await github_push_json_file(GITHUB_PURCHASE_COSTS_PATH, local_items, "chore(purchase-costs): client sync push")
     return {
@@ -5143,6 +4957,7 @@ async def push_purchase_costs_sync(req: Optional[PurchaseCostSyncBulkRequest] = 
         "items": sort_purchase_costs(local_items),
         "github_sync": PC_SYNC_STATE,
     }
+
 
 
 @purchase_cost_router.post("/import-bulk")
@@ -5262,35 +5077,11 @@ async def _startup_sync_trade_mlcc():
 
 async def _startup_sync_stocks():
     try:
-        if STOCK_WATCHLIST_SYNC_STATE["enabled"]:
-            remote_wl, wl_sha, wl_status, wl_err = await github_pull_json_file_ex(GITHUB_STOCK_WATCHLIST_PATH)
-            now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
-            if wl_status == "ok" and isinstance(remote_wl, list) and remote_wl:
-                merged_wl = _normalize_watchlist_items(remote_wl)
-                if merged_wl:
-                    save_stock_watchlist(merged_wl)
-                STOCK_WATCHLIST_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "pull_status": "ok",
-                    "last_sha": wl_sha,
-                    "last_error": None,
-                })
-            elif wl_status == "not_found":
-                STOCK_WATCHLIST_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "pull_status": "not_found",
-                    "last_sha": None,
-                    "last_error": wl_err,
-                })
-            else:
-                STOCK_WATCHLIST_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": False,
-                    "pull_status": "error",
-                    "last_error": wl_err,
-                })
+        remote_wl, _ = await github_pull_json_file(GITHUB_STOCK_WATCHLIST_PATH)
+        if isinstance(remote_wl, list) and remote_wl:
+            merged_wl = _normalize_watchlist_items(remote_wl)
+            if merged_wl:
+                save_stock_watchlist(merged_wl)
 
         async with _get_stock_learning_lock():
             merged_learn, _src, pull_status, remote_sha, remote_learn = await _pull_and_merge_learning_locked(
