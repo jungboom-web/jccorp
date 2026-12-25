@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261224-V3.30"
+APP_VERSION = "20261225-V3.31"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -1838,7 +1838,6 @@ def _recompute_learning_corpus_aggregates(model: dict) -> dict:
             dedup_history.append(h)
 
     dedup_history.sort(key=lambda x: str(x.get("timestamp") or ""))
-    dedup_history = dedup_history[-500:]
     model["history"] = dedup_history
 
     if dedup_history:
@@ -1940,15 +1939,36 @@ def merge_learning_models(local_model: Optional[dict], remote_model: Optional[di
         if isinstance(src.get("breakout_indicator_memory"), dict):
             s_mem = src["breakout_indicator_memory"]
             b_mem = base.setdefault("breakout_indicator_memory", {"samples": [], "prototype": {}, "sample_count": 0, "updated_at": None})
-            existing_keys = {x.get("dedup_key") for x in (b_mem.get("samples") or []) if isinstance(x, dict)}
+            existing_keys = {
+                (x.get("dedup_key") or f"{x.get('symbol','')}_{x.get('timestamp','')}_{x.get('source','')}")
+                for x in (b_mem.get("samples") or [])
+                if isinstance(x, dict)
+            }
             for smp in (s_mem.get("samples") or []):
-                if isinstance(smp, dict) and smp.get("dedup_key") not in existing_keys:
+                if not isinstance(smp, dict):
+                    continue
+                s_key = smp.get("dedup_key") or f"{smp.get('symbol','')}_{smp.get('timestamp','')}_{smp.get('source','')}"
+                if s_key not in existing_keys:
                     b_mem.setdefault("samples", []).append(smp)
-                    existing_keys.add(smp.get("dedup_key"))
-            if isinstance(s_mem.get("prototype"), dict) and s_mem["prototype"]:
+                    existing_keys.add(s_key)
+            all_samples = b_mem.get("samples") or []
+            if all_samples:
+                proto_keys = ["vol_ratio_5", "vol_surge_ratio", "stoch_k", "stoch_d", "stoch_spread", "obv_slope_5_pct", "obv_zscore_20"]
+                recalc_proto = {}
+                for pk in proto_keys:
+                    vals = [
+                        float(s.get("vector", {}).get(pk, 0.0))
+                        for s in all_samples
+                        if isinstance(s.get("vector"), dict) and pk in s.get("vector", {})
+                    ]
+                    if vals:
+                        recalc_proto[pk] = round(sum(vals) / len(vals), 3)
+                if recalc_proto:
+                    b_mem["prototype"] = recalc_proto
+            elif isinstance(s_mem.get("prototype"), dict) and s_mem["prototype"]:
                 b_mem["prototype"] = dict(s_mem["prototype"])
-            b_mem["samples"] = (b_mem.get("samples") or [])[-300:]
-            b_mem["sample_count"] = len(b_mem["samples"])
+            b_mem["samples"] = all_samples
+            b_mem["sample_count"] = len(all_samples)
             if s_mem.get("updated_at"):
                 b_mem["updated_at"] = max(str(b_mem.get("updated_at") or ""), str(s_mem["updated_at"]))
 
@@ -2008,16 +2028,23 @@ def build_learning_corpus_summary(model: dict) -> dict:
         reverse=True,
     )
 
+    b_mem = model.get("breakout_indicator_memory") or {}
+    breakout_sample_count = int(b_mem.get("sample_count") or len(b_mem.get("samples") or []))
+    total_records = len(history)
+    global_feedback_count = max(int(g.get("feedback_count") or 0), total_records)
+
     return {
-        "total_records": len(history),
-        "global_feedback_count": int(g.get("feedback_count") or len(history)),
+        "total_records": total_records,
+        "global_feedback_count": global_feedback_count,
         "learned_symbol_count": len(learned_symbols_list),
+        "breakout_sample_count": breakout_sample_count,
+        "unlimited_history": True,
         "global_params": g,
         "regime_profiles": regime_profiles,
         "sector_profiles": sector_profiles,
         "learned_symbols": learned_symbols_list,
         "recent_history": history[-30:][::-1],
-        "breakout_indicator_memory": model.get("breakout_indicator_memory") or {},
+        "breakout_indicator_memory": b_mem,
         "github_sync": STOCK_LEARNING_SYNC_STATE,
     }
 
@@ -2734,7 +2761,6 @@ def update_breakout_memory_with_sample(
         "source": source,
         "vector": vec,
     })
-    samples = samples[-300:]
     mem["samples"] = samples
     mem["sample_count"] = len(samples)
     mem["updated_at"] = timestamp
@@ -2754,15 +2780,19 @@ def update_breakout_memory_with_sample(
 def predict_breakout_probability(
     candles: List[dict],
     learning_model: dict,
+    symbol: str = "",
+    sector: str = "",
+    channel_summary: Optional[dict] = None,
+    prior_params: Optional[dict] = None,
 ) -> Dict[str, Any]:
     """
-    기존 학습된 상승돌파 보조지표 프로토타입(거래량·Stochastic Slow·OBV)과
-    현재 종목의 보조지표 모습을 비교하여 상승돌파 예측율(0~100%)을 산출합니다.
+    거래량 · Stochastic Slow · OBV · 학습 자체채점 점수 4개 지표(각 25%, 400점 만점 ÷ 4)를
+    합산하여 상승돌파 예측율(0~99.5%)을 산출합니다.
     """
     snap = extract_breakout_indicator_snapshot(candles)
     vec = snap["vector"]
 
-    mem = learning_model.get("breakout_indicator_memory") or {}
+    mem = (learning_model or {}).get("breakout_indicator_memory") or {}
     proto = mem.get("prototype") or {
         "vol_ratio_5": 1.65,
         "vol_surge_ratio": 1.85,
@@ -2772,7 +2802,8 @@ def predict_breakout_probability(
         "obv_slope_5_pct": 4.2,
         "obv_zscore_20": 1.35,
     }
-    sample_count = int(mem.get("sample_count") or len(mem.get("samples") or []))
+    raw_samples = mem.get("samples") or []
+    sample_count = int(mem.get("sample_count") or len(raw_samples))
 
     # 1) 거래량 점수 (0~100)
     target_vr5 = max(1.0, float(proto.get("vol_ratio_5", 1.65)))
@@ -2783,7 +2814,6 @@ def predict_breakout_probability(
 
     # 2) Stochastic Slow 점수 (0~100)
     target_k = float(proto.get("stoch_k", 58.0))
-    target_sp = float(proto.get("stoch_spread", 6.0))
     k_dist = abs(vec["stoch_k"] - target_k)
     k_sim = max(0.0, 100.0 - k_dist * 1.4)
     sp_score = 70.0 + min(30.0, vec["stoch_spread"] * 3.0) if vec["stoch_spread"] > 0 else max(10.0, 50.0 + vec["stoch_spread"] * 2.5)
@@ -2797,9 +2827,120 @@ def predict_breakout_probability(
     obv_z_score = min(100.0, max(0.0, 45.0 + (vec["obv_zscore_20"] / target_obv_z) * 40.0))
     obv_score = min(100.0, obv_slp_score * 0.5 + obv_z_score * 0.5)
 
-    # 종합 가중치 (거래량 35% + Stochastic Slow 35% + OBV 30%)
-    total_prob = round(vol_score * 0.35 + stoch_score * 0.35 + obv_score * 0.30, 1)
-    total_prob = max(0.0, min(99.5, total_prob))
+    # 4) 학습 자체채점 점수 (0~100) = A. 누적 학습 경험치(25) + B. 채널·추세 정합도(40) + C. 기억 패턴 유사도(35)
+    global_p = (learning_model or {}).get("global_params") or {}
+    history = (learning_model or {}).get("history") or []
+    global_cnt = max(int(global_p.get("feedback_count") or 0), len(history))
+
+    ch_sum = channel_summary or {}
+    wk_slope = float(ch_sum.get("weekly_slope_pct") or 0.0)
+    raw_regime = str(ch_sum.get("regime_code") or (prior_params or {}).get("raw_regime") or "").strip()
+    if not raw_regime:
+        raw_regime = "uptrend" if wk_slope > 0.25 else ("downtrend" if wk_slope < -0.25 else "sideways")
+
+    regime_cnt = int((((learning_model or {}).get("regime_profiles") or {}).get(raw_regime) or {}).get("count") or 0)
+    sector_cnt = int((((learning_model or {}).get("sector_profiles") or {}).get(sector) or {}).get("count") or 0) if sector else 0
+    symbol_cnt = int((((learning_model or {}).get("symbols") or {}).get(symbol) or {}).get("feedback_count") or 0) if symbol else 0
+
+    # A. 누적 학습 경험치·신뢰도 (최대 25점, 로그 포화로 무제한 누적 안전)
+    global_exp = min(10.0, 2.5 * math.log1p(max(0, global_cnt)))
+    regime_exp = min(5.0, 1.5 * math.log1p(max(0, regime_cnt)))
+    sector_exp = min(5.0, 1.8 * math.log1p(max(0, sector_cnt)))
+    symbol_exp = min(5.0, 2.2 * math.log1p(max(0, symbol_cnt)))
+    corpus_exp_score = min(25.0, global_exp + regime_exp + sector_exp + symbol_exp)
+
+    # B. 학습 채널·추세 정합도 (최대 40점)
+    slope_bias = float(
+        (prior_params or {}).get("slope_bias")
+        if prior_params and prior_params.get("slope_bias") is not None
+        else (global_p.get("slope_bias") or 0.0)
+    )
+    eff_slope = wk_slope + slope_bias * 0.4
+    b1_slope = max(0.0, min(15.0, 7.5 + eff_slope * 8.0))
+
+    ch_pos = float(ch_sum.get("channel_pos_pct") if ch_sum.get("channel_pos_pct") is not None else 50.0)
+    upper_mult = float(
+        (prior_params or {}).get("upper_mult")
+        if prior_params and prior_params.get("upper_mult") is not None
+        else (global_p.get("upper_mult") or 1.0)
+    )
+    is_brk = bool(ch_sum.get("is_upper_breakout"))
+    is_reb = bool(ch_sum.get("is_lower_rebound"))
+    if is_brk:
+        pos_base = 13.0
+    elif ch_pos >= 75.0:
+        pos_base = 9.0 + min(4.0, (ch_pos - 75.0) * 0.16)
+    elif is_reb:
+        pos_base = 10.5
+    elif ch_pos >= 45.0:
+        pos_base = 6.0 + (ch_pos - 45.0) * 0.10
+    else:
+        pos_base = max(2.0, 6.0 - (45.0 - ch_pos) * 0.08)
+    um_adj = max(0.0, 2.0 - abs(upper_mult - 1.0) * 2.5)
+    b2_channel = max(0.0, min(15.0, pos_base + um_adj))
+
+    b3_dir = 5.0
+    if len(candles) >= 2:
+        tail = candles[-5:]
+        steps = len(tail) - 1
+        up_weeks = sum(1 for i in range(1, len(tail)) if float(tail[i].get("close") or 0.0) > float(tail[i - 1].get("close") or 0.0))
+        c_first = float(tail[0].get("close") or 0.0)
+        c_last = float(tail[-1].get("close") or 0.0)
+        ret_4w_pct = ((c_last - c_first) / c_first * 100.0) if c_first > 0 else 0.0
+        b3_dir = max(0.0, min(10.0, (up_weeks / max(1, steps)) * 6.0 + max(0.0, min(4.0, 2.0 + ret_4w_pct * 0.2))))
+    channel_fit_score = max(0.0, min(40.0, b1_slope + b2_channel + b3_dir))
+
+    # C. 기억 패턴 유사도 채점 (7차원 가우시안 RBF, 최대 35점; 샘플 0건 시 기본 프로토타입 × 0.80)
+    feat_scales = {
+        "vol_ratio_5": 0.9,
+        "vol_surge_ratio": 0.9,
+        "stoch_k": 25.0,
+        "stoch_d": 25.0,
+        "stoch_spread": 10.0,
+        "obv_slope_5_pct": 12.0,
+        "obv_zscore_20": 1.6,
+    }
+
+    def _rbf_similarity(v_cur: dict, v_ref: dict) -> float:
+        sq_terms = []
+        for fk, fsc in feat_scales.items():
+            if fk in v_cur and fk in v_ref:
+                diff = (float(v_cur.get(fk, 0.0)) - float(v_ref.get(fk, 0.0))) / fsc
+                sq_terms.append(diff * diff)
+        if not sq_terms:
+            return 0.0
+        return math.exp(-(sum(sq_terms) / len(sq_terms)))
+
+    valid_samples = [s for s in raw_samples if isinstance(s, dict) and isinstance(s.get("vector"), dict) and s["vector"]]
+    if valid_samples:
+        scored_pairs = []
+        sym_u = symbol.strip().upper()
+        for smp in valid_samples:
+            sim_val = _rbf_similarity(vec, smp["vector"])
+            w_val = 1.5 if (sym_u and str(smp.get("symbol") or "").strip().upper() == sym_u) else 1.0
+            scored_pairs.append((sim_val, w_val))
+        scored_pairs.sort(key=lambda x: x[0] * x[1], reverse=True)
+        top_pairs = scored_pairs[:10]
+        w_sum = sum(w for _, w in top_pairs) or 1.0
+        weighted_sim = sum(sim * w for sim, w in top_pairs) / w_sum
+        pattern_similarity_score = min(35.0, weighted_sim * 35.0)
+        matched_sample_count = len(top_pairs)
+        used_fallback_prototype = False
+    else:
+        proto_sim = _rbf_similarity(vec, proto)
+        pattern_similarity_score = min(28.0, proto_sim * 35.0 * 0.80)
+        matched_sample_count = 0
+        used_fallback_prototype = True
+
+    learned_self_score = min(100.0, max(0.0, corpus_exp_score + channel_fit_score + pattern_similarity_score))
+
+    # 4개 점수 동일 비중(각 25%) = 400점 만점 합계 ÷ 4
+    r_vol = round(vol_score, 1)
+    r_stoch = round(stoch_score, 1)
+    r_obv = round(obv_score, 1)
+    r_self = round(learned_self_score, 1)
+    score_sum_400 = round(r_vol + r_stoch + r_obv + r_self, 1)
+    total_prob = round(max(0.0, min(99.5, score_sum_400 / 4.0)), 1)
 
     if total_prob >= 75:
         grade = "높음 (강력 돌파 관심)"
@@ -2812,10 +2953,31 @@ def predict_breakout_probability(
         "probability_pct": total_prob,
         "grade": grade,
         "sample_count": sample_count,
+        "global_learning_count": global_cnt,
+        "score_sum_400": score_sum_400,
+        "weights": {
+            "volume": 0.25,
+            "stochastic": 0.25,
+            "obv": 0.25,
+            "learned_self": 0.25,
+        },
         "scores": {
-            "volume_score": round(vol_score, 1),
-            "stochastic_score": round(stoch_score, 1),
-            "obv_score": round(obv_score, 1),
+            "volume_score": r_vol,
+            "stochastic_score": r_stoch,
+            "obv_score": r_obv,
+            "learned_self_score": r_self,
+        },
+        "self_score_breakdown": {
+            "corpus_exp_score": round(corpus_exp_score, 1),
+            "channel_fit_score": round(channel_fit_score, 1),
+            "pattern_similarity_score": round(pattern_similarity_score, 1),
+            "matched_sample_count": matched_sample_count,
+            "used_fallback_prototype": used_fallback_prototype,
+            "global_cnt": global_cnt,
+            "regime_cnt": regime_cnt,
+            "sector_cnt": sector_cnt,
+            "symbol_cnt": symbol_cnt,
+            "raw_regime": raw_regime,
         },
         "current": snap,
         "learned_prototype": proto,
@@ -3005,7 +3167,27 @@ def compute_weekly_trend_channel(
     elif is_lower_rebound:
         signal_text = f"🟢 추세 하단 반등 포착! 하한 지지선({round(curr_lower):,}원) 지지 확인 후 반등 진행"
 
-    breakout_prediction = predict_breakout_probability(display_candles, learning_model)
+    breakout_prediction = predict_breakout_probability(
+        display_candles,
+        learning_model,
+        symbol=symbol,
+        sector=sector,
+        channel_summary={
+            "channel_pos_pct": channel_pos_pct,
+            "weekly_slope_pct": weekly_slope_pct,
+            "regime_code": regime_code,
+            "is_lower_rebound": is_lower_rebound,
+            "is_upper_breakout": is_upper_breakout,
+        },
+        prior_params={
+            "lookback_weeks": lookback,
+            "upper_mult": upper_mult,
+            "lower_mult": lower_mult,
+            "slope_bias": slope_bias,
+            "anchor_shift_pct": anchor_shift_pct,
+            "raw_regime": regime_code,
+        },
+    )
 
     empty_pad = [None] * n_total
     return {
