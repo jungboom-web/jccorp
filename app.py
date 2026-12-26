@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261226-V3.36"
+APP_VERSION = "20261227-V3.37"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -370,6 +370,7 @@ async def github_pull_json_file_ex(repo_path: str) -> tuple[Optional[Any], Optio
     - 404(최초 파일 미생성)와 네트워크/권한/5xx 오류를 명확히 구분
     - 1MB 초과 파일(content 빈 값/encoding=none) 시 raw/download_url 자동 폴백
     """
+    _refresh_github_env()
     if not (GITHUB_TOKEN and GITHUB_REPO):
         return None, None, "disabled", "GitHub 환경변수(GITHUB_TOKEN/GITHUB_REPO) 미설정"
     url = _github_contents_url_for(repo_path)
@@ -489,6 +490,7 @@ async def github_push_json_file_ex(
     - 409(SHA 충돌) / 422 / 5xx 발생 시 최신 SHA 재조회 후 최대 max_retries회 재시도
     - 대용량(>900KB) JSON은 자동 압축 직렬화로 전송 안정성 확보
     """
+    _refresh_github_env()
     if not (GITHUB_TOKEN and GITHUB_REPO):
         return False, None, 0, "GitHub 환경변수(GITHUB_TOKEN/GITHUB_REPO) 미설정"
 
