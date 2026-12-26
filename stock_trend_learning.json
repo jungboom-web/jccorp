@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 61,
-    "updated_at": "2026-12-27 06:31:31"
+    "feedback_count": 62,
+    "updated_at": "2026-12-27 06:35:57"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,8 +28,8 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 25,
-      "lookback_weeks": 41,
+      "count": 26,
+      "lookback_weeks": 40,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -46,7 +46,7 @@
       "anchor_shift_pct": 0.0
     },
     "반도체": {
-      "count": 12,
+      "count": 13,
       "lookback_weeks": 28,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -129,13 +129,13 @@
       "sector": "반도체",
       "regime": "downtrend",
       "lookback_weeks": 28,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
       "note": "",
-      "feedback_count": 10,
-      "updated_at": "2026-12-27 06:29:58"
+      "feedback_count": 11,
+      "updated_at": "2026-12-27 06:35:57"
     },
     "032500.KQ": {
       "symbol": "032500.KQ",
@@ -1219,6 +1219,19 @@
       "slope_bias": 0,
       "anchor_shift_pct": 0,
       "note": ""
+    },
+    {
+      "timestamp": "2026-12-27 06:35:57",
+      "symbol": "005930.KS",
+      "name": "삼성전자",
+      "sector": "반도체",
+      "regime": "downtrend",
+      "lookback_weeks": 28,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
