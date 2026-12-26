@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 64,
-    "updated_at": "2026-12-27 06:37:45"
+    "feedback_count": 65,
+    "updated_at": "2026-12-27 06:38:04"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,8 +20,8 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 32,
-      "lookback_weeks": 29,
+      "count": 33,
+      "lookback_weeks": 30,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 25,
+      "count": 26,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -368,8 +368,8 @@
       "lower_mult": 1.0,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 2,
-      "updated_at": "2026-12-27 06:37:45",
+      "feedback_count": 3,
+      "updated_at": "2026-12-27 06:38:04",
       "regime": "uptrend",
       "note": ""
     },
@@ -1252,6 +1252,19 @@
     },
     {
       "timestamp": "2026-12-27 06:37:45",
+      "symbol": "017890.KQ",
+      "name": "한국알콜",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 06:38:04",
       "symbol": "017890.KQ",
       "name": "한국알콜",
       "sector": "코스닥",
