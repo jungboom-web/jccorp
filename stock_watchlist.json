@@ -1,0 +1,82 @@
+[
+  {
+    "symbol": "005930.KS",
+    "code": "005930",
+    "name": "삼성전자",
+    "market": "KOSPI",
+    "sector": "반도체",
+    "custom": true
+  },
+  {
+    "symbol": "028050.KS",
+    "code": "028050",
+    "name": "삼성E&A",
+    "market": "KOSPI",
+    "sector": "코스피",
+    "custom": true
+  },
+  {
+    "symbol": "068270.KS",
+    "code": "068270",
+    "name": "셀트리온",
+    "market": "KOSPI",
+    "sector": "바이오·제약",
+    "custom": true
+  },
+  {
+    "symbol": "000270.KS",
+    "code": "000270",
+    "name": "기아",
+    "market": "KOSPI",
+    "sector": "자동차",
+    "custom": true
+  },
+  {
+    "symbol": "005070.KS",
+    "code": "005070",
+    "name": "코스모신소재",
+    "market": "KOSPI",
+    "sector": "2차전지소재",
+    "custom": true
+  },
+  {
+    "symbol": "028300.KQ",
+    "code": "028300",
+    "name": "HLB",
+    "market": "KOSDAQ",
+    "sector": "바이오·신약",
+    "custom": true
+  },
+  {
+    "symbol": "029460.KS",
+    "code": "029460",
+    "name": "케이씨",
+    "market": "KOSPI",
+    "sector": "반도체장비·소재",
+    "custom": true
+  },
+  {
+    "symbol": "086670.KQ",
+    "code": "086670",
+    "name": "비엠티",
+    "market": "KOSDAQ",
+    "sector": "피팅·밸브·반도체",
+    "custom": true
+  },
+  {
+    "symbol": "032500.KQ",
+    "code": "032500",
+    "name": "케이엠더블유",
+    "market": "KOSDAQ",
+    "sector": "5G·통신장비",
+    "custom": true
+  },
+  {
+    "symbol": "007810.KS",
+    "code": "007810",
+    "name": "코리아써키트",
+    "market": "KOSPI",
+    "sector": "PCB·반도체기판",
+    "custom": true
+  }
+]
