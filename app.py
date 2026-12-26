@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261226-V3.34"
+APP_VERSION = "20261226-V3.35"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -105,6 +105,24 @@ GITHUB_SYNC_STATE = {
     "last_sha": None,
 }
 
+def _refresh_github_env() -> bool:
+    global GITHUB_TOKEN, GITHUB_REPO, GITHUB_BRANCH
+    tok = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    rep = (os.environ.get("GITHUB_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    br = (os.environ.get("GITHUB_BRANCH") or "main").strip() or "main"
+    if tok:
+        GITHUB_TOKEN = tok
+    if rep:
+        GITHUB_REPO = rep
+    if br:
+        GITHUB_BRANCH = br
+    enabled = bool(GITHUB_TOKEN and GITHUB_REPO)
+    for st in (PC_SYNC_STATE, GITHUB_SYNC_STATE, STOCK_WATCHLIST_SYNC_STATE, STOCK_LEARNING_SYNC_STATE):
+        st["enabled"] = enabled
+        st["repo"] = GITHUB_REPO or None
+        st["branch"] = GITHUB_BRANCH
+    return enabled
+
 STOCK_WATCHLIST_SYNC_STATE = {
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
     "repo": GITHUB_REPO or None,
@@ -115,8 +133,10 @@ STOCK_WATCHLIST_SYNC_STATE = {
     "pull_status": None,
     "last_push_at": None,
     "last_push_ok": None,
+    "last_source": None,
     "last_sha": None,
     "last_error": None,
+    "startup_ready": False,
     "pending_push": False,
 }
 
@@ -1947,9 +1967,17 @@ def _normalize_watchlist_items(items: List[dict]) -> List[dict]:
                     "name": str(s.get("name") or sym.split(".")[0]).strip(),
                     "market": "KOSDAQ" if sym.endswith(".KQ") else "KOSPI",
                     "sector": str(s.get("sector") or "지정종목").strip(),
-                    "custom": True,
+                    "custom": bool(s.get("custom", True)),
                 }
     return list(dedup.values())
+
+def _is_default_watchlist(items: Optional[List[dict]]) -> bool:
+    if not isinstance(items, list) or len(items) != len(DEFAULT_FOCUS10_LIST):
+        return False
+    norm = _normalize_watchlist_items(items)
+    if len(norm) != len(DEFAULT_FOCUS10_LIST):
+        return False
+    return [x["symbol"] for x in norm] == [x["symbol"] for x in DEFAULT_FOCUS10_LIST]
 
 
 def has_saved_stock_watchlist_file() -> bool:
@@ -1986,6 +2014,8 @@ def load_stock_watchlist() -> List[dict]:
 
 def save_stock_watchlist(watchlist: List[dict]) -> None:
     trimmed = _normalize_watchlist_items(watchlist)
+    if not trimmed:
+        return
     payload = json.dumps(trimmed, ensure_ascii=False, indent=2)
     for target in {STOCK_WATCHLIST_FILE, BACKUP_STOCK_WATCHLIST_FILE, TMP_STOCK_WATCHLIST_FILE}:
         try:
@@ -1995,6 +2025,8 @@ def save_stock_watchlist(watchlist: List[dict]) -> None:
             tmp_path = f"{target}.tmp.{os.getpid()}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(payload)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp_path, target)
         except Exception as e:
             print(f"Stock watchlist save warning ({target}): {e}")
@@ -4192,24 +4224,39 @@ async def get_korean_stock_candles_endpoint(
 
 @stock_router.get("/watchlist")
 async def get_stocks_watchlist(pull: bool = Query(default=True)):
+    _refresh_github_env()
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     pulled_from_github = False
     pull_status = "skipped"
-    if STOCK_WATCHLIST_SYNC_STATE["enabled"] and (pull or not has_saved_stock_watchlist_file()):
+    has_local_before = has_saved_stock_watchlist_file()
+    local_before = load_stock_watchlist() if has_local_before else []
+
+    if STOCK_WATCHLIST_SYNC_STATE["enabled"] and (pull or not has_local_before):
         remote_wl, remote_sha, p_status, p_err = await github_pull_json_file_ex(GITHUB_STOCK_WATCHLIST_PATH)
         pull_status = p_status
         if p_status == "ok" and isinstance(remote_wl, list) and remote_wl:
             normalized_remote = _normalize_watchlist_items(remote_wl)
             if normalized_remote:
-                save_stock_watchlist(normalized_remote)
-                pulled_from_github = True
-                STOCK_WATCHLIST_SYNC_STATE.update({
-                    "last_pull_at": now_str,
-                    "last_pull_ok": True,
-                    "pull_status": "ok",
-                    "last_sha": remote_sha,
-                    "last_error": None,
-                })
+                # 원격이 기본값이고 로컬에 커스텀 슬롯이 있으며 pending_push가 있으면 로컬 우선 복구
+                if (
+                    _is_default_watchlist(normalized_remote)
+                    and has_local_before
+                    and not _is_default_watchlist(local_before)
+                    and STOCK_WATCHLIST_SYNC_STATE.get("pending_push")
+                ):
+                    save_stock_watchlist(local_before)
+                    await _push_watchlist_ex(local_before, "chore(stocks): restore custom watchlist after sleep")
+                else:
+                    save_stock_watchlist(normalized_remote)
+                    pulled_from_github = True
+                    STOCK_WATCHLIST_SYNC_STATE.update({
+                        "last_pull_at": now_str,
+                        "last_pull_ok": True,
+                        "pull_status": "ok",
+                        "last_sha": remote_sha,
+                        "last_source": "github",
+                        "last_error": None,
+                    })
         elif p_status == "not_found":
             STOCK_WATCHLIST_SYNC_STATE.update({
                 "last_pull_at": now_str,
@@ -4218,6 +4265,8 @@ async def get_stocks_watchlist(pull: bool = Query(default=True)):
                 "last_sha": None,
                 "last_error": p_err,
             })
+            if has_local_before and not _is_default_watchlist(local_before):
+                await _push_watchlist_ex(local_before, "chore(stocks): seed custom watchlist to GitHub")
         else:
             STOCK_WATCHLIST_SYNC_STATE.update({
                 "last_pull_at": now_str,
@@ -4226,17 +4275,21 @@ async def get_stocks_watchlist(pull: bool = Query(default=True)):
                 "last_error": p_err or "GitHub 슬롯 조회 실패",
             })
 
+    if STOCK_WATCHLIST_SYNC_STATE["enabled"] and STOCK_WATCHLIST_SYNC_STATE.get("pending_push"):
+        cur_wl = load_stock_watchlist()
+        if cur_wl:
+            await _push_watchlist_ex(cur_wl, "chore(stocks): retry pending watchlist push after wake")
+
     has_local_file = has_saved_stock_watchlist_file()
     wl = load_stock_watchlist()
+    is_default = _is_default_watchlist(wl)
     if pulled_from_github:
         source = "github"
-        is_default = False
     elif has_local_file:
         source = "local"
-        is_default = False
     else:
         source = "default"
-        is_default = True
+    STOCK_WATCHLIST_SYNC_STATE["last_source"] = source
     return {
         "status": "ok",
         "count": len(wl),
@@ -5329,18 +5382,31 @@ async def _startup_sync_trade_mlcc():
 
 async def _startup_sync_stocks():
     try:
+        _refresh_github_env()
+        has_local_before = has_saved_stock_watchlist_file()
+        local_before = load_stock_watchlist() if has_local_before else []
         if STOCK_WATCHLIST_SYNC_STATE["enabled"]:
             remote_wl, wl_sha, wl_status, wl_err = await github_pull_json_file_ex(GITHUB_STOCK_WATCHLIST_PATH)
             now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
             if wl_status == "ok" and isinstance(remote_wl, list) and remote_wl:
                 merged_wl = _normalize_watchlist_items(remote_wl)
                 if merged_wl:
-                    save_stock_watchlist(merged_wl)
+                    if (
+                        _is_default_watchlist(merged_wl)
+                        and has_local_before
+                        and not _is_default_watchlist(local_before)
+                        and STOCK_WATCHLIST_SYNC_STATE.get("pending_push")
+                    ):
+                        save_stock_watchlist(local_before)
+                        await _push_watchlist_ex(local_before, "chore(stocks): startup restore custom watchlist")
+                    else:
+                        save_stock_watchlist(merged_wl)
                 STOCK_WATCHLIST_SYNC_STATE.update({
                     "last_pull_at": now_str,
                     "last_pull_ok": True,
                     "pull_status": "ok",
                     "last_sha": wl_sha,
+                    "last_source": "github",
                     "last_error": None,
                 })
             elif wl_status == "not_found":
@@ -5351,6 +5417,8 @@ async def _startup_sync_stocks():
                     "last_sha": None,
                     "last_error": wl_err,
                 })
+                if has_local_before and not _is_default_watchlist(local_before):
+                    await _push_watchlist_ex(local_before, "chore(stocks): startup seed custom watchlist")
             else:
                 STOCK_WATCHLIST_SYNC_STATE.update({
                     "last_pull_at": now_str,
@@ -5358,6 +5426,10 @@ async def _startup_sync_stocks():
                     "pull_status": "error",
                     "last_error": wl_err,
                 })
+            if STOCK_WATCHLIST_SYNC_STATE.get("pending_push"):
+                cur_wl = load_stock_watchlist()
+                if cur_wl:
+                    await _push_watchlist_ex(cur_wl, "chore(stocks): startup retry pending push")
 
         async with _get_stock_learning_lock():
             merged_learn, _src, pull_status, remote_sha, remote_learn = await _pull_and_merge_learning_locked(
@@ -5380,6 +5452,7 @@ async def _startup_sync_stocks():
         print(f"[Startup Warning - Stocks]: {e}")
     finally:
         STOCK_LEARNING_SYNC_STATE["startup_ready"] = True
+        STOCK_WATCHLIST_SYNC_STATE["startup_ready"] = True
 
 
 _BACKGROUND_TASKS: set[asyncio.Task] = set()
