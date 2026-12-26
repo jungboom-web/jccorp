@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 65,
-    "updated_at": "2026-12-27 06:38:04"
+    "feedback_count": 66,
+    "updated_at": "2026-12-27 06:42:17"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,8 +28,8 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 26,
-      "lookback_weeks": 40,
+      "count": 27,
+      "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -38,8 +38,8 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 13,
-      "lookback_weeks": 42,
+      "count": 14,
+      "lookback_weeks": 43,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -312,14 +312,14 @@
       "name": "LS에코에너지",
       "sector": "코스피",
       "regime": "sideways",
-      "lookback_weeks": 52,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
+      "lookback_weeks": 49,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
       "note": "",
-      "feedback_count": 2,
-      "updated_at": "2026-12-25 22:32:02"
+      "feedback_count": 3,
+      "updated_at": "2026-12-27 06:42:17"
     },
     "028050.KS": {
       "symbol": "028050.KS",
@@ -1275,6 +1275,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 06:42:17",
+      "symbol": "229640.KS",
+      "name": "LS에코에너지",
+      "sector": "코스피",
+      "regime": "downtrend",
+      "lookback_weeks": 48,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1566,18 +1579,34 @@
           "obv_slope_5_pct": 3.97,
           "obv_zscore_20": 2.22
         }
+      },
+      {
+        "dedup_key": "229640.KS_2026-12-27_channel_learning",
+        "symbol": "229640.KS",
+        "name": "LS에코에너지",
+        "timestamp": "2026-12-27 06:42:17",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 2.347,
+          "vol_surge_ratio": 1.063,
+          "stoch_k": 18.89,
+          "stoch_d": 13.65,
+          "stoch_spread": 5.24,
+          "obv_slope_5_pct": 1.01,
+          "obv_zscore_20": 0.59
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.872,
-      "vol_surge_ratio": 1.045,
-      "stoch_k": 51.856,
-      "stoch_d": 43.667,
-      "stoch_spread": 8.188,
-      "obv_slope_5_pct": 2.202,
-      "obv_zscore_20": 0.477
+      "vol_ratio_5": 0.95,
+      "vol_surge_ratio": 1.046,
+      "stoch_k": 50.121,
+      "stoch_d": 42.087,
+      "stoch_spread": 8.033,
+      "obv_slope_5_pct": 2.139,
+      "obv_zscore_20": 0.483
     },
-    "sample_count": 18,
-    "updated_at": "2026-12-27 06:37:45"
+    "sample_count": 19,
+    "updated_at": "2026-12-27 06:42:17"
   }
 }
