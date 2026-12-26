@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261226-V3.35"
+APP_VERSION = "20261226-V3.36"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -429,6 +429,50 @@ async def github_pull_json_file_ex(repo_path: str) -> tuple[Optional[Any], Optio
 async def github_pull_json_file(repo_path: str) -> tuple[Optional[Any], Optional[str]]:
     data, sha, _status, _err = await github_pull_json_file_ex(repo_path)
     return data, sha
+
+
+
+def _classify_github_put_404(
+    repo: str,
+    branch: str,
+    clean_path: str,
+    sha_used: Optional[str],
+    get_status: Optional[int],
+    put_resp: httpx.Response,
+) -> dict:
+    raw_text = (put_resp.text or "").strip()
+    gh_req_id = put_resp.headers.get("x-github-request-id", "")
+    scopes = put_resp.headers.get("x-oauth-scopes", "")
+    accepted_perms = put_resp.headers.get("x-accepted-github-permissions", "")
+    lower_msg = raw_text.lower()
+    if get_status == 404 and not sha_used:
+        reason = "REPO_OR_BRANCH_OR_AUTH_404"
+        hint = "GET에서도 404이므로 GITHUB_REPO 오타, GITHUB_BRANCH 미존재, 또는 토큰의 리포 접근/Contents 쓰기 권한 부족 가능성이 큽니다."
+    elif sha_used and ("sha" in lower_msg or "does not match" in lower_msg):
+        reason = "SHA_MISMATCH_404"
+        hint = "전달한 sha가 현재 브랜치/경로와 맞지 않습니다."
+    elif "not found" in lower_msg:
+        reason = "PUT_TARGET_OR_PERMISSION_404"
+        hint = "PUT 시점 404입니다. 브랜치 보호/삭제, Fine-grained PAT 리포 선택 누락, 또는 경로를 확인하세요."
+    else:
+        reason = "UNKNOWN_404"
+        hint = "응답 헤더(x-github-request-id)로 GitHub 측 상세 사유를 대조하세요."
+    token_prefix = (GITHUB_TOKEN[:10] + "...") if GITHUB_TOKEN else "EMPTY"
+    return {
+        "reason": reason,
+        "hint": hint,
+        "repo": repo,
+        "branch": branch,
+        "path": clean_path,
+        "sha_used": sha_used,
+        "get_status": get_status,
+        "put_status": put_resp.status_code,
+        "gh_request_id": gh_req_id,
+        "oauth_scopes": scopes or "(none/fine-grained)",
+        "accepted_perms": accepted_perms or "(none)",
+        "body": raw_text.replace("\n", " ")[:300],
+        "token_prefix": token_prefix,
+    }
 
 
 async def github_push_json_file_ex(
