@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 63,
-    "updated_at": "2026-12-27 06:36:51"
+    "feedback_count": 64,
+    "updated_at": "2026-12-27 06:37:45"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 31,
+      "count": 32,
       "lookback_weeks": 29,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 24,
+      "count": 25,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -362,12 +362,12 @@
       "name": "한국알콜",
       "sector": "코스닥",
       "lookback_weeks": 32,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 1,
-      "updated_at": "2026-12-25 11:40:56"
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 2,
+      "updated_at": "2026-12-27 06:37:45"
     },
     "018290.KQ": {
       "symbol": "018290.KQ",
@@ -1245,6 +1245,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 06:37:45",
+      "symbol": "017890.KQ",
+      "name": "한국알콜",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1520,18 +1533,34 @@
           "obv_slope_5_pct": 4.5,
           "obv_zscore_20": 1.1
         }
+      },
+      {
+        "dedup_key": "017890.KQ_2026-12-27_channel_learning",
+        "symbol": "017890.KQ",
+        "name": "한국알콜",
+        "timestamp": "2026-12-27 06:37:45",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 2.161,
+          "vol_surge_ratio": 0.989,
+          "stoch_k": 51.68,
+          "stoch_d": 43.33,
+          "stoch_spread": 8.35,
+          "obv_slope_5_pct": 3.97,
+          "obv_zscore_20": 2.22
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.796,
-      "vol_surge_ratio": 1.048,
-      "stoch_k": 51.866,
-      "stoch_d": 43.686,
-      "stoch_spread": 8.179,
-      "obv_slope_5_pct": 2.098,
-      "obv_zscore_20": 0.374
+      "vol_ratio_5": 0.872,
+      "vol_surge_ratio": 1.045,
+      "stoch_k": 51.856,
+      "stoch_d": 43.667,
+      "stoch_spread": 8.188,
+      "obv_slope_5_pct": 2.202,
+      "obv_zscore_20": 0.477
     },
-    "sample_count": 17,
-    "updated_at": "2026-12-27 06:36:51"
+    "sample_count": 18,
+    "updated_at": "2026-12-27 06:37:45"
   }
 }
