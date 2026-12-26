@@ -303,7 +303,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 2,
-      "updated_at": "2026-12-27 06:36:51"
+      "updated_at": "2026-12-27 06:36:51",
+      "regime": "uptrend",
+      "note": ""
     },
     "229640.KS": {
       "symbol": "229640.KS",
@@ -367,7 +369,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 2,
-      "updated_at": "2026-12-27 06:37:45"
+      "updated_at": "2026-12-27 06:37:45",
+      "regime": "uptrend",
+      "note": ""
     },
     "018290.KQ": {
       "symbol": "018290.KQ",
