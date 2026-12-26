@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 62,
-    "updated_at": "2026-12-27 06:35:57"
+    "feedback_count": 63,
+    "updated_at": "2026-12-27 06:36:51"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 30,
+      "count": 31,
       "lookback_weeks": 29,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 12,
+      "count": 13,
       "lookback_weeks": 42,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -298,12 +298,12 @@
       "name": "미래에셋생명",
       "sector": "코스피",
       "lookback_weeks": 40,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 1,
-      "updated_at": "2026-12-24 16:37:02"
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 2,
+      "updated_at": "2026-12-27 06:36:51"
     },
     "229640.KS": {
       "symbol": "229640.KS",
@@ -1232,6 +1232,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 06:36:51",
+      "symbol": "085620.KS",
+      "name": "미래에셋생명",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1491,18 +1504,34 @@
           "obv_slope_5_pct": -1.87,
           "obv_zscore_20": 0.99
         }
+      },
+      {
+        "dedup_key": "085620.KS_2026-12-27_channel_learning",
+        "symbol": "085620.KS",
+        "name": "미래에셋생명",
+        "timestamp": "2026-12-27 06:36:51",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.31,
+          "vol_surge_ratio": 1.643,
+          "stoch_k": 48.33,
+          "stoch_d": 34.21,
+          "stoch_spread": 14.11,
+          "obv_slope_5_pct": 4.5,
+          "obv_zscore_20": 1.1
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.827,
-      "vol_surge_ratio": 1.011,
-      "stoch_k": 52.087,
-      "stoch_d": 44.279,
-      "stoch_spread": 7.808,
-      "obv_slope_5_pct": 1.948,
-      "obv_zscore_20": 0.329
+      "vol_ratio_5": 0.796,
+      "vol_surge_ratio": 1.048,
+      "stoch_k": 51.866,
+      "stoch_d": 43.686,
+      "stoch_spread": 8.179,
+      "obv_slope_5_pct": 2.098,
+      "obv_zscore_20": 0.374
     },
-    "sample_count": 16,
-    "updated_at": "2026-12-27 06:31:31"
+    "sample_count": 17,
+    "updated_at": "2026-12-27 06:36:51"
   }
 }
