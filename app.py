@@ -14,6 +14,7 @@ import py_compile
 TARGET_FILE = "app.py"
 BACKUP_FILE = "app.py.bak"
 
+
 def apply_patch():
     if not os.path.exists(TARGET_FILE):
         raise FileNotFoundError(f"{TARGET_FILE} 파일을 현재 폴더에서 찾을 수 없습니다.")
@@ -43,8 +44,8 @@ def apply_patch():
         ),
         (
             "github_push_json_file_ex PUT 404 상세 진단",
-            '                snippet = (put_resp.text or "").strip().replace("\\n", " ")[:200]\n                last_error = f"GitHub PUT HTTP {put_resp.status_code}: {snippet}"',
-            '                if put_resp.status_code == 404:\n                    diag = _classify_github_put_404(\n                        GITHUB_REPO,\n                        GITHUB_BRANCH,\n                        repo_path.strip().lstrip("/"),\n                        sha,\n                        last_get_status,\n                        put_resp,\n                    )\n                    last_error = (\n                        f"GitHub PUT HTTP 404 [{diag[\'reason\']}]: {diag[\'hint\']} "\n                        f"(repo={diag[\'repo\']}, branch={diag[\'branch\']}, path={diag[\'path\']}, "\n                        f"get_status={diag[\'get_status\']}, req_id={diag[\'gh_request_id\'] or \'none\'}, "\n                        f"scopes={diag[\'oauth_scopes\']})"\n                    )\n                else:\n                    snippet = (put_resp.text or "").strip().replace("\\n", " ")[:200]\n                    last_error = f"GitHub PUT HTTP {put_resp.status_code}: {snippet}"',
+            '                    snippet = (put_resp.text or "").strip().replace("\\n", " ")[:200]\n                    last_error = f"GitHub PUT HTTP {put_resp.status_code}: {snippet}"',
+            '                    if put_resp.status_code == 404:\n                        diag = _classify_github_put_404(\n                            GITHUB_REPO,\n                            GITHUB_BRANCH,\n                            repo_path.strip().lstrip("/"),\n                            sha,\n                            last_get_status,\n                            put_resp,\n                        )\n                        last_error = (\n                            f"GitHub PUT HTTP 404 [{diag[\'reason\']}]: {diag[\'hint\']} "\n                            f"(repo={diag[\'repo\']}, branch={diag[\'branch\']}, path={diag[\'path\']}, "\n                            f"get_status={diag[\'get_status\']}, req_id={diag[\'gh_request_id\'] or \'none\'}, "\n                            f"scopes={diag[\'oauth_scopes\']})"\n                        )\n                    else:\n                        snippet = (put_resp.text or "").strip().replace("\\n", " ")[:200]\n                        last_error = f"GitHub PUT HTTP {put_resp.status_code}: {snippet}"',
         ),
         (
             "/api/stocks/learning 환경변수 갱신",
@@ -63,8 +64,8 @@ def apply_patch():
         ),
         (
             "_push_merged_learning_with_conflict_retry 재시도 보강",
-            '            known_sha=sha,\n            max_retries=2,\n            retry_on_conflict=False,',
-            '            known_sha=sha,\n            max_retries=3,\n            retry_on_conflict=True,',
+            '        known_sha=sha,\n        max_retries=2,\n        retry_on_conflict=False,',
+            '        known_sha=sha,\n        max_retries=3,\n        retry_on_conflict=True,',
         ),
     ]
 
@@ -84,6 +85,7 @@ def apply_patch():
 
     py_compile.compile(TARGET_FILE, doraise=True)
     print(f"\n[문법 검사 통과] 총 {applied}개 항목 패치 완료!")
+
 
 if __name__ == "__main__":
     apply_patch()
