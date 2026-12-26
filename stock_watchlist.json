@@ -72,11 +72,11 @@
     "custom": true
   },
   {
-    "symbol": "007810.KS",
-    "code": "007810",
-    "name": "코리아써키트",
+    "symbol": "085620.KS",
+    "code": "085620",
+    "name": "미래에셋생명",
     "market": "KOSPI",
-    "sector": "PCB·반도체기판",
+    "sector": "코스피",
     "custom": true
   }
 ]
