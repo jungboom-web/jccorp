@@ -1,0 +1,40 @@
+[
+  {
+    "id": "pc_1798006634862_5kpz0",
+    "part_name": "GRM31B5C2J102JW01L",
+    "receipt_date": "2023-02-08",
+    "vendor": "삼우에레코",
+    "cost_currency": "JPY",
+    "cost_amount": 2.74,
+    "cost_formatted": "2.740",
+    "cost_krw": "22.70",
+    "cost_krw_raw": 22.7,
+    "is_krw_manual": false,
+    "applied_fx_rate": 8.285677,
+    "reel_unit": "2000",
+    "lead_time": "16",
+    "notes": "",
+    "created_seq": 2,
+    "created_at": "2026-12-23 15:17:12",
+    "updated_at": "2026-12-23 15:17:12"
+  },
+  {
+    "id": "pc_1798006493277_5178d",
+    "part_name": "GRM31CC81E226KE11L",
+    "receipt_date": "2025-06-09",
+    "vendor": "삼우에레코",
+    "cost_currency": "JPY",
+    "cost_amount": 14,
+    "cost_formatted": "14.000",
+    "cost_krw": "115.99",
+    "cost_krw_raw": 115.99,
+    "is_krw_manual": false,
+    "applied_fx_rate": 8.285044,
+    "reel_unit": "2000",
+    "lead_time": "16",
+    "notes": "",
+    "created_seq": 1,
+    "created_at": "2026-12-23 15:14:50",
+    "updated_at": "2026-12-23 15:14:50"
+  }
+]
