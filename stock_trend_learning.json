@@ -7,20 +7,20 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 66,
+    "feedback_count": 71,
     "updated_at": "2026-12-27 06:42:17"
   },
   "regime_profiles": {
     "sideways": {
-      "count": 6,
-      "lookback_weeks": 40,
+      "count": 7,
+      "lookback_weeks": 39,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 33,
+      "count": 37,
       "lookback_weeks": 30,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,8 +38,8 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 14,
-      "lookback_weeks": 43,
+      "count": 17,
+      "lookback_weeks": 42,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 26,
+      "count": 28,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -428,6 +428,34 @@
       "note": "",
       "feedback_count": 1,
       "updated_at": "2026-12-26 02:18:39"
+    },
+    "036710.KQ": {
+      "symbol": "036710.KQ",
+      "name": "심텍홀딩스",
+      "sector": "코스닥",
+      "lookback_weeks": 32,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-26 14:57:28",
+      "regime": "uptrend",
+      "note": ""
+    },
+    "222800.KQ": {
+      "symbol": "222800.KQ",
+      "name": "심텍",
+      "sector": "코스닥",
+      "regime": "sideways",
+      "lookback_weeks": 32,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "",
+      "feedback_count": 1,
+      "updated_at": "2026-12-26 14:03:11"
     }
   },
   "history": [
@@ -991,6 +1019,19 @@
       "note": "사용자 상·하한 채널 피벗 보정 학습"
     },
     {
+      "timestamp": "2026-12-24 16:05:41",
+      "symbol": "085620.KS",
+      "name": "미래에셋생명",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
       "timestamp": "2026-12-24 16:37:02",
       "symbol": "085620.KS",
       "name": "미래에셋생명",
@@ -1106,6 +1147,58 @@
       "slope_bias": 0,
       "anchor_shift_pct": 0,
       "note": ""
+    },
+    {
+      "timestamp": "2026-12-26 10:13:29",
+      "symbol": "085620.KS",
+      "name": "미래에셋생명",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-26 14:01:52",
+      "symbol": "028050.KS",
+      "name": "삼성E&A",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-26 14:03:11",
+      "symbol": "222800.KQ",
+      "name": "심텍",
+      "sector": "코스닥",
+      "regime": "sideways",
+      "lookback_weeks": 32,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-26 14:57:28",
+      "symbol": "036710.KQ",
+      "name": "심텍홀딩스",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     },
     {
       "timestamp": "2026-12-27 05:56:13",
@@ -1595,18 +1688,82 @@
           "obv_slope_5_pct": 1.01,
           "obv_zscore_20": 0.59
         }
+      },
+      {
+        "dedup_key": "085620.KS_2026-12-26_channel_learning",
+        "symbol": "085620.KS",
+        "name": "미래에셋생명",
+        "timestamp": "2026-12-26 10:13:29",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.31,
+          "vol_surge_ratio": 1.643,
+          "stoch_k": 48.33,
+          "stoch_d": 34.21,
+          "stoch_spread": 14.11,
+          "obv_slope_5_pct": 4.5,
+          "obv_zscore_20": 1.1
+        }
+      },
+      {
+        "dedup_key": "036710.KQ_2026-12-26_channel_learning",
+        "symbol": "036710.KQ",
+        "name": "심텍홀딩스",
+        "timestamp": "2026-12-26 14:57:28",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.422,
+          "vol_surge_ratio": 1.451,
+          "stoch_k": 85.78,
+          "stoch_d": 77.94,
+          "stoch_spread": 7.84,
+          "obv_slope_5_pct": 8.49,
+          "obv_zscore_20": 1.49
+        }
+      },
+      {
+        "dedup_key": "028050.KS_2026-12-26_channel_learning",
+        "symbol": "028050.KS",
+        "name": "삼성E&A",
+        "timestamp": "2026-12-26 14:01:52",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.57,
+          "vol_surge_ratio": 0.864,
+          "stoch_k": 84.34,
+          "stoch_d": 78.39,
+          "stoch_spread": 5.95,
+          "obv_slope_5_pct": -1.87,
+          "obv_zscore_20": 0.99
+        }
+      },
+      {
+        "dedup_key": "222800.KQ_2026-12-26_channel_learning",
+        "symbol": "222800.KQ",
+        "name": "심텍",
+        "timestamp": "2026-12-26 14:03:11",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.447,
+          "vol_surge_ratio": 0.956,
+          "stoch_k": 19.37,
+          "stoch_d": 20.66,
+          "stoch_spread": -1.29,
+          "obv_slope_5_pct": 9.8,
+          "obv_zscore_20": 0.98
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.95,
-      "vol_surge_ratio": 1.046,
-      "stoch_k": 50.121,
-      "stoch_d": 42.087,
-      "stoch_spread": 8.033,
-      "obv_slope_5_pct": 2.139,
-      "obv_zscore_20": 0.483
+      "vol_ratio_5": 0.86,
+      "vol_surge_ratio": 1.078,
+      "stoch_k": 51.744,
+      "stoch_d": 43.95,
+      "stoch_spread": 7.793,
+      "obv_slope_5_pct": 2.677,
+      "obv_zscore_20": 0.597
     },
-    "sample_count": 19,
+    "sample_count": 23,
     "updated_at": "2026-12-27 06:42:17"
   }
 }
