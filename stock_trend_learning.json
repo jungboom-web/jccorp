@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 81,
-    "updated_at": "2026-12-27 10:54:55"
+    "feedback_count": 82,
+    "updated_at": "2026-12-27 10:55:42"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 31,
+      "count": 32,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 33,
+      "count": 34,
       "lookback_weeks": 33,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -484,6 +484,18 @@
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
       "updated_at": "2026-12-27 10:50:36"
+    },
+    "196170.KQ": {
+      "symbol": "196170.KQ",
+      "name": "알테오젠",
+      "sector": "코스닥",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-27 10:55:42"
     }
   },
   "history": [
@@ -1539,6 +1551,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:55:42",
+      "symbol": "196170.KQ",
+      "name": "알테오젠",
+      "sector": "코스닥",
+      "regime": "downtrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2070,18 +2095,34 @@
           "obv_slope_5_pct": 0.07,
           "obv_zscore_20": -0.76
         }
+      },
+      {
+        "dedup_key": "196170.KQ_2026-12-27_channel_learning",
+        "symbol": "196170.KQ",
+        "name": "알테오젠",
+        "timestamp": "2026-12-27 10:55:42",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.497,
+          "vol_surge_ratio": 0.928,
+          "stoch_k": 23.21,
+          "stoch_d": 18.31,
+          "stoch_spread": 4.9,
+          "obv_slope_5_pct": 0.17,
+          "obv_zscore_20": -1.27
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.782,
-      "vol_surge_ratio": 1.039,
-      "stoch_k": 51.021,
-      "stoch_d": 43.408,
-      "stoch_spread": 7.612,
-      "obv_slope_5_pct": 3.258,
-      "obv_zscore_20": 0.554
+      "vol_ratio_5": 0.774,
+      "vol_surge_ratio": 1.036,
+      "stoch_k": 50.203,
+      "stoch_d": 42.669,
+      "stoch_spread": 7.532,
+      "obv_slope_5_pct": 3.167,
+      "obv_zscore_20": 0.5
     },
-    "sample_count": 33,
-    "updated_at": "2026-12-27 10:54:55"
+    "sample_count": 34,
+    "updated_at": "2026-12-27 10:55:42"
   }
 }
