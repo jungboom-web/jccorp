@@ -64,11 +64,11 @@
     "custom": true
   },
   {
-    "symbol": "196170.KQ",
-    "code": "196170",
-    "name": "알테오젠",
-    "market": "KOSDAQ",
-    "sector": "코스닥",
+    "symbol": "005380.KS",
+    "code": "005380",
+    "name": "현대차",
+    "market": "KOSPI",
+    "sector": "코스피",
     "custom": true
   },
   {
