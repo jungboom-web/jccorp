@@ -1,14 +1,14 @@
 {
   "version": "3.0",
   "global_params": {
-    "lookback_weeks": 36,
+    "lookback_weeks": 35,
     "upper_mult": 1.0,
     "lower_mult": 1.0,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 90,
-    "updated_at": "2026-12-27 11:00:32"
+    "feedback_count": 91,
+    "updated_at": "2026-12-28 05:49:20"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 44,
+      "count": 45,
       "lookback_weeks": 30,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,8 +54,8 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 37,
-      "lookback_weeks": 34,
+      "count": 38,
+      "lookback_weeks": 33,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -253,13 +253,13 @@
       "symbol": "201490.KQ",
       "name": "미투온",
       "sector": "코스닥",
-      "lookback_weeks": 29,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 2,
-      "updated_at": "2026-12-17 12:44:36"
+      "lookback_weeks": 31,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 3,
+      "updated_at": "2026-12-28 05:49:20"
     },
     "067080.KQ": {
       "symbol": "067080.KQ",
@@ -1740,6 +1740,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-28 05:49:20",
+      "symbol": "201490.KQ",
+      "name": "미투온",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2415,18 +2428,34 @@
           "obv_slope_5_pct": 3.76,
           "obv_zscore_20": 2.12
         }
+      },
+      {
+        "dedup_key": "201490.KQ_2026-12-28_channel_learning",
+        "symbol": "201490.KQ",
+        "name": "미투온",
+        "timestamp": "2026-12-28 05:49:20",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.305,
+          "vol_surge_ratio": 0.253,
+          "stoch_k": 11.12,
+          "stoch_d": 11.43,
+          "stoch_spread": -0.3,
+          "obv_slope_5_pct": -2.28,
+          "obv_zscore_20": 0.15
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.826,
-      "vol_surge_ratio": 1.044,
-      "stoch_k": 47.865,
-      "stoch_d": 39.339,
-      "stoch_spread": 8.526,
-      "obv_slope_5_pct": 3.847,
-      "obv_zscore_20": 0.525
+      "vol_ratio_5": 0.814,
+      "vol_surge_ratio": 1.025,
+      "stoch_k": 47.011,
+      "stoch_d": 38.69,
+      "stoch_spread": 8.32,
+      "obv_slope_5_pct": 3.704,
+      "obv_zscore_20": 0.517
     },
-    "sample_count": 42,
-    "updated_at": "2026-12-27 11:00:32"
+    "sample_count": 43,
+    "updated_at": "2026-12-28 05:49:20"
   }
 }
