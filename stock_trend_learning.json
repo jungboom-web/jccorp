@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 72,
-    "updated_at": "2026-12-27 10:48:25"
+    "feedback_count": 73,
+    "updated_at": "2026-12-27 10:49:03"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 27,
+      "count": 28,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -94,7 +94,7 @@
       "anchor_shift_pct": 0.0
     },
     "자동차": {
-      "count": 3,
+      "count": 4,
       "lookback_weeks": 43,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -213,13 +213,13 @@
       "symbol": "000270.KS",
       "name": "기아",
       "sector": "자동차",
-      "lookback_weeks": 46,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 3,
-      "updated_at": "2026-12-25 13:29:26"
+      "lookback_weeks": 45,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 4,
+      "updated_at": "2026-12-27 10:49:03"
     },
     "000660.KS": {
       "symbol": "000660.KS",
@@ -1394,6 +1394,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:49:03",
+      "symbol": "000270.KS",
+      "name": "기아",
+      "sector": "자동차",
+      "regime": "downtrend",
+      "lookback_weeks": 44,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1781,18 +1794,34 @@
           "obv_slope_5_pct": 0.64,
           "obv_zscore_20": 0.65
         }
+      },
+      {
+        "dedup_key": "000270.KS_2026-12-27_channel_learning",
+        "symbol": "000270.KS",
+        "name": "기아",
+        "timestamp": "2026-12-27 10:49:03",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.848,
+          "vol_surge_ratio": 1.121,
+          "stoch_k": 44.29,
+          "stoch_d": 25.32,
+          "stoch_spread": 18.96,
+          "obv_slope_5_pct": 14.48,
+          "obv_zscore_20": -0.46
+        }
       }
     ],
     "prototype": {
       "vol_ratio_5": 0.852,
-      "vol_surge_ratio": 1.074,
-      "stoch_k": 52.931,
-      "stoch_d": 45.615,
-      "stoch_spread": 7.315,
-      "obv_slope_5_pct": 2.592,
-      "obv_zscore_20": 0.599
+      "vol_surge_ratio": 1.076,
+      "stoch_k": 52.586,
+      "stoch_d": 44.803,
+      "stoch_spread": 7.781,
+      "obv_slope_5_pct": 3.068,
+      "obv_zscore_20": 0.557
     },
-    "sample_count": 24,
-    "updated_at": "2026-12-27 10:48:25"
+    "sample_count": 25,
+    "updated_at": "2026-12-27 10:49:03"
   }
 }
