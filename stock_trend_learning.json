@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 75,
-    "updated_at": "2026-12-27 10:50:09"
+    "feedback_count": 76,
+    "updated_at": "2026-12-27 10:50:36"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 39,
+      "count": 40,
       "lookback_weeks": 30,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -112,6 +112,14 @@
     "5G·통신장비": {
       "count": 1,
       "lookback_weeks": 28,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0
+    },
+    "피팅·밸브·반도체": {
+      "count": 1,
+      "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -464,6 +472,18 @@
       "note": "",
       "feedback_count": 1,
       "updated_at": "2026-12-26 14:03:11"
+    },
+    "086670.KQ": {
+      "symbol": "086670.KQ",
+      "name": "비엠티",
+      "sector": "피팅·밸브·반도체",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-27 10:50:36"
     }
   },
   "history": [
@@ -1441,6 +1461,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:50:36",
+      "symbol": "086670.KQ",
+      "name": "비엠티",
+      "sector": "피팅·밸브·반도체",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1876,18 +1909,34 @@
           "obv_slope_5_pct": 6.42,
           "obv_zscore_20": 2.56
         }
+      },
+      {
+        "dedup_key": "086670.KQ_2026-12-27_channel_learning",
+        "symbol": "086670.KQ",
+        "name": "비엠티",
+        "timestamp": "2026-12-27 10:50:36",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.598,
+          "vol_surge_ratio": 0.879,
+          "stoch_k": 62.06,
+          "stoch_d": 45.26,
+          "stoch_spread": 16.8,
+          "obv_slope_5_pct": 4.08,
+          "obv_zscore_20": 0.33
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.837,
-      "vol_surge_ratio": 1.084,
-      "stoch_k": 52.793,
-      "stoch_d": 44.913,
-      "stoch_spread": 7.879,
-      "obv_slope_5_pct": 3.187,
-      "obv_zscore_20": 0.621
+      "vol_ratio_5": 0.829,
+      "vol_surge_ratio": 1.076,
+      "stoch_k": 53.124,
+      "stoch_d": 44.925,
+      "stoch_spread": 8.197,
+      "obv_slope_5_pct": 3.219,
+      "obv_zscore_20": 0.611
     },
-    "sample_count": 27,
-    "updated_at": "2026-12-27 10:50:09"
+    "sample_count": 28,
+    "updated_at": "2026-12-27 10:50:36"
   }
 }
