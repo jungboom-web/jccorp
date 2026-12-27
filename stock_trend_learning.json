@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 84,
-    "updated_at": "2026-12-27 10:57:29"
+    "feedback_count": 85,
+    "updated_at": "2026-12-27 10:58:10"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 34,
+      "count": 35,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,8 +38,8 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 18,
-      "lookback_weeks": 42,
+      "count": 19,
+      "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -520,6 +520,18 @@
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
       "updated_at": "2026-12-27 10:57:29"
+    },
+    "066570.KS": {
+      "symbol": "066570.KS",
+      "name": "LG전자",
+      "sector": "코스피",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-27 10:58:10"
     }
   },
   "history": [
@@ -1614,6 +1626,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:58:10",
+      "symbol": "066570.KS",
+      "name": "LG전자",
+      "sector": "코스피",
+      "regime": "downtrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2193,18 +2218,34 @@
           "obv_slope_5_pct": 0.45,
           "obv_zscore_20": 0.42
         }
+      },
+      {
+        "dedup_key": "066570.KS_2026-12-27_channel_learning",
+        "symbol": "066570.KS",
+        "name": "LG전자",
+        "timestamp": "2026-12-27 10:58:10",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.863,
+          "vol_surge_ratio": 1.04,
+          "stoch_k": 31.31,
+          "stoch_d": 17.8,
+          "stoch_spread": 13.51,
+          "obv_slope_5_pct": 16.51,
+          "obv_zscore_20": -0.41
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.796,
+      "vol_ratio_5": 0.797,
       "vol_surge_ratio": 1.051,
-      "stoch_k": 50.407,
-      "stoch_d": 42.143,
-      "stoch_spread": 8.263,
-      "obv_slope_5_pct": 3.469,
-      "obv_zscore_20": 0.5
+      "stoch_k": 49.891,
+      "stoch_d": 41.485,
+      "stoch_spread": 8.405,
+      "obv_slope_5_pct": 3.822,
+      "obv_zscore_20": 0.475
     },
-    "sample_count": 36,
-    "updated_at": "2026-12-27 10:57:29"
+    "sample_count": 37,
+    "updated_at": "2026-12-27 10:58:10"
   }
 }
