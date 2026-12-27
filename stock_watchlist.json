@@ -64,11 +64,11 @@
     "custom": true
   },
   {
-    "symbol": "005380.KS",
-    "code": "005380",
-    "name": "현대차",
-    "market": "KOSPI",
-    "sector": "코스피",
+    "symbol": "058610.KQ",
+    "code": "058610",
+    "name": "에스피지",
+    "market": "KOSDAQ",
+    "sector": "코스닥",
     "custom": true
   },
   {
