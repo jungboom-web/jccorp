@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 73,
-    "updated_at": "2026-12-27 10:49:03"
+    "feedback_count": 74,
+    "updated_at": "2026-12-27 10:49:33"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 28,
+      "count": 29,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -78,7 +78,7 @@
       "anchor_shift_pct": 0.0
     },
     "2차전지소재": {
-      "count": 1,
+      "count": 2,
       "lookback_weeks": 36,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -190,12 +190,12 @@
       "name": "코스모신소재",
       "sector": "2차전지소재",
       "lookback_weeks": 36,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 1,
-      "updated_at": "2026-12-16 10:37:52"
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 2,
+      "updated_at": "2026-12-27 10:49:33"
     },
     "068270.KS": {
       "symbol": "068270.KS",
@@ -1407,6 +1407,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:49:33",
+      "symbol": "005070.KS",
+      "name": "코스모신소재",
+      "sector": "2차전지소재",
+      "regime": "downtrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -1810,18 +1823,34 @@
           "obv_slope_5_pct": 14.48,
           "obv_zscore_20": -0.46
         }
+      },
+      {
+        "dedup_key": "005070.KS_2026-12-27_channel_learning",
+        "symbol": "005070.KS",
+        "name": "코스모신소재",
+        "timestamp": "2026-12-27 10:49:33",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.676,
+          "vol_surge_ratio": 0.8,
+          "stoch_k": 31.8,
+          "stoch_d": 23.32,
+          "stoch_spread": 8.48,
+          "obv_slope_5_pct": 2.95,
+          "obv_zscore_20": 0.29
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.852,
-      "vol_surge_ratio": 1.076,
-      "stoch_k": 52.586,
-      "stoch_d": 44.803,
-      "stoch_spread": 7.781,
-      "obv_slope_5_pct": 3.068,
-      "obv_zscore_20": 0.557
+      "vol_ratio_5": 0.845,
+      "vol_surge_ratio": 1.065,
+      "stoch_k": 51.786,
+      "stoch_d": 43.977,
+      "stoch_spread": 7.808,
+      "obv_slope_5_pct": 3.063,
+      "obv_zscore_20": 0.547
     },
-    "sample_count": 25,
-    "updated_at": "2026-12-27 10:49:03"
+    "sample_count": 26,
+    "updated_at": "2026-12-27 10:49:33"
   }
 }
