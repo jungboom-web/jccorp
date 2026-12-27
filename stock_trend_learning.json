@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 80,
-    "updated_at": "2026-12-27 10:54:03"
+    "feedback_count": 81,
+    "updated_at": "2026-12-27 10:54:55"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,8 +28,8 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 30,
-      "lookback_weeks": 40,
+      "count": 31,
+      "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -54,8 +54,8 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 32,
-      "lookback_weeks": 32,
+      "count": 33,
+      "lookback_weeks": 33,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -265,13 +265,13 @@
       "symbol": "067080.KQ",
       "name": "대화제약",
       "sector": "코스닥",
-      "lookback_weeks": 57,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 5,
-      "updated_at": "2026-12-16 13:50:24"
+      "lookback_weeks": 56,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 6,
+      "updated_at": "2026-12-27 10:54:55"
     },
     "298380.KQ": {
       "symbol": "298380.KQ",
@@ -1526,6 +1526,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:54:55",
+      "symbol": "067080.KQ",
+      "name": "대화제약",
+      "sector": "코스닥",
+      "regime": "downtrend",
+      "lookback_weeks": 56,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2041,18 +2054,34 @@
           "obv_slope_5_pct": 8.49,
           "obv_zscore_20": 1.49
         }
+      },
+      {
+        "dedup_key": "067080.KQ_2026-12-27_channel_learning",
+        "symbol": "067080.KQ",
+        "name": "대화제약",
+        "timestamp": "2026-12-27 10:54:55",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.796,
+          "vol_surge_ratio": 0.294,
+          "stoch_k": 10.28,
+          "stoch_d": 10.31,
+          "stoch_spread": -0.03,
+          "obv_slope_5_pct": 0.07,
+          "obv_zscore_20": -0.76
+        }
       }
     ],
     "prototype": {
       "vol_ratio_5": 0.782,
-      "vol_surge_ratio": 1.063,
-      "stoch_k": 52.294,
-      "stoch_d": 44.442,
-      "stoch_spread": 7.851,
-      "obv_slope_5_pct": 3.357,
-      "obv_zscore_20": 0.595
+      "vol_surge_ratio": 1.039,
+      "stoch_k": 51.021,
+      "stoch_d": 43.408,
+      "stoch_spread": 7.612,
+      "obv_slope_5_pct": 3.258,
+      "obv_zscore_20": 0.554
     },
-    "sample_count": 32,
-    "updated_at": "2026-12-27 10:54:03"
+    "sample_count": 33,
+    "updated_at": "2026-12-27 10:54:55"
   }
 }
