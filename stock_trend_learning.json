@@ -1,13 +1,13 @@
 {
   "version": "3.0",
   "global_params": {
-    "lookback_weeks": 35,
+    "lookback_weeks": 36,
     "upper_mult": 1.0,
     "lower_mult": 1.0,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 88,
+    "feedback_count": 90,
     "updated_at": "2026-12-27 11:00:32"
   },
   "regime_profiles": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 43,
+      "count": 44,
       "lookback_weeks": 30,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 37,
+      "count": 38,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 21,
+      "count": 22,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,8 +54,8 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 36,
-      "lookback_weeks": 33,
+      "count": 37,
+      "lookback_weeks": 34,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -1124,6 +1124,32 @@
       "sector": "자동차",
       "regime": "downtrend",
       "lookback_weeks": 48,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-24 10:15:48",
+      "symbol": "034020.KS",
+      "name": "두산에너빌리티",
+      "sector": "코스피",
+      "regime": "downtrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-24 10:49:03",
+      "symbol": "017890.KQ",
+      "name": "한국알콜",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 40,
       "upper_mult": 1,
       "lower_mult": 1,
       "slope_bias": 0,
@@ -2357,18 +2383,50 @@
           "obv_slope_5_pct": 0.13,
           "obv_zscore_20": 2.29
         }
+      },
+      {
+        "dedup_key": "034020.KS_2026-12-24_channel_learning",
+        "symbol": "034020.KS",
+        "name": "두산에너빌리티",
+        "timestamp": "2026-12-24 10:15:48",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.94,
+          "vol_surge_ratio": 0.953,
+          "stoch_k": 23.35,
+          "stoch_d": 13.18,
+          "stoch_spread": 10.17,
+          "obv_slope_5_pct": 3.32,
+          "obv_zscore_20": -0.05
+        }
+      },
+      {
+        "dedup_key": "017890.KQ_2026-12-24_channel_learning",
+        "symbol": "017890.KQ",
+        "name": "한국알콜",
+        "timestamp": "2026-12-24 10:49:03",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 2.057,
+          "vol_surge_ratio": 0.962,
+          "stoch_k": 51.51,
+          "stoch_d": 43.3,
+          "stoch_spread": 8.21,
+          "obv_slope_5_pct": 3.76,
+          "obv_zscore_20": 2.12
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.793,
-      "vol_surge_ratio": 1.048,
-      "stoch_k": 48.387,
-      "stoch_d": 39.894,
-      "stoch_spread": 8.492,
-      "obv_slope_5_pct": 3.862,
-      "obv_zscore_20": 0.5
+      "vol_ratio_5": 0.826,
+      "vol_surge_ratio": 1.044,
+      "stoch_k": 47.865,
+      "stoch_d": 39.339,
+      "stoch_spread": 8.526,
+      "obv_slope_5_pct": 3.847,
+      "obv_zscore_20": 0.525
     },
-    "sample_count": 40,
+    "sample_count": 42,
     "updated_at": "2026-12-27 11:00:32"
   }
 }
