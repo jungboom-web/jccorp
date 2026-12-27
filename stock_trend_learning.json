@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 82,
-    "updated_at": "2026-12-27 10:55:42"
+    "feedback_count": 83,
+    "updated_at": "2026-12-27 10:56:25"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 32,
+      "count": 33,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 17,
+      "count": 18,
       "lookback_weeks": 42,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -496,6 +496,18 @@
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
       "updated_at": "2026-12-27 10:55:42"
+    },
+    "005380.KS": {
+      "symbol": "005380.KS",
+      "name": "현대차",
+      "sector": "코스피",
+      "lookback_weeks": 40,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-27 10:56:25"
     }
   },
   "history": [
@@ -1564,6 +1576,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-27 10:56:25",
+      "symbol": "005380.KS",
+      "name": "현대차",
+      "sector": "코스피",
+      "regime": "downtrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2111,18 +2136,34 @@
           "obv_slope_5_pct": 0.17,
           "obv_zscore_20": -1.27
         }
+      },
+      {
+        "dedup_key": "005380.KS_2026-12-27_channel_learning",
+        "symbol": "005380.KS",
+        "name": "현대차",
+        "timestamp": "2026-12-27 10:56:25",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 1.948,
+          "vol_surge_ratio": 1.189,
+          "stoch_k": 34.58,
+          "stoch_d": 17.15,
+          "stoch_spread": 17.43,
+          "obv_slope_5_pct": 16.76,
+          "obv_zscore_20": 0.57
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.774,
-      "vol_surge_ratio": 1.036,
-      "stoch_k": 50.203,
-      "stoch_d": 42.669,
-      "stoch_spread": 7.532,
-      "obv_slope_5_pct": 3.167,
-      "obv_zscore_20": 0.5
+      "vol_ratio_5": 0.808,
+      "vol_surge_ratio": 1.04,
+      "stoch_k": 49.756,
+      "stoch_d": 41.94,
+      "stoch_spread": 7.815,
+      "obv_slope_5_pct": 3.555,
+      "obv_zscore_20": 0.502
     },
-    "sample_count": 34,
-    "updated_at": "2026-12-27 10:55:42"
+    "sample_count": 35,
+    "updated_at": "2026-12-27 10:56:25"
   }
 }
