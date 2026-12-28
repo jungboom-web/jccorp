@@ -7,7 +7,7 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 93,
+    "feedback_count": 94,
     "updated_at": "2026-12-28 11:44:44"
   },
   "regime_profiles": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 39,
+      "count": 40,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 40,
+      "count": 41,
       "lookback_weeks": 34,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -259,7 +259,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 4,
-      "updated_at": "2026-12-28 10:46:16"
+      "updated_at": "2026-12-28 10:46:16",
+      "regime": "uptrend",
+      "note": ""
     },
     "067080.KQ": {
       "symbol": "067080.KQ",
@@ -579,7 +581,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
-      "updated_at": "2026-12-28 11:44:44"
+      "updated_at": "2026-12-28 11:44:44",
+      "regime": "downtrend",
+      "note": ""
     }
   },
   "history": [
@@ -1778,6 +1782,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-28 11:44:43",
+      "symbol": "348340.KQ",
+      "name": "뉴로메카",
+      "sector": "코스닥",
+      "regime": "downtrend",
+      "lookback_weeks": 52,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": ""
     },
     {
       "timestamp": "2026-12-28 11:44:44",
