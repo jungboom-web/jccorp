@@ -1,14 +1,14 @@
 {
   "version": "3.0",
   "global_params": {
-    "lookback_weeks": 36,
+    "lookback_weeks": 37,
     "upper_mult": 1.0,
     "lower_mult": 1.0,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 96,
-    "updated_at": "2026-12-28 14:05:43"
+    "feedback_count": 97,
+    "updated_at": "2026-12-28 15:00:09"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 41,
+      "count": 42,
       "lookback_weeks": 42,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 43,
+      "count": 44,
       "lookback_weeks": 35,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -575,13 +575,13 @@
       "symbol": "348340.KQ",
       "name": "뉴로메카",
       "sector": "코스닥",
-      "lookback_weeks": 49,
+      "lookback_weeks": 48,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 2,
-      "updated_at": "2026-12-28 14:05:43",
+      "feedback_count": 3,
+      "updated_at": "2026-12-28 15:00:09",
       "regime": "downtrend",
       "note": ""
     }
@@ -1824,6 +1824,19 @@
     },
     {
       "timestamp": "2026-12-28 14:05:43",
+      "symbol": "348340.KQ",
+      "name": "뉴로메카",
+      "sector": "코스닥",
+      "regime": "downtrend",
+      "lookback_weeks": 48,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-28 15:00:09",
       "symbol": "348340.KQ",
       "name": "뉴로메카",
       "sector": "코스닥",
