@@ -1,14 +1,14 @@
 {
   "version": "3.0",
   "global_params": {
-    "lookback_weeks": 35,
+    "lookback_weeks": 36,
     "upper_mult": 1.0,
     "lower_mult": 1.0,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 92,
-    "updated_at": "2026-12-28 10:46:16"
+    "feedback_count": 93,
+    "updated_at": "2026-12-28 11:44:44"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,7 +28,7 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 38,
+      "count": 39,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,8 +54,8 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 39,
-      "lookback_weeks": 33,
+      "count": 40,
+      "lookback_weeks": 34,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -568,6 +568,18 @@
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
       "updated_at": "2026-12-27 11:00:32"
+    },
+    "348340.KQ": {
+      "symbol": "348340.KQ",
+      "name": "뉴로메카",
+      "sector": "코스닥",
+      "lookback_weeks": 52,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 1,
+      "updated_at": "2026-12-28 11:44:44"
     }
   },
   "history": [
@@ -1766,6 +1778,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-28 11:44:44",
+      "symbol": "348340.KQ",
+      "name": "뉴로메카",
+      "sector": "코스닥",
+      "regime": "downtrend",
+      "lookback_weeks": 52,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2457,18 +2482,34 @@
           "obv_slope_5_pct": -2.28,
           "obv_zscore_20": 0.15
         }
+      },
+      {
+        "dedup_key": "348340.KQ_2026-12-28_channel_learning",
+        "symbol": "348340.KQ",
+        "name": "뉴로메카",
+        "timestamp": "2026-12-28 11:44:44",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.172,
+          "vol_surge_ratio": 1.26,
+          "stoch_k": 61.78,
+          "stoch_d": 43.4,
+          "stoch_spread": 18.38,
+          "obv_slope_5_pct": 3.76,
+          "obv_zscore_20": 1.6
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.814,
-      "vol_surge_ratio": 1.025,
-      "stoch_k": 47.011,
-      "stoch_d": 38.69,
-      "stoch_spread": 8.32,
-      "obv_slope_5_pct": 3.704,
-      "obv_zscore_20": 0.517
+      "vol_ratio_5": 0.8,
+      "vol_surge_ratio": 1.031,
+      "stoch_k": 47.346,
+      "stoch_d": 38.797,
+      "stoch_spread": 8.549,
+      "obv_slope_5_pct": 3.705,
+      "obv_zscore_20": 0.541
     },
-    "sample_count": 43,
-    "updated_at": "2026-12-28 05:49:20"
+    "sample_count": 44,
+    "updated_at": "2026-12-28 11:44:44"
   }
 }
