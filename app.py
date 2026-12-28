@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261227-V3.37"
+APP_VERSION = "20261228-V3.38"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -5316,8 +5316,17 @@ async def import_purchase_costs_bulk(req: PurchaseCostImportExcelRequest, backgr
     if not req.items:
         raise HTTPException(status_code=400, detail="업로드할 매입원가 데이터가 없습니다.")
     rates = await get_current_rate_dict()
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    now_dt = datetime.now(KST)
+    now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
     existing_items = load_purchase_costs()
+    # 업로드 전 GitHub 최신 목록을 먼저 병합하여 PC 입력 기존 항목 유실 방지
+    if PC_SYNC_STATE["enabled"]:
+        remote_items, _ = await github_pull_json_file(GITHUB_PURCHASE_COSTS_PATH)
+        if isinstance(remote_items, list):
+            existing_items = _merge_pc_lists(existing_items, remote_items)
+            if DELETED_PC_IDS:
+                existing_items = [x for x in existing_items if str(x.get("id")) not in DELETED_PC_IDS]
+            PC_SYNC_STATE.update({"last_pull_at": now_str, "last_pull_ok": True, "last_error": None})
     max_seq = max((int(x.get("created_seq") or 0) for x in existing_items), default=0)
     imported = []
     for idx, raw in enumerate(req.items):
@@ -5346,7 +5355,7 @@ async def import_purchase_costs_bulk(req: PurchaseCostImportExcelRequest, backgr
             krw_val = cost_amount * fx_rate if curr != "KRW" else cost_amount
             is_manual = False
         max_seq += 1
-        item_id = str(raw.get("id") or f"{datetime.now(KST).strftime('%Y%m%d%H%M%S%f')}_{idx}")
+        item_id = str(raw.get("id") or (now_dt + timedelta(microseconds=idx)).strftime("%Y%m%d%H%M%S%f"))
         if item_id in DELETED_PC_IDS:
             DELETED_PC_IDS.discard(item_id)
         imported.append({
@@ -5374,17 +5383,25 @@ async def import_purchase_costs_bulk(req: PurchaseCostImportExcelRequest, backgr
         merged = [x for x in merged if str(x.get("id")) not in DELETED_PC_IDS]
     merged = sort_purchase_costs(merged)
     save_purchase_costs(merged)
-    background_tasks.add_task(
-        github_push_json_file,
-        GITHUB_PURCHASE_COSTS_PATH,
-        merged,
-        f"feat(purchase-costs): excel bulk import ({len(imported)} rows)",
-    )
+    github_pushed = False
+    if PC_SYNC_STATE["enabled"]:
+        ok, _new_sha, _code, err = await github_push_json_file_ex(
+            GITHUB_PURCHASE_COSTS_PATH,
+            merged,
+            f"feat(purchase-costs): excel bulk import ({len(imported)} rows)",
+        )
+        github_pushed = bool(ok)
+        PC_SYNC_STATE.update({
+            "last_push_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+            "last_push_ok": github_pushed,
+            "last_error": None if github_pushed else err,
+        })
     return {
         "status": "success",
         "imported_count": len(imported),
         "total_count": len(merged),
         "items": merged,
+        "github_pushed": github_pushed,
         "github_sync": PC_SYNC_STATE,
     }
 
