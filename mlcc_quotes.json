@@ -669,5 +669,33 @@
     "margin_rate": "34.18",
     "calc_basis": "원화(KRW) 기준",
     "applied_rates": "1USD→JPY: 102.000 (1 USD = 1,337.14 KRW (1 USD = 161.638 JPY))"
+  },
+  {
+    "id": "1798073281718_n49xc",
+    "submission_date": "2026-12-24",
+    "created_at": "2026-12-24 09:48:02",
+    "mlcc_type": "NTCALUG01A103F",
+    "vendor": "엠에스테크",
+    "purchase_currency": "KRW",
+    "purchase_amount": 1,
+    "purchase_formatted": "1.00",
+    "purchase_rate": 1,
+    "rate_mode": "원화→원화",
+    "purchase_krw": "1.00",
+    "purchase_usd": "0.000749",
+    "sales_currency": "KRW",
+    "sales_amount": 2000,
+    "sales_formatted": "2,000.00",
+    "sales_krw": "2,000.00",
+    "sales_usd": "1.497948",
+    "overhead_pct": "3.00",
+    "net_profit_krw": "1,998.97",
+    "net_profit_usd": "1.497176",
+    "net_profit_jpy": "242.129",
+    "margin_rate": "99.95",
+    "calc_basis": "원화(KRW) 기준",
+    "applied_rates": "원화→원화: 1.00 (1 USD = 1,335.28 KRW (1 USD = 161.737 JPY))",
+    "created_seq": 1027,
+    "notes": ""
   }
 ]
