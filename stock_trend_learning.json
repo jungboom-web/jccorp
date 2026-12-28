@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 98,
-    "updated_at": "2026-12-28 17:32:04"
+    "feedback_count": 99,
+    "updated_at": "2026-12-28 17:37:04"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 47,
+      "count": 48,
       "lookback_weeks": 31,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 45,
+      "count": 46,
       "lookback_weeks": 36,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -466,14 +466,14 @@
       "name": "심텍",
       "sector": "코스닥",
       "regime": "sideways",
-      "lookback_weeks": 32,
+      "lookback_weeks": 42,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "",
-      "feedback_count": 2,
-      "updated_at": "2026-12-27 10:51:49"
+      "feedback_count": 3,
+      "updated_at": "2026-12-28 17:37:04"
     },
     "086670.KQ": {
       "symbol": "086670.KQ",
@@ -1860,6 +1860,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-28 17:37:04",
+      "symbol": "222800.KQ",
+      "name": "심텍",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 48,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2583,18 +2596,34 @@
           "obv_slope_5_pct": 3.6,
           "obv_zscore_20": 1.01
         }
+      },
+      {
+        "dedup_key": "222800.KQ_2026-12-28_channel_learning",
+        "symbol": "222800.KQ",
+        "name": "심텍",
+        "timestamp": "2026-12-28 17:37:04",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.142,
+          "vol_surge_ratio": 0.76,
+          "stoch_k": 17.5,
+          "stoch_d": 20.14,
+          "stoch_spread": -2.64,
+          "obv_slope_5_pct": 2.56,
+          "obv_zscore_20": 0.79
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.785,
-      "vol_surge_ratio": 1.016,
-      "stoch_k": 48.347,
-      "stoch_d": 39.932,
-      "stoch_spread": 8.414,
-      "obv_slope_5_pct": 3.703,
-      "obv_zscore_20": 0.552
+      "vol_ratio_5": 0.771,
+      "vol_surge_ratio": 1.011,
+      "stoch_k": 47.677,
+      "stoch_d": 39.502,
+      "stoch_spread": 8.174,
+      "obv_slope_5_pct": 3.678,
+      "obv_zscore_20": 0.557
     },
-    "sample_count": 45,
-    "updated_at": "2026-12-28 12:28:58"
+    "sample_count": 46,
+    "updated_at": "2026-12-28 17:37:04"
   }
 }
