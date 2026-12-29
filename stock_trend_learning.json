@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 101,
-    "updated_at": "2026-12-29 09:43:01"
+    "feedback_count": 102,
+    "updated_at": "2026-12-29 09:43:49"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 49,
+      "count": 50,
       "lookback_weeks": 31,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 23,
+      "count": 24,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -345,13 +345,13 @@
       "sector": "코스피",
       "regime": "uptrend",
       "lookback_weeks": 36,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
       "note": "",
-      "feedback_count": 2,
-      "updated_at": "2026-12-27 06:31:31"
+      "feedback_count": 3,
+      "updated_at": "2026-12-29 09:43:49"
     },
     "011200.KS": {
       "symbol": "011200.KS",
@@ -1899,6 +1899,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-29 09:43:49",
+      "symbol": "028050.KS",
+      "name": "삼성E&A",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2670,18 +2683,34 @@
           "obv_slope_5_pct": 2.34,
           "obv_zscore_20": -0.04
         }
+      },
+      {
+        "dedup_key": "028050.KS_2026-12-29_channel_learning",
+        "symbol": "028050.KS",
+        "name": "삼성E&A",
+        "timestamp": "2026-12-29 09:43:49",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.177,
+          "vol_surge_ratio": 0.693,
+          "stoch_k": 90.23,
+          "stoch_d": 81.5,
+          "stoch_spread": 8.74,
+          "obv_slope_5_pct": 2.33,
+          "obv_zscore_20": 0.85
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.746,
-      "vol_surge_ratio": 1.007,
-      "stoch_k": 48.079,
-      "stoch_d": 39.969,
-      "stoch_spread": 8.11,
-      "obv_slope_5_pct": 3.618,
-      "obv_zscore_20": 0.561
+      "vol_ratio_5": 0.734,
+      "vol_surge_ratio": 1.001,
+      "stoch_k": 48.94,
+      "stoch_d": 40.817,
+      "stoch_spread": 8.122,
+      "obv_slope_5_pct": 3.592,
+      "obv_zscore_20": 0.567
     },
-    "sample_count": 48,
-    "updated_at": "2026-12-29 09:43:01"
+    "sample_count": 49,
+    "updated_at": "2026-12-29 09:43:49"
   }
 }
