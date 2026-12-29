@@ -7,7 +7,7 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 104,
+    "feedback_count": 105,
     "updated_at": "2026-12-29 15:57:40"
   },
   "regime_profiles": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 52,
+      "count": 53,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 25,
+      "count": 26,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -223,7 +223,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 3,
-      "updated_at": "2026-12-29 09:44:38"
+      "updated_at": "2026-12-29 09:44:38",
+      "regime": "uptrend",
+      "note": ""
     },
     "000270.KS": {
       "symbol": "000270.KS",
@@ -363,7 +365,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 2,
-      "updated_at": "2026-12-29 15:57:40"
+      "updated_at": "2026-12-29 15:57:40",
+      "regime": "uptrend",
+      "note": ""
     },
     "093320.KQ": {
       "symbol": "093320.KQ",
@@ -557,7 +561,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 2,
-      "updated_at": "2026-12-29 09:43:01"
+      "updated_at": "2026-12-29 09:43:01",
+      "regime": "downtrend",
+      "note": ""
     },
     "124560.KQ": {
       "symbol": "124560.KQ",
@@ -1925,6 +1931,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-29 15:57:36",
+      "symbol": "011200.KS",
+      "name": "HMM",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": ""
     },
     {
       "timestamp": "2026-12-29 15:57:40",
