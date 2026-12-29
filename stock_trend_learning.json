@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 102,
-    "updated_at": "2026-12-29 09:43:49"
+    "feedback_count": 103,
+    "updated_at": "2026-12-29 09:44:38"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 50,
+      "count": 51,
       "lookback_weeks": 31,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -86,7 +86,7 @@
       "anchor_shift_pct": 0.0
     },
     "바이오·제약": {
-      "count": 2,
+      "count": 3,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -222,8 +222,8 @@
       "lower_mult": 1.0,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 2,
-      "updated_at": "2026-12-27 10:48:25"
+      "feedback_count": 3,
+      "updated_at": "2026-12-29 09:44:38"
     },
     "000270.KS": {
       "symbol": "000270.KS",
@@ -1912,6 +1912,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-29 09:44:38",
+      "symbol": "068270.KS",
+      "name": "셀트리온",
+      "sector": "바이오·제약",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2699,18 +2712,34 @@
           "obv_slope_5_pct": 2.33,
           "obv_zscore_20": 0.85
         }
+      },
+      {
+        "dedup_key": "068270.KS_2026-12-29_channel_learning",
+        "symbol": "068270.KS",
+        "name": "셀트리온",
+        "timestamp": "2026-12-29 09:44:38",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.431,
+          "vol_surge_ratio": 0.894,
+          "stoch_k": 78.62,
+          "stoch_d": 83.58,
+          "stoch_spread": -4.96,
+          "obv_slope_5_pct": -3.1,
+          "obv_zscore_20": 1.05
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.734,
-      "vol_surge_ratio": 1.001,
-      "stoch_k": 48.94,
-      "stoch_d": 40.817,
-      "stoch_spread": 8.122,
-      "obv_slope_5_pct": 3.592,
-      "obv_zscore_20": 0.567
+      "vol_ratio_5": 0.728,
+      "vol_surge_ratio": 0.999,
+      "stoch_k": 49.533,
+      "stoch_d": 41.672,
+      "stoch_spread": 7.861,
+      "obv_slope_5_pct": 3.458,
+      "obv_zscore_20": 0.577
     },
-    "sample_count": 49,
-    "updated_at": "2026-12-29 09:43:49"
+    "sample_count": 50,
+    "updated_at": "2026-12-29 09:44:38"
   }
 }
