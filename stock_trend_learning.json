@@ -7,8 +7,8 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 103,
-    "updated_at": "2026-12-29 09:44:38"
+    "feedback_count": 104,
+    "updated_at": "2026-12-29 15:57:40"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,8 +20,8 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 51,
-      "lookback_weeks": 31,
+      "count": 52,
+      "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
       "slope_bias": 0.0,
@@ -38,7 +38,7 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 24,
+      "count": 25,
       "lookback_weeks": 41,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -358,12 +358,12 @@
       "name": "HMM",
       "sector": "코스피",
       "lookback_weeks": 36,
-      "upper_mult": 1,
-      "lower_mult": 1,
-      "slope_bias": 0,
-      "anchor_shift_pct": 0,
-      "feedback_count": 1,
-      "updated_at": "2026-12-24 04:57:28"
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "feedback_count": 2,
+      "updated_at": "2026-12-29 15:57:40"
     },
     "093320.KQ": {
       "symbol": "093320.KQ",
@@ -1925,6 +1925,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-29 15:57:40",
+      "symbol": "011200.KS",
+      "name": "HMM",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 36,
+      "upper_mult": 1.0,
+      "lower_mult": 1.0,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "사용자 상·하한 채널 피벗 보정 학습"
     }
   ],
   "breakout_indicator_memory": {
@@ -2728,18 +2741,34 @@
           "obv_slope_5_pct": -3.1,
           "obv_zscore_20": 1.05
         }
+      },
+      {
+        "dedup_key": "011200.KS_2026-12-29_channel_learning",
+        "symbol": "011200.KS",
+        "name": "HMM",
+        "timestamp": "2026-12-29 15:57:40",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.231,
+          "vol_surge_ratio": 0.821,
+          "stoch_k": 71.7,
+          "stoch_d": 62.43,
+          "stoch_spread": 9.27,
+          "obv_slope_5_pct": 5.93,
+          "obv_zscore_20": 1.26
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.728,
-      "vol_surge_ratio": 0.999,
-      "stoch_k": 49.533,
-      "stoch_d": 41.672,
-      "stoch_spread": 7.861,
-      "obv_slope_5_pct": 3.458,
-      "obv_zscore_20": 0.577
+      "vol_ratio_5": 0.718,
+      "vol_surge_ratio": 0.995,
+      "stoch_k": 49.968,
+      "stoch_d": 42.079,
+      "stoch_spread": 7.888,
+      "obv_slope_5_pct": 3.506,
+      "obv_zscore_20": 0.59
     },
-    "sample_count": 50,
-    "updated_at": "2026-12-29 09:44:38"
+    "sample_count": 51,
+    "updated_at": "2026-12-29 15:57:40"
   }
 }
