@@ -673,5 +673,33 @@
     "applied_rates": "원화→원화: 1.00 (1 USD = 1,335.28 KRW (1 USD = 161.737 JPY))",
     "created_seq": 1027,
     "notes": ""
+  },
+  {
+    "id": "1798610802814_p0e2e",
+    "submission_date": "2026-12-30",
+    "created_at": "2026-12-30 15:06:45",
+    "mlcc_type": "GRM188Z71A475KE15D",
+    "vendor": "(주)일월쎄미컴",
+    "purchase_currency": "JPY",
+    "purchase_amount": 1.348,
+    "purchase_formatted": "1.348",
+    "purchase_rate": 102.0,
+    "rate_mode": "1USD→JPY",
+    "purchase_krw": "17.62",
+    "purchase_usd": "0.013216",
+    "sales_currency": "KRW",
+    "sales_amount": 50.0,
+    "sales_formatted": "50.00",
+    "sales_krw": "50.00",
+    "sales_usd": "0.037506",
+    "overhead_pct": "3.00",
+    "net_profit_krw": "31.85",
+    "net_profit_usd": "0.023894",
+    "net_profit_jpy": "3.884",
+    "margin_rate": "63.71",
+    "calc_basis": "원화(KRW) 기준",
+    "applied_rates": "1USD→JPY: 102.000 (1 USD = 1,333.25 KRW (1 USD = 162.539 JPY))",
+    "created_seq": 1031,
+    "notes": ""
   }
 ]
