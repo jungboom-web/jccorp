@@ -7,7 +7,7 @@
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 106,
+    "feedback_count": 107,
     "updated_at": "2026-12-30 10:05:31"
   },
   "regime_profiles": {
@@ -20,7 +20,7 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 54,
+      "count": 55,
       "lookback_weeks": 32,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -54,7 +54,7 @@
       "anchor_shift_pct": 0.0
     },
     "코스닥": {
-      "count": 48,
+      "count": 49,
       "lookback_weeks": 36,
       "upper_mult": 1.0,
       "lower_mult": 1.0,
@@ -601,7 +601,9 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "feedback_count": 1,
-      "updated_at": "2026-12-30 10:05:31"
+      "updated_at": "2026-12-30 10:05:31",
+      "regime": "uptrend",
+      "note": ""
     }
   },
   "history": [
@@ -1969,6 +1971,19 @@
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
       "note": "사용자 상·하한 채널 피벗 보정 학습"
+    },
+    {
+      "timestamp": "2026-12-30 10:05:29",
+      "symbol": "078600.KQ",
+      "name": "대주전자재료",
+      "sector": "코스닥",
+      "regime": "uptrend",
+      "lookback_weeks": 28,
+      "upper_mult": 1,
+      "lower_mult": 1,
+      "slope_bias": 0,
+      "anchor_shift_pct": 0,
+      "note": ""
     },
     {
       "timestamp": "2026-12-30 10:05:31",
