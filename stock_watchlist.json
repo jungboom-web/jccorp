@@ -1,10 +1,10 @@
 [
   {
-    "symbol": "011200.KS",
-    "code": "011200",
-    "name": "HMM",
-    "market": "KOSPI",
-    "sector": "코스피",
+    "symbol": "078600.KQ",
+    "code": "078600",
+    "name": "대주전자재료",
+    "market": "KOSDAQ",
+    "sector": "코스닥",
     "custom": true
   },
   {
