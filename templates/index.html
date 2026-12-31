@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>무역 손익 정산 · MLCC 견적 · 추세추종 · 주식매매계좌관리 (20261231-V3.40)</title>
+<title>무역 손익 정산 · MLCC 견적 · 추세추종 · 주식매매계좌관리 (20261231-V3.41)</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
@@ -1079,6 +1079,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   .badge { width: 100%; text-align: left; }
   .dash-main-val { font-size: 1.3rem; }
   .form-grid { grid-template-columns: 1fr; padding: 14px; gap: 12px; }
+ .form-grid label[style*="grid-column"] { grid-column: span 1 !important; }
   .filter-bar { flex-direction: column; align-items: stretch; padding: 12px; }
   #filterMlccType { width: 100%; min-width: 0 !important; }
   .btn-group button { flex: 1 1 auto; }
@@ -1096,7 +1097,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   <div class="title-area">
     <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAsCAYAAAAXb/p7AAAHO0lEQVR42sVYbYicVxU+5973nf3KbKZJcbOwAU3aFQzbsLb1kzb9UUL8LEgTqfWHFYsWtWxRNAgyWekfDQq1iqZUKTGCTlBpIVsIyISqP5RuGdOJ0DWhm2zc7GxnZ3Y+3nk/7sfxx953cnc6szu7zWYPvAzz3nvnPHM+nnPuAbjNQkRIRE78vVQqjQVB8Bvf98+YdQbbJZlMhlvA7gmC4HdKqToRkZTyvAHItwVcbLV8Pr8jDMOTUsqIVkSt4JOvbhvAGFylUvm4ECJPN0UqpSQRURRF2wMwBler1R6XUoYGmCAiHYM0AKfaAXQ2oRIPpS/wh8y3/xx4h84eO6Y6gUNE6Xne0/39/c8BAAGAaqNXmbX3Jul0mnUwEwIQtoDjAAD1ev0Jy1KaVosmoshY8Nx7smA6nWaTk5P6yJEjg+/75PcecxI77ndAe1wUz/8K8ZzZhis6iCOiqlarh/r6+l40FmJm3bYaBwBXCPFKGIY/ICIEAG3rxY2Ae/zbL3ys//33nuZ37LtbkQOMEBj5ENWuvVq99MqXMy+eKJ89e5YdPXqUZmdnB0dGRi46jrPXKGWt4JRSC77vTySTyT920u10Be7ECfriYnJv/977zmFqdJdXbwjEEAEIiJAG7xz7FI5GLyHi518nYogogiD4kQEnW/QoAOBSyulisfjo8PDwrHErIaJu1d8Faz/EAJF6h8cn3Ds/uCv0GhFHchHAQUCHIbm1alm6gyOf+9azf/7IfYjixo2lA67rPmUsZ8eUBgAeRdG/8vn8wwacg4iqHbhuAWoAAHJ33hsqIgaSEyjrOAIRAbkpAr7nYQCAnTsHJhhjjgGEFjiUUl67evXqZ8fHx5dNrMq1tHdd94jBikub+sjoXPlEBIhEKIiIcYd/AQBAa81b67DneU+Ojo6+E1tuPb1dALzAAAC4qrzZwxA1oQZAA5MAgACRA5c1/G/+jfMA8ImE6+wCAM0YQyvuWBiGU6lU6nzMj90YphuAGoBQFN5+XlTeDtyePldpFHqlhipNPBoY2OFESzNvZDPf+XcQRY9Y5l3FFmEY/txQSdekvC7AyclJnU4D/v65r70lipeOucH/KskdfW6iN8l7+wb54ABPyFI+7xfffAwQAQEOGkB2LDCl1OL169f/gYit4NcU7J6oiU1Oov7m8edH8Y6DT2rWN4aoa64uXtiz9PKZ4z9+oQIAIIS46DjOmMV9Ma285rruIVqhIQ3bITMzMz1SylmrjYobA4qi6IzdPHQrXW2O/3W5XP6w4ySOAWPAgDENGpE0IoKuVConc7lcdd++fX0mg5GxmxGEiLUtb5kajcZx6iD1ev0gAICUcq6DBU9vxoIb6v8ZY74pXYH5bD5EFGdmpUOc77EI+9a6uFlElWLWmVVnE4kENxZasrK3CRAR92YyGd4NOW/agpx37sZ9348BXm4HkDF21+HDhz+w0ZvbLbviua5LxsrTbVwsGWOO67qf3qhetkEXr5VI2iTJa1rr1i6GmTB4Kp1OO6apxVuexZ7nPWNnZrssJiImhJg27by0b3Bm3w/NvsRtdXGcxYiopZS/jdv/Fl2qt7f3RKlU+gwiRkTkrBePbAs4k83Pz59RShXM72srFhnnHJPJ5J/K5fJXEFEioiYins1mHSJim3J97OIgCDq6uFar3WO7zvO8b5ilqM1NjoiIgiD4w8LCwli7P0lEvGtStwBOrAcwk8lw8+MYRdFfO+zXcaWRUkZhGL5cqVSeWFxcvPvUqVPuhrsZ6wL+TH9//8/aXISgXq8fTCaTF62YomKxOJxKpf7pOM5IuzPW1RMMA0gAuKa1niOigpSyuBUuZvbn0tLSASHEfAd3k5Xtsl2NZ+38fyuSJQ7+3bt3XyqVSg9GUfQ6ALgmaVSLF7l5yFqXSqkaa9dWmSEjboSohRDtQCoi4kNDQ5enp6cfDMPwFyazYzCyzdUgXndWhURsuXK5PB6/y2azDgCg4StcJ0kOdPKA/a5arT4QhuGU1rrVzcI8koiUUkpLKb3WSvG0lFI3Go1fZ7PZXktBT4cY1CYT5fLy8l1rhYjxSjMhlpeX7w/D8JdSyqudekwppbTBTbTM63KlUumRGOjU1FSPEOLv9h4LYH1hYWFozQnYao5r7snlcgPVavWBRqPx3SAITgsh/iaEeEsIMR9F0ZWYIr7fMiJrZpQQ4nIYhn+JoijfSrRKKUVEWghxcaNVICbjTvOgXC43kMvlBsD3/ZMd5nfKatvfVQVsVzcajeObaedt15s4f1dtdhDxo83JjtZgXXTYzdeazJSAtQyCmFKqVigUXjLWU5ugI2o91+oJ9Dzvpy1W0bS2qJh0q9Xq17d0+B2jrdVqXxJC3GjjYm09yo5Pz/OevR2T+Wb6X7lyZcj3/Z8IIRbXMp8QYq5er3/1toCzh97xjWtubm4klUo9mkgkDiPihwAghYgNrfWMEOJcoVA4vX///oJ9Zqvk/5W7hITrwfT7AAAAAElFTkSuQmCC" alt="JC 로고" class="header-logo" />
     <span>무역 손익 정산 · MLCC 견적 · 추세추종 대시보드</span>
-    <span class="version-badge" id="appVersionDisplay">20261231-V3.40</span>
+    <span class="version-badge" id="appVersionDisplay">20261231-V3.41</span>
   </div>
   <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -1880,6 +1881,9 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
       </tbody>
     </table>
   </div>
+  <div id="mobileStAggList" class="mobile-quote-list" style="margin-bottom:20px;">
+    <div style="text-align:center; padding:18px; color:#94a3b8;">매매일지를 입력하면 주차별·월별·분기별 매도실현금액이 자동 집계됩니다.</div>
+  </div>
 
   <div class="section-title">
     <span>등록된 주식 매매일지 내역</span>
@@ -1908,12 +1912,15 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
       </tbody>
     </table>
   </div>
+  <div id="mobileStList" class="mobile-quote-list">
+    <div style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역을 불러오는 중입니다...</div>
+  </div>
 </div>
 
 </div>
 
 <script>
-const APP_VERSION = "20261231-V3.40";
+const APP_VERSION = "20261231-V3.41";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
   'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -7602,104 +7609,144 @@ function renderStAll() {
 
 function renderStAggTable() {
   const tbody = document.getElementById('stAggTableBody');
-  if (!tbody) return;
+  const mobileList = document.getElementById('mobileStAggList');
   const rows = stSummaryCache[stCurrentAggPeriod] || [];
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:#94a3b8;">집계할 매도 실현 내역이 없습니다.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:#94a3b8;">집계할 매도 실현 내역이 없습니다.</td></tr>';
+    if (mobileList) mobileList.innerHTML = '<div style="text-align:center; padding:18px; color:#94a3b8;">집계할 매도 실현 내역이 없습니다.</div>';
     return;
   }
   const maxAbs = Math.max(...rows.map(r => Math.abs(Number(r.realized_amount || 0))), 1);
-  tbody.innerHTML = rows.map(r => {
-    const amt = Math.round(Number(r.realized_amount || 0));
-    const pct = Math.min(100, Math.round((Math.abs(amt) / maxAbs) * 100));
-    const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
-    const barColor = amt >= 0 ? '#ef4444' : '#3b82f6';
-    return `<tr>
-      <td style="text-align:left; font-weight:700;">${escapeHtml(r.label)}</td>
-      <td>${r.count}건</td>
-      <td>${r.win_count}건</td>
-      <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')} 원</td>
-      <td style="text-align:left;">
+  if (tbody) {
+    tbody.innerHTML = rows.map(r => {
+      const amt = Math.round(Number(r.realized_amount || 0));
+      const pct = Math.min(100, Math.round((Math.abs(amt) / maxAbs) * 100));
+      const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+      const barColor = amt >= 0 ? '#ef4444' : '#3b82f6';
+      return `<tr>
+        <td style="text-align:left; font-weight:700;">${escapeHtml(r.label)}</td>
+        <td>${r.count}건</td>
+        <td>${r.win_count}건</td>
+        <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')} 원</td>
+        <td style="text-align:left;">
+          <div style="background:#1e293b; border-radius:6px; height:10px; width:100%; overflow:hidden;">
+            <div style="background:${barColor}; height:100%; width:${pct}%; border-radius:6px;"></div>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+  if (mobileList) {
+    mobileList.innerHTML = rows.map(r => {
+      const amt = Math.round(Number(r.realized_amount || 0));
+      const pct = Math.min(100, Math.round((Math.abs(amt) / maxAbs) * 100));
+      const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+      const barColor = amt >= 0 ? '#ef4444' : '#3b82f6';
+      return `<div class="mobile-quote-card">
+        <div class="mobile-quote-top">
+          <div class="mobile-quote-part" style="font-size:0.94rem;">${escapeHtml(r.label)}</div>
+          <div class="${cls}" style="font-size:0.98rem; font-weight:800; white-space:nowrap;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')} 원</div>
+        </div>
+        <div class="mobile-quote-grid" style="margin-bottom:8px;">
+          <div>
+            <span class="mobile-quote-cell-label">매도 건수</span>
+            <span class="mobile-quote-cell-val">${r.count}건</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">수익 건수</span>
+            <span class="mobile-quote-cell-val">${r.win_count}건</span>
+          </div>
+        </div>
         <div style="background:#1e293b; border-radius:6px; height:10px; width:100%; overflow:hidden;">
           <div style="background:${barColor}; height:100%; width:${pct}%; border-radius:6px;"></div>
         </div>
-      </td>
-    </tr>`;
-  }).join('');
+      </div>`;
+    }).join('');
+  }
 }
 
 function renderStItemsTable() {
   const tbody = document.getElementById('stTableBody');
+  const mobileList = document.getElementById('mobileStList');
   const badge = document.getElementById('stCountBadge');
   if (badge) badge.innerText = `총 ${stItemsCache.length}건`;
-  if (!tbody) return;
   if (!stItemsCache.length) {
-    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역이 없습니다.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역이 없습니다.</td></tr>';
+    if (mobileList) mobileList.innerHTML = '<div style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역이 없습니다.</div>';
     return;
   }
-  tbody.innerHTML = stItemsCache.map(it => {
-    const amt = Math.round(Number(it.realized_amount || 0));
-    const ret = Number(it.return_rate || 0);
-    const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
-    return `<tr>
-      <td>${escapeHtml(it.trade_date)}</td>
-      <td>${escapeHtml(it.account_name || '기본계좌')}</td>
-      <td><span class="tag-currency">${escapeHtml(it.trade_type || '매도')}</span></td>
-      <td style="font-weight:700;">${escapeHtml(it.stock_name)}${it.stock_code ? ` <span style="color:#94a3b8; font-size:0.78rem;">(${escapeHtml(it.stock_code)})</span>` : ''}</td>
-      <td>${Number(it.quantity || 0).toLocaleString('ko-KR')}</td>
-      <td>${Number(it.buy_price || 0).toLocaleString('ko-KR')}</td>
-      <td>${Number(it.sell_price || 0).toLocaleString('ko-KR')}</td>
-      <td>${Number(it.fee_tax || 0).toLocaleString('ko-KR')}</td>
-      <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')}</td>
-      <td class="${cls}">${it.trade_type === '매도' ? `${ret > 0 ? '+' : ''}${ret.toFixed(2)}%` : '-'}</td>
-      <td style="text-align:left; font-size:0.82rem; color:#cbd5e1;">${escapeHtml(it.notes || '')}</td>
-      <td style="text-align:center; white-space:nowrap;">
-        <button type="button" onclick="editStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer;">수정</button>
-        <button type="button" onclick="deleteStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer;">삭제</button>
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-async function submitStockTrade(evt) {
-  evt.preventDefault();
-  const editId = document.getElementById('editingStId').value.trim();
-  const realizedRaw = document.getElementById('stRealizedAmount').value;
-  const payload = {
-    trade_date: document.getElementById('stTradeDate').value,
-    account_name: document.getElementById('stAccountName').value.trim() || '기본계좌',
-    trade_type: document.getElementById('stTradeType').value,
-    stock_name: document.getElementById('stStockName').value.trim(),
-    stock_code: document.getElementById('stStockCode').value.trim(),
-    quantity: parseFloat(document.getElementById('stQuantity').value || '0') || 0,
-    buy_price: parseFloat(document.getElementById('stBuyPrice').value || '0') || 0,
-    sell_price: parseFloat(document.getElementById('stSellPrice').value || '0') || 0,
-    fee_tax: parseFloat(document.getElementById('stFeeTax').value || '0') || 0,
-    realized_amount: realizedRaw !== '' ? parseFloat(realizedRaw) : null,
-    is_realized_manual: stIsRealizedManual,
-    notes: document.getElementById('stNotes').value.trim(),
-  };
-  if (!payload.stock_name) return false;
-
-  if (isHttpOrigin()) {
-    try {
-      const url = editId ? `/api/stock-trades/${encodeURIComponent(editId)}` : '/api/stock-trades';
-      const method = editId ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        showStBanner(editId ? '매매일지가 수정되었습니다.' : '매매일지가 저장되었습니다.', '#4ade80');
-        resetStockTradeForm();
-        await loadStockTrades(false);
-        return false;
-      }
-    } catch (e) {}
+  if (tbody) {
+    tbody.innerHTML = stItemsCache.map(it => {
+      const amt = Math.round(Number(it.realized_amount || 0));
+      const ret = Number(it.return_rate || 0);
+      const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+      return `<tr>
+        <td>${escapeHtml(it.trade_date)}</td>
+        <td>${escapeHtml(it.account_name || '기본계좌')}</td>
+        <td><span class="tag-currency">${escapeHtml(it.trade_type || '매도')}</span></td>
+        <td style="font-weight:700;">${escapeHtml(it.stock_name)}${it.stock_code ? ` <span style="color:#94a3b8; font-size:0.78rem;">(${escapeHtml(it.stock_code)})</span>` : ''}</td>
+        <td>${Number(it.quantity || 0).toLocaleString('ko-KR')}</td>
+        <td>${Number(it.buy_price || 0).toLocaleString('ko-KR')}</td>
+        <td>${Number(it.sell_price || 0).toLocaleString('ko-KR')}</td>
+        <td>${Number(it.fee_tax || 0).toLocaleString('ko-KR')}</td>
+        <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')}</td>
+        <td class="${cls}">${it.trade_type === '매도' ? `${ret > 0 ? '+' : ''}${ret.toFixed(2)}%` : '-'}</td>
+        <td style="text-align:left; font-size:0.82rem; color:#cbd5e1;">${escapeHtml(it.notes || '')}</td>
+        <td style="text-align:center; white-space:nowrap;">
+          <button type="button" onclick="editStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer;">수정</button>
+          <button type="button" onclick="deleteStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer; margin-left:4px;">삭제</button>
+        </td>
+      </tr>`;
+    }).join('');
   }
-  showStBanner('서버 저장에 실패하여 로컬에만 임시 반영됩니다.', '#fbbf24');
-  return false;
+  if (mobileList) {
+    mobileList.innerHTML = stItemsCache.map(it => {
+      const amt = Math.round(Number(it.realized_amount || 0));
+      const ret = Number(it.return_rate || 0);
+      const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+      const retText = it.trade_type === '매도' ? `${ret > 0 ? '+' : ''}${ret.toFixed(2)}%` : '-';
+      return `<div class="mobile-quote-card">
+        <div class="mobile-quote-top">
+          <div>
+            <div class="mobile-quote-part">${escapeHtml(it.stock_name)}${it.stock_code ? ` <span style="color:#94a3b8; font-size:0.78rem; font-weight:600;">(${escapeHtml(it.stock_code)})</span>` : ''}</div>
+            <div class="mobile-quote-meta" style="margin-bottom:0; margin-top:2px;">${escapeHtml(it.trade_date)} · ${escapeHtml(it.account_name || '기본계좌')}</div>
+          </div>
+          <span class="tag-currency" style="white-space:nowrap;">${escapeHtml(it.trade_type || '매도')}</span>
+        </div>
+        <div class="mobile-quote-grid" style="margin-top:10px;">
+          <div>
+            <span class="mobile-quote-cell-label">매도실현금액</span>
+            <span class="mobile-quote-cell-val ${cls}">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')} 원</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">수익률</span>
+            <span class="mobile-quote-cell-val ${cls}">${retText}</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">수량</span>
+            <span class="mobile-quote-cell-val">${Number(it.quantity || 0).toLocaleString('ko-KR')}주</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">수수료·세금</span>
+            <span class="mobile-quote-cell-val">${Number(it.fee_tax || 0).toLocaleString('ko-KR')} 원</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">매수단가</span>
+            <span class="mobile-quote-cell-val">${Number(it.buy_price || 0).toLocaleString('ko-KR')} 원</span>
+          </div>
+          <div>
+            <span class="mobile-quote-cell-label">매도단가</span>
+            <span class="mobile-quote-cell-val">${Number(it.sell_price || 0).toLocaleString('ko-KR')} 원</span>
+          </div>
+        </div>
+        ${it.notes ? `<div style="font-size:0.8rem; color:#cbd5e1; margin-bottom:10px; padding:6px 10px; background:#1e293b; border-radius:6px;">📝 ${escapeHtml(it.notes)}</div>` : ''}
+        <div class="mobile-quote-actions">
+          <button type="button" onclick="editStockTrade('${escapeHtml(it.id)}')" style="background:#0284c7; color:#fff;">수정</button>
+          <button type="button" onclick="deleteStockTrade('${escapeHtml(it.id)}')" style="background:#dc2626; color:#fff;">삭제</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
 }
 
 function editStockTrade(id) {
