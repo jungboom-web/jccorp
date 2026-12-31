@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20261228-V3.38"
+APP_VERSION = "20261231-V3.39"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -92,6 +92,26 @@ PC_SYNC_STATE = {
     "last_error": None,
 }
 
+# ==================== [영역 4] 주식 매매 계좌 관리(매매일지) 독립 저장소/동기화 설정 ====================
+STOCK_TRADES_FILE = os.path.join(DATA_DIR, "stock_trades.json")
+BACKUP_STOCK_TRADES_FILE = os.path.join(BASE_DIR, "stock_trades.json")
+TMP_STOCK_TRADES_FILE = "/tmp/jccorp_stock_trades_backup.json"
+DELETED_ST_IDS_FILE = os.path.join(DATA_DIR, "deleted_stock_trade_ids.json")
+GITHUB_STOCK_TRADES_PATH = (os.environ.get("GITHUB_STOCK_TRADES_PATH") or "stock_trades.json").strip().lstrip("/")
+
+ST_SYNC_STATE = {
+    "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
+    "repo": GITHUB_REPO or None,
+    "branch": GITHUB_BRANCH,
+    "path": GITHUB_STOCK_TRADES_PATH,
+    "last_pull_at": None,
+    "last_pull_ok": None,
+    "last_push_at": None,
+    "last_push_ok": None,
+    "last_error": None,
+}
+
+
 GITHUB_SYNC_STATE = {
     "enabled": bool(GITHUB_TOKEN and GITHUB_REPO),
     "repo": GITHUB_REPO or None,
@@ -117,7 +137,7 @@ def _refresh_github_env() -> bool:
     if br:
         GITHUB_BRANCH = br
     enabled = bool(GITHUB_TOKEN and GITHUB_REPO)
-    for st in (PC_SYNC_STATE, GITHUB_SYNC_STATE, STOCK_WATCHLIST_SYNC_STATE, STOCK_LEARNING_SYNC_STATE):
+    for st in (PC_SYNC_STATE, GITHUB_SYNC_STATE, STOCK_WATCHLIST_SYNC_STATE, STOCK_LEARNING_SYNC_STATE, ST_SYNC_STATE):
         st["enabled"] = enabled
         st["repo"] = GITHUB_REPO or None
         st["branch"] = GITHUB_BRANCH
@@ -4962,7 +4982,7 @@ async def health_check(request: Request):
         return Response(status_code=200)
     return {
         "status": "ok",
-        "isolated_modules": ["trade_mlcc_router", "purchase_cost_router", "stock_router"],
+        "isolated_modules": ["trade_mlcc_router", "purchase_cost_router", "stock_router", "stock_account_router"],
         "version": APP_VERSION,
         "logo_configured": bool(LOGO_DATA_URI),
         "excel_export_enabled": HAS_OPENPYXL,
@@ -5422,9 +5442,491 @@ async def _startup_sync_purchase_costs():
         print(f"[Startup Warning - PurchaseCosts]: {e}")
 
 
+
+# ==================== [모듈 D] 주식 매매 계좌 관리(매매일지 · 실현손익 집계) 독립 APIRouter ====================
+
+stock_account_router = APIRouter(prefix="/api/stock-trades", tags=["stock_trades"])
+
+
+class StockTradeRequest(BaseModel):
+    id: Optional[str] = None
+    trade_date: str
+    stock_name: str
+    stock_code: Optional[str] = ""
+    account_name: Optional[str] = "기본계좌"
+    trade_type: str = "매도"
+    quantity: float = 0.0
+    buy_price: float = 0.0
+    sell_price: float = 0.0
+    fee_tax: float = 0.0
+    realized_amount: Optional[float] = None
+    is_realized_manual: Optional[bool] = False
+    notes: Optional[str] = ""
+
+
+class StockTradeUpdateRequest(BaseModel):
+    trade_date: str
+    stock_name: str
+    stock_code: Optional[str] = ""
+    account_name: Optional[str] = "기본계좌"
+    trade_type: str = "매도"
+    quantity: float = 0.0
+    buy_price: float = 0.0
+    sell_price: float = 0.0
+    fee_tax: float = 0.0
+    realized_amount: Optional[float] = None
+    is_realized_manual: Optional[bool] = False
+    notes: Optional[str] = ""
+
+
+class StockTradeSyncBulkRequest(BaseModel):
+    items: List[dict]
+    deleted_ids: Optional[List[str]] = []
+
+
+def _load_deleted_st_ids() -> set[str]:
+    if os.path.exists(DELETED_ST_IDS_FILE):
+        try:
+            with open(DELETED_ST_IDS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return {str(x) for x in data if x}
+        except Exception:
+            pass
+    return set()
+
+
+def _save_deleted_st_ids(ids: set[str]) -> None:
+    try:
+        parent = os.path.dirname(DELETED_ST_IDS_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(DELETED_ST_IDS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(ids), f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Deleted ST IDs save warning: {e}")
+
+
+DELETED_ST_IDS: set[str] = _load_deleted_st_ids()
+
+
+def _read_json_st(path: str) -> List[dict]:
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
+        except Exception:
+            pass
+    return []
+
+
+def _merge_st_lists(*lists: List[dict]) -> List[dict]:
+    merged_by_id: dict[str, dict] = {}
+    for s_list in lists:
+        if not s_list:
+            continue
+        for item in s_list:
+            if not isinstance(item, dict):
+                continue
+            iid = str(item.get("id") or "")
+            key = iid if iid else f"{item.get('trade_date','')}_{item.get('stock_name','')}_{item.get('trade_type','')}_{item.get('created_at','')}"
+            existing = merged_by_id.get(key)
+            if not existing:
+                merged_by_id[key] = item
+            else:
+                prev_ts = existing.get("updated_at") or existing.get("created_at") or ""
+                curr_ts = item.get("updated_at") or item.get("created_at") or ""
+                if curr_ts >= prev_ts:
+                    merged_by_id[key] = item
+    return list(merged_by_id.values())
+
+
+def sort_stock_trades(items: List[dict]) -> List[dict]:
+    return sorted(
+        items,
+        key=lambda x: (
+            str(x.get("trade_date") or ""),
+            str(x.get("updated_at") or x.get("created_at") or ""),
+            str(x.get("id") or ""),
+        ),
+        reverse=True,
+    )
+
+
+def load_stock_trades() -> List[dict]:
+    primary = _read_json_st(STOCK_TRADES_FILE)
+    backup = _read_json_st(BACKUP_STOCK_TRADES_FILE)
+    tmp_bak = _read_json_st(TMP_STOCK_TRADES_FILE)
+    merged = _merge_st_lists(backup, tmp_bak, primary)
+    if DELETED_ST_IDS:
+        merged = [x for x in merged if str(x.get("id")) not in DELETED_ST_IDS]
+    return sort_stock_trades(merged)
+
+
+def save_stock_trades(items: List[dict]) -> None:
+    payload = json.dumps(items, ensure_ascii=False, indent=2)
+    for target in {STOCK_TRADES_FILE, BACKUP_STOCK_TRADES_FILE, TMP_STOCK_TRADES_FILE}:
+        try:
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{target}.tmp.{os.getpid()}"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp_path, target)
+        except Exception as e:
+            print(f"Stock trade save warning ({target}): {e}")
+
+
+def _compute_realized_metrics(
+    trade_type: str,
+    quantity: float,
+    buy_price: float,
+    sell_price: float,
+    fee_tax: float,
+    manual_realized: Optional[float],
+    is_manual: bool,
+) -> tuple[float, float, float, float]:
+    buy_amt = quantity * buy_price
+    sell_amt = quantity * sell_price
+    if is_manual and manual_realized is not None:
+        realized = float(manual_realized)
+    elif trade_type == "매도":
+        realized = sell_amt - buy_amt - fee_tax
+    else:
+        realized = 0.0
+    return_rate = (realized / buy_amt * 100.0) if (buy_amt > 0 and trade_type == "매도") else 0.0
+    return round(buy_amt, 0), round(sell_amt, 0), round(realized, 0), round(return_rate, 2)
+
+
+def _aggregate_stock_trades(items: List[dict], year_filter: Optional[str] = None) -> dict:
+    available_years = sorted(
+        {str(x.get("trade_date") or "")[:4] for x in items if len(str(x.get("trade_date") or "")) >= 4},
+        reverse=True,
+    )
+    target_items = items
+    if year_filter and year_filter != "ALL":
+        target_items = [x for x in items if str(x.get("trade_date") or "").startswith(year_filter)]
+
+    weekly_map: dict[str, dict] = {}
+    monthly_map: dict[str, dict] = {}
+    quarterly_map: dict[str, dict] = {}
+    total_realized = 0.0
+    sell_count = 0
+    win_count = 0
+
+    for it in target_items:
+        if str(it.get("trade_type") or "매도") != "매도":
+            continue
+        d_str = str(it.get("trade_date") or "").strip()
+        try:
+            dt = datetime.strptime(d_str, "%Y-%m-%d").date()
+        except Exception:
+            continue
+        r_amt = float(it.get("realized_amount") or 0.0)
+        total_realized += r_amt
+        sell_count += 1
+        if r_amt > 0:
+            win_count += 1
+
+        iso_year, iso_week, _ = dt.isocalendar()
+        w_key = f"{iso_year}-W{iso_week:02d}"
+        if w_key not in weekly_map:
+            mon = dt - timedelta(days=dt.weekday())
+            sun = mon + timedelta(days=6)
+            weekly_map[w_key] = {
+                "key": w_key,
+                "label": f"{iso_year}년 {iso_week}주차 ({mon.strftime('%m/%d')}~{sun.strftime('%m/%d')})",
+                "count": 0,
+                "win_count": 0,
+                "realized_amount": 0.0,
+            }
+        weekly_map[w_key]["count"] += 1
+        if r_amt > 0:
+            weekly_map[w_key]["win_count"] += 1
+        weekly_map[w_key]["realized_amount"] += r_amt
+
+        m_key = f"{dt.year}-{dt.month:02d}"
+        if m_key not in monthly_map:
+            monthly_map[m_key] = {
+                "key": m_key,
+                "label": f"{dt.year}년 {dt.month}월",
+                "count": 0,
+                "win_count": 0,
+                "realized_amount": 0.0,
+            }
+        monthly_map[m_key]["count"] += 1
+        if r_amt > 0:
+            monthly_map[m_key]["win_count"] += 1
+        monthly_map[m_key]["realized_amount"] += r_amt
+
+        q_num = (dt.month - 1) // 3 + 1
+        q_key = f"{dt.year}-Q{q_num}"
+        if q_key not in quarterly_map:
+            quarterly_map[q_key] = {
+                "key": q_key,
+                "label": f"{dt.year}년 {q_num}분기",
+                "count": 0,
+                "win_count": 0,
+                "realized_amount": 0.0,
+            }
+        quarterly_map[q_key]["count"] += 1
+        if r_amt > 0:
+            quarterly_map[q_key]["win_count"] += 1
+        quarterly_map[q_key]["realized_amount"] += r_amt
+
+    return {
+        "available_years": available_years,
+        "annual_total": round(total_realized, 0),
+        "sell_count": sell_count,
+        "win_count": win_count,
+        "win_rate": round((win_count / sell_count * 100.0), 1) if sell_count > 0 else 0.0,
+        "weekly": [weekly_map[k] for k in sorted(weekly_map.keys())],
+        "monthly": [monthly_map[k] for k in sorted(monthly_map.keys())],
+        "quarterly": [quarterly_map[k] for k in sorted(quarterly_map.keys())],
+    }
+
+
+@stock_account_router.get("")
+async def get_stock_trades(
+    year: Optional[str] = Query(default=None),
+    pull: bool = Query(default=True),
+):
+    if pull and ST_SYNC_STATE["enabled"]:
+        now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+        remote_items, _ = await github_pull_json_file(GITHUB_STOCK_TRADES_PATH)
+        if isinstance(remote_items, list):
+            local_before = load_stock_trades()
+            merged = _merge_st_lists(local_before, remote_items)
+            if DELETED_ST_IDS:
+                merged = [x for x in merged if str(x.get("id")) not in DELETED_ST_IDS]
+            save_stock_trades(merged)
+            ST_SYNC_STATE.update({"last_pull_at": now_str, "last_pull_ok": True, "last_error": None})
+
+    all_items = load_stock_trades()
+    summary = _aggregate_stock_trades(all_items, year_filter=year)
+    visible = all_items
+    if year and year != "ALL":
+        visible = [x for x in all_items if str(x.get("trade_date") or "").startswith(year)]
+    return {
+        "status": "ok",
+        "items": sort_stock_trades(visible),
+        "summary": summary,
+        "github_sync": ST_SYNC_STATE,
+    }
+
+
+@stock_account_router.post("")
+async def create_stock_trade(req: StockTradeRequest, background_tasks: BackgroundTasks):
+    buy_amt, sell_amt, realized, ret_rate = _compute_realized_metrics(
+        req.trade_type,
+        float(req.quantity or 0.0),
+        float(req.buy_price or 0.0),
+        float(req.sell_price or 0.0),
+        float(req.fee_tax or 0.0),
+        req.realized_amount,
+        bool(req.is_realized_manual),
+    )
+    item_id = req.id or datetime.now(KST).strftime("%Y%m%d%H%M%S%f")
+    if str(item_id) in DELETED_ST_IDS:
+        DELETED_ST_IDS.discard(str(item_id))
+        _save_deleted_st_ids(DELETED_ST_IDS)
+
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+    new_item = {
+        "id": item_id,
+        "trade_date": req.trade_date,
+        "stock_name": req.stock_name.strip(),
+        "stock_code": (req.stock_code or "").strip(),
+        "account_name": (req.account_name or "기본계좌").strip(),
+        "trade_type": req.trade_type.strip() or "매도",
+        "quantity": float(req.quantity or 0.0),
+        "buy_price": float(req.buy_price or 0.0),
+        "sell_price": float(req.sell_price or 0.0),
+        "fee_tax": float(req.fee_tax or 0.0),
+        "buy_amount": buy_amt,
+        "sell_amount": sell_amt,
+        "realized_amount": realized,
+        "is_realized_manual": bool(req.is_realized_manual),
+        "return_rate": ret_rate,
+        "notes": (req.notes or "").strip(),
+        "created_at": now_str,
+        "updated_at": now_str,
+    }
+
+    items = load_stock_trades()
+    items = [x for x in items if str(x.get("id")) != str(item_id)]
+    items.append(new_item)
+    items = sort_stock_trades(items)
+    save_stock_trades(items)
+
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_STOCK_TRADES_PATH,
+        items,
+        f"feat(stock-trades): add {req.stock_name} ({req.trade_date})",
+    )
+    return {"status": "success", "item": new_item, "github_sync": ST_SYNC_STATE}
+
+
+@stock_account_router.put("/{item_id}")
+async def update_stock_trade(item_id: str, req: StockTradeUpdateRequest, background_tasks: BackgroundTasks):
+    items = load_stock_trades()
+    idx = next((i for i, x in enumerate(items) if str(x.get("id")) == str(item_id)), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="해당 매매일지 내역을 찾을 수 없습니다.")
+
+    buy_amt, sell_amt, realized, ret_rate = _compute_realized_metrics(
+        req.trade_type,
+        float(req.quantity or 0.0),
+        float(req.buy_price or 0.0),
+        float(req.sell_price or 0.0),
+        float(req.fee_tax or 0.0),
+        req.realized_amount,
+        bool(req.is_realized_manual),
+    )
+
+    items[idx].update({
+        "trade_date": req.trade_date,
+        "stock_name": req.stock_name.strip(),
+        "stock_code": (req.stock_code or "").strip(),
+        "account_name": (req.account_name or "기본계좌").strip(),
+        "trade_type": req.trade_type.strip() or "매도",
+        "quantity": float(req.quantity or 0.0),
+        "buy_price": float(req.buy_price or 0.0),
+        "sell_price": float(req.sell_price or 0.0),
+        "fee_tax": float(req.fee_tax or 0.0),
+        "buy_amount": buy_amt,
+        "sell_amount": sell_amt,
+        "realized_amount": realized,
+        "is_realized_manual": bool(req.is_realized_manual),
+        "return_rate": ret_rate,
+        "notes": (req.notes or "").strip(),
+        "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    items = sort_stock_trades(items)
+    save_stock_trades(items)
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_STOCK_TRADES_PATH,
+        items,
+        f"chore(stock-trades): update {req.stock_name} ({req.trade_date})",
+    )
+    return {"status": "success", "item": items[idx], "github_sync": ST_SYNC_STATE}
+
+
+@stock_account_router.delete("/{item_id}")
+async def delete_stock_trade(item_id: str, background_tasks: BackgroundTasks):
+    items = load_stock_trades()
+    new_items = [x for x in items if str(x.get("id")) != str(item_id)]
+    if len(new_items) == len(items):
+        raise HTTPException(status_code=404, detail="해당 매매일지 내역을 찾을 수 없습니다.")
+    DELETED_ST_IDS.add(str(item_id))
+    _save_deleted_st_ids(DELETED_ST_IDS)
+    save_stock_trades(new_items)
+    background_tasks.add_task(
+        github_push_json_file,
+        GITHUB_STOCK_TRADES_PATH,
+        new_items,
+        f"chore(stock-trades): delete {item_id}",
+    )
+    return {"status": "success", "message": "매매일지 내역이 삭제되었습니다.", "github_sync": ST_SYNC_STATE}
+
+
+@stock_account_router.post("/sync/push")
+async def push_stock_trades_sync(req: Optional[StockTradeSyncBulkRequest] = None):
+    if req and req.deleted_ids:
+        for did in req.deleted_ids:
+            if did:
+                DELETED_ST_IDS.add(str(did))
+        _save_deleted_st_ids(DELETED_ST_IDS)
+
+    local_items = load_stock_trades()
+    if req and req.items:
+        local_items = _merge_st_lists(local_items, req.items)
+    if DELETED_ST_IDS:
+        local_items = [x for x in local_items if str(x.get("id")) not in DELETED_ST_IDS]
+    local_items = sort_stock_trades(local_items)
+    save_stock_trades(local_items)
+    pushed = await github_push_json_file(GITHUB_STOCK_TRADES_PATH, local_items, "chore(stock-trades): client sync push")
+    return {
+        "status": "success" if pushed else ("disabled" if not ST_SYNC_STATE["enabled"] else "error"),
+        "pushed": pushed,
+        "items": local_items,
+        "github_sync": ST_SYNC_STATE,
+    }
+
+
+@stock_account_router.get("/export-excel")
+async def export_stock_trades_excel(year: Optional[str] = Query(default=None)):
+    if not HAS_OPENPYXL:
+        raise HTTPException(status_code=500, detail="서버에 openpyxl 패키지가 설치되어 있지 않습니다.")
+    all_items = load_stock_trades()
+    summary = _aggregate_stock_trades(all_items, year_filter=year)
+    visible = [x for x in all_items if (not year or year == "ALL" or str(x.get("trade_date") or "").startswith(year))]
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "매매일지"
+    headers = ["매매일자", "계좌명", "구분", "종목명", "종목코드", "수량", "매수단가", "매도단가", "수수료·세금", "매도실현금액", "수익률(%)", "메모"]
+    ws.append(headers)
+    for it in sort_stock_trades(visible):
+        ws.append([
+            it.get("trade_date", ""),
+            it.get("account_name", ""),
+            it.get("trade_type", ""),
+            it.get("stock_name", ""),
+            it.get("stock_code", ""),
+            it.get("quantity", 0),
+            it.get("buy_price", 0),
+            it.get("sell_price", 0),
+            it.get("fee_tax", 0),
+            it.get("realized_amount", 0),
+            it.get("return_rate", 0),
+            it.get("notes", ""),
+        ])
+
+    for sheet_name, rows in [("주차별 집계", summary["weekly"]), ("월별 집계", summary["monthly"]), ("분기별 집계", summary["quarterly"])]:
+        w = wb.create_sheet(title=sheet_name)
+        w.append(["기간", "매도건수", "수익건수", "총 매도실현금액(KRW)"])
+        for r in rows:
+            w.append([r["label"], r["count"], r["win_count"], r["realized_amount"]])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    tag = year if (year and year != "ALL") else "ALL"
+    filename = f"Stock_Trades_{tag}_{datetime.now(KST).strftime('%Y%m%d')}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+async def _startup_sync_stock_trades():
+    try:
+        local_items = load_stock_trades()
+        if ST_SYNC_STATE["enabled"]:
+            remote_items, _ = await github_pull_json_file(GITHUB_STOCK_TRADES_PATH)
+            if isinstance(remote_items, list):
+                merged = _merge_st_lists(local_items, remote_items)
+                if DELETED_ST_IDS:
+                    merged = [x for x in merged if str(x.get("id")) not in DELETED_ST_IDS]
+                merged = sort_stock_trades(merged)
+                save_stock_trades(merged)
+                if len(merged) != len(remote_items):
+                    await github_push_json_file(GITHUB_STOCK_TRADES_PATH, merged, "chore(stock-trades): startup auto-sync push")
+    except Exception as e:
+        print(f"[Startup Warning - StockTrades]: {e}")
+
+
 app.include_router(trade_mlcc_router)
 app.include_router(purchase_cost_router)
 app.include_router(stock_router)
+app.include_router(stock_account_router)
 
 
 async def _startup_sync_trade_mlcc():
@@ -5533,6 +6035,7 @@ async def on_startup():
     _spawn_background_task(_startup_sync_trade_mlcc())
     _spawn_background_task(_startup_sync_stocks())
     _spawn_background_task(_startup_sync_purchase_costs())
+    _spawn_background_task(_startup_sync_stock_trades())
 
 
 if __name__ == "__main__":
