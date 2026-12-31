@@ -1,5 +1,25 @@
 [
   {
+    "id": "20261231092003924846",
+    "trade_date": "2026-12-31",
+    "stock_name": "영진약품",
+    "stock_code": "",
+    "account_name": "기본계좌",
+    "trade_type": "매수",
+    "quantity": 10.0,
+    "buy_price": 758.0,
+    "sell_price": 0.0,
+    "fee_tax": 0.0,
+    "buy_amount": 7580.0,
+    "sell_amount": 0.0,
+    "realized_amount": 0.0,
+    "is_realized_manual": false,
+    "return_rate": 0.0,
+    "notes": "",
+    "created_at": "2026-12-31 09:20:03",
+    "updated_at": "2026-12-31 09:20:03"
+  },
+  {
     "id": "20261231091938452213",
     "trade_date": "2026-12-31",
     "stock_name": "미투온",
