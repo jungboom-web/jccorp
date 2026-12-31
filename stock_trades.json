@@ -278,5 +278,25 @@
     "notes": "",
     "created_at": "2026-12-31 09:13:28",
     "updated_at": "2026-12-31 09:13:59"
+  },
+  {
+    "id": "20261231093621601862",
+    "trade_date": "2026-12-30",
+    "stock_name": "2026",
+    "stock_code": "",
+    "account_name": "기본계좌",
+    "trade_type": "매도",
+    "quantity": 1.0,
+    "buy_price": 0.0,
+    "sell_price": 0.0,
+    "fee_tax": 0.0,
+    "buy_amount": 0.0,
+    "sell_amount": 0.0,
+    "realized_amount": 44285123.0,
+    "is_realized_manual": true,
+    "return_rate": 0.0,
+    "notes": "",
+    "created_at": "2026-12-31 09:36:21",
+    "updated_at": "2026-12-31 09:36:21"
   }
 ]
