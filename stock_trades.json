@@ -8,15 +8,15 @@
     "trade_type": "매도",
     "quantity": 100.0,
     "buy_price": 11690.0,
-    "sell_price": 12650.0,
+    "sell_price": 0.0,
     "fee_tax": 0.0,
     "buy_amount": 1169000.0,
-    "sell_amount": 1265000.0,
-    "realized_amount": 96000.0,
+    "sell_amount": 0.0,
+    "realized_amount": -1169000.0,
     "is_realized_manual": false,
-    "return_rate": 8.21,
+    "return_rate": -100.0,
     "notes": "",
     "created_at": "2026-12-31 09:11:12",
-    "updated_at": "2026-12-31 09:11:47"
+    "updated_at": "2026-12-31 09:12:13"
   }
 ]
