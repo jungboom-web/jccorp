@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>무역 손익 정산 · MLCC 견적 · 추세추종 대시보드 (20261228-V3.38)</title>
+<title>무역 손익 정산 · MLCC 견적 · 추세추종 · 주식매매계좌관리 (20261231-V3.39)</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
@@ -1096,7 +1096,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   <div class="title-area">
     <img src="data:image/png;base64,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" alt="JC 로고" class="header-logo" />
     <span>무역 손익 정산 · MLCC 견적 · 추세추종 대시보드</span>
-    <span class="version-badge" id="appVersionDisplay">20261228-V3.38</span>
+    <span class="version-badge" id="appVersionDisplay">20261231-V3.39</span>
   </div>
   <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -1142,6 +1142,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   <button class="tab-btn" id="tabBtnPurchaseCost" onclick="openTab('purchaseCostTab', event)">매입원가관리</button>
   <button class="tab-btn" id="tabBtnMlcc" onclick="openTab('mlccTab', event)">MLCC 품목별·업체별 견적 관리</button>
   <button class="tab-btn" id="tabBtnStock" onclick="openTab('stockTab', event)">추세추종 (지정 10종목 · 주봉 채널 &amp; 주봉 6이평선)</button>
+  <button class="tab-btn" id="tabBtnStockAccount" onclick="openTab('stockAccountTab', event)">주식 매매 계좌 관리 (매매일지 · 실현손익)</button>
 </div>
 
 <!-- ==================== TAB 1: 무역 손익 정산기 ==================== -->
@@ -1762,10 +1763,155 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
     </div>
   </div>
 </div>
+
+<!-- ==================== TAB 4: 주식 매매 계좌 관리 (매매일지 · 주차별/월별/분기별 실현손익) ==================== -->
+<div id="stockAccountTab" class="tab-content">
+  <div class="section-title">
+    <span>💼 주식 매매 계좌 관리 · 매매일지 입력 및 연도별 매도실현금액 집계</span>
+    <span style="font-size:0.82rem; color:#38bdf8; font-weight:700;">매도실현금액 = (매도단가 - 매수단가) × 수량 - 수수료·세금</span>
+  </div>
+
+  <form id="stockTradeForm" onsubmit="return submitStockTrade(event);">
+    <div class="form-grid">
+      <label>매매일자
+        <input type="date" id="stTradeDate" value="{{ default_date }}" required />
+      </label>
+      <label>계좌명
+        <input type="text" id="stAccountName" value="기본계좌" placeholder="예: 키움증권 / 대신증권 / ISA" />
+      </label>
+      <label>매매구분
+        <select id="stTradeType" onchange="recalcStockTradeRealized()">
+          <option value="매도" selected>매도 (실현손익 집계)</option>
+          <option value="매수">매수 (기록용)</option>
+        </select>
+      </label>
+      <label>종목명
+        <input type="text" id="stStockName" placeholder="예: 삼성전자 / HLB" required />
+      </label>
+      <label>종목코드 (선택)
+        <input type="text" id="stStockCode" placeholder="예: 005930" />
+      </label>
+      <label>수량 (주)
+        <input type="number" step="any" id="stQuantity" class="num-input" placeholder="0" oninput="recalcStockTradeRealized()" required />
+      </label>
+      <label>매수단가 (원)
+        <input type="number" step="any" id="stBuyPrice" class="num-input" placeholder="0" oninput="recalcStockTradeRealized()" />
+      </label>
+      <label>매도단가 (원)
+        <input type="number" step="any" id="stSellPrice" class="num-input" placeholder="0" oninput="recalcStockTradeRealized()" />
+      </label>
+      <label>수수료·제세금 (원)
+        <input type="number" step="any" id="stFeeTax" class="num-input" value="0" placeholder="0" oninput="recalcStockTradeRealized()" />
+      </label>
+      <label>
+        <span class="label-row">
+          <span>매도실현금액 (원 · 직접수정 가능)</span>
+          <button type="button" class="mini-reset-btn" onclick="resetStockTradeRealizedAuto()">자동계산</button>
+        </span>
+        <input type="number" step="any" id="stRealizedAmount" class="num-input" placeholder="자동 계산" oninput="onStockTradeRealizedManual()" />
+      </label>
+      <label style="grid-column: span 2;">메모 (매매 근거 / 복기)
+        <input type="text" id="stNotes" placeholder="예: 주봉 상한선 돌파 후 분할 익절" />
+      </label>
+    </div>
+
+    <input type="hidden" id="editingStId" value="" />
+    <div class="btn-group">
+      <button type="submit" class="primary-btn" id="stSubmitBtn">매매일지 저장</button>
+      <button type="button" id="stCancelEditBtn" onclick="resetStockTradeForm()" style="display:none; padding:12px 20px; background:#64748b; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:700; font-size:0.95rem;">수정 취소</button>
+    </div>
+  </form>
+
+  <div id="stStatusBanner" class="status-banner" style="margin-top:14px;"></div>
+
+  <div class="result-cards" style="margin-top:18px; margin-bottom:20px;">
+    <div class="card" id="stAnnualTotalCard">
+      <div class="title" id="stAnnualTotalTitle">선택 연도 총 매도실현금액</div>
+      <div class="val" id="stAnnualTotalVal">0 원</div>
+    </div>
+    <div class="card">
+      <div class="title">매도 실현 건수</div>
+      <div class="val" id="stSellCountVal" style="color:#38bdf8;">0건</div>
+    </div>
+    <div class="card">
+      <div class="title">수익 실현 건수 / 승률</div>
+      <div class="val" id="stWinRateVal" style="color:#fbbf24;">0건 (0.0%)</div>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <label style="flex-direction:row; align-items:center; gap:8px;">
+        <span>조회 연도:</span>
+        <select id="stYearFilter" onchange="loadStockTrades(false)" style="min-width:140px; font-weight:700;">
+          <option value="ALL">전체 연도</option>
+        </select>
+      </label>
+      <div class="scan-category-tabs" style="margin-bottom:0;">
+        <button type="button" class="scan-cat-btn active" id="stAggBtnWeekly" onclick="switchStAggPeriod('weekly')">1) 주차별</button>
+        <button type="button" class="scan-cat-btn" id="stAggBtnMonthly" onclick="switchStAggPeriod('monthly')">2) 월별</button>
+        <button type="button" class="scan-cat-btn" id="stAggBtnQuarterly" onclick="switchStAggPeriod('quarterly')">3) 분기별</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button type="button" onclick="downloadStockTradesExcel()" style="padding:8px 14px; font-size:0.82rem; background:#15803d; color:#fff; border:1px solid #22c55e; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;">📥 엑셀 다운로드 (.xlsx)</button>
+      <button type="button" onclick="syncStockTradesBidirectional()" style="padding:8px 14px; font-size:0.82rem; background:#334155; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; cursor:pointer; font-weight:700; min-height:38px;">🔄 최신 동기화</button>
+    </div>
+  </div>
+
+  <div class="section-title" style="margin-top:16px;">
+    <span id="stAggSectionTitle">1) 주차별 총 매도실현금액 집계</span>
+  </div>
+  <div class="table-wrap" style="margin-bottom:24px;">
+    <table>
+      <thead>
+        <tr>
+          <th>기간 구분</th>
+          <th style="text-align:right;">매도 건수</th>
+          <th style="text-align:right;">수익 건수</th>
+          <th style="text-align:right;">총 매도실현금액 (KRW)</th>
+          <th style="width:28%; text-align:left;">비중 시각화</th>
+        </tr>
+      </thead>
+      <tbody id="stAggTableBody">
+        <tr><td colspan="5" style="text-align:center; padding:18px; color:#94a3b8;">매매일지를 입력하면 주차별·월별·분기별 매도실현금액이 자동 집계됩니다.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-title">
+    <span>등록된 주식 매매일지 내역</span>
+    <span id="stCountBadge" style="font-size:0.85rem; color:#38bdf8; font-weight:700;"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>매매일자</th>
+          <th>계좌명</th>
+          <th>구분</th>
+          <th>종목명 (코드)</th>
+          <th style="text-align:right;">수량</th>
+          <th style="text-align:right;">매수단가</th>
+          <th style="text-align:right;">매도단가</th>
+          <th style="text-align:right;">수수료·세금</th>
+          <th style="text-align:right;">매도실현금액</th>
+          <th style="text-align:right;">수익률</th>
+          <th style="text-align:left;">메모</th>
+          <th style="text-align:center;">관리</th>
+        </tr>
+      </thead>
+      <tbody id="stTableBody">
+        <tr><td colspan="12" style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역을 불러오는 중입니다...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 </div>
 
 <script>
-const APP_VERSION = "20261228-V3.38";
+const APP_VERSION = "20261231-V3.39";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
   'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -1890,7 +2036,7 @@ function openTab(tabId, evt) {
   if (btn) {
     btn.classList.add('active');
   } else {
-    const mapBtn = { tradeTab: 'tabBtnTrade', purchaseCostTab: 'tabBtnPurchaseCost', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock' };
+    const mapBtn = { tradeTab: 'tabBtnTrade', purchaseCostTab: 'tabBtnPurchaseCost', mlccTab: 'tabBtnMlcc', stockTab: 'tabBtnStock', stockAccountTab: 'tabBtnStockAccount' };
     const fallbackBtn = document.getElementById(mapBtn[tabId] || 'tabBtnTrade');
     if (fallbackBtn) fallbackBtn.classList.add('active');
   }
@@ -1900,6 +2046,8 @@ function openTab(tabId, evt) {
     loadSavedPurchaseCosts(true, false);
   } else if (tabId === 'mlccTab') {
     loadSavedQuotes(true, false);
+  } else if (tabId === 'stockAccountTab') {
+    loadStockTrades(true);
   } else if (tabId === 'stockTab') {
     requestAnimationFrame(() => {
       initStockTabIfNeeded();
@@ -7129,6 +7277,356 @@ async function handlePcExcelUploadFile(event) {
     alert('엑셀 파일 처리 중 오류가 발생했습니다: ' + (err?.message || err));
   }
 }
+
+// ==================== 주식 매매 계좌 관리(매매일지 · 주차별/월별/분기별 집계) JS ====================
+const ST_STORAGE_KEY = 'stock_trades_cache_v339';
+let stItemsCache = [];
+let stSummaryCache = { available_years: [], annual_total: 0, sell_count: 0, win_count: 0, win_rate: 0, weekly: [], monthly: [], quarterly: [] };
+let stCurrentAggPeriod = 'weekly';
+let stIsRealizedManual = false;
+
+function showStBanner(msg, color = '#38bdf8') {
+  const el = document.getElementById('stStatusBanner');
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.borderColor = color;
+  el.innerText = msg;
+}
+
+function recalcStockTradeRealized() {
+  if (stIsRealizedManual) return;
+  const tType = document.getElementById('stTradeType')?.value || '매도';
+  const qty = parseFloat(document.getElementById('stQuantity')?.value || '0') || 0;
+  const bp = parseFloat(document.getElementById('stBuyPrice')?.value || '0') || 0;
+  const sp = parseFloat(document.getElementById('stSellPrice')?.value || '0') || 0;
+  const fee = parseFloat(document.getElementById('stFeeTax')?.value || '0') || 0;
+  const out = document.getElementById('stRealizedAmount');
+  if (!out) return;
+  out.value = (tType === '매도') ? Math.round((sp - bp) * qty - fee) : 0;
+}
+
+function onStockTradeRealizedManual() { stIsRealizedManual = true; }
+function resetStockTradeRealizedAuto() { stIsRealizedManual = false; recalcStockTradeRealized(); }
+
+function resetStockTradeForm() {
+  const form = document.getElementById('stockTradeForm');
+  if (form) form.reset();
+  document.getElementById('editingStId').value = '';
+  document.getElementById('stTradeDate').value = getTodayLocalIso();
+  document.getElementById('stAccountName').value = '기본계좌';
+  document.getElementById('stFeeTax').value = '0';
+  document.getElementById('stSubmitBtn').innerText = '매매일지 저장';
+  document.getElementById('stCancelEditBtn').style.display = 'none';
+  stIsRealizedManual = false;
+}
+
+function computeLocalStSummary(items, yearFilter) {
+  const yearsSet = new Set();
+  items.forEach(it => {
+    const d = String(it.trade_date || '');
+    if (d.length >= 4) yearsSet.add(d.slice(0, 4));
+  });
+  const available_years = Array.from(yearsSet).sort().reverse();
+  const target = (yearFilter && yearFilter !== 'ALL')
+    ? items.filter(it => String(it.trade_date || '').startsWith(yearFilter))
+    : items;
+
+  const weeklyMap = new Map();
+  const monthlyMap = new Map();
+  const quarterlyMap = new Map();
+  let total = 0, sellCount = 0, winCount = 0;
+
+  function getIsoWeek(dateStr) {
+    const dt = new Date(dateStr + 'T00:00:00');
+    if (isNaN(dt.getTime())) return null;
+    const tmp = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+    const mon = new Date(dt);
+    mon.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    const fmt = d => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+    return {
+      key: `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`,
+      label: `${tmp.getUTCFullYear()}년 ${weekNo}주차 (${fmt(mon)}~${fmt(sun)})`
+    };
+  }
+
+  target.forEach(it => {
+    if (String(it.trade_type || '매도') !== '매도') return;
+    const dStr = String(it.trade_date || '');
+    const rAmt = Number(it.realized_amount || 0);
+    total += rAmt; sellCount += 1; if (rAmt > 0) winCount += 1;
+
+    const wk = getIsoWeek(dStr);
+    if (wk) {
+      if (!weeklyMap.has(wk.key)) weeklyMap.set(wk.key, { key: wk.key, label: wk.label, count: 0, win_count: 0, realized_amount: 0 });
+      const wObj = weeklyMap.get(wk.key);
+      wObj.count += 1; if (rAmt > 0) wObj.win_count += 1; wObj.realized_amount += rAmt;
+    }
+
+    if (dStr.length >= 7) {
+      const y = dStr.slice(0, 4), m = parseInt(dStr.slice(5, 7), 10);
+      const mKey = `${y}-${String(m).padStart(2, '0')}`;
+      if (!monthlyMap.has(mKey)) monthlyMap.set(mKey, { key: mKey, label: `${y}년 ${m}월`, count: 0, win_count: 0, realized_amount: 0 });
+      const mObj = monthlyMap.get(mKey);
+      mObj.count += 1; if (rAmt > 0) mObj.win_count += 1; mObj.realized_amount += rAmt;
+
+      const q = Math.floor((m - 1) / 3) + 1;
+      const qKey = `${y}-Q${q}`;
+      if (!quarterlyMap.has(qKey)) quarterlyMap.set(qKey, { key: qKey, label: `${y}년 ${q}분기`, count: 0, win_count: 0, realized_amount: 0 });
+      const qObj = quarterlyMap.get(qKey);
+      qObj.count += 1; if (rAmt > 0) qObj.win_count += 1; qObj.realized_amount += rAmt;
+    }
+  });
+
+  return {
+    available_years,
+    annual_total: Math.round(total),
+    sell_count: sellCount,
+    win_count: winCount,
+    win_rate: sellCount > 0 ? Number(((winCount / sellCount) * 100).toFixed(1)) : 0,
+    weekly: Array.from(weeklyMap.keys()).sort().map(k => weeklyMap.get(k)),
+    monthly: Array.from(monthlyMap.keys()).sort().map(k => monthlyMap.get(k)),
+    quarterly: Array.from(quarterlyMap.keys()).sort().map(k => quarterlyMap.get(k)),
+  };
+}
+
+function loadStLocalCache() {
+  try {
+    const raw = safeStorageGet(ST_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+
+function saveStLocalCache(items) {
+  safeStorageSet(ST_STORAGE_KEY, JSON.stringify(items || []));
+}
+
+async function loadStockTrades(pullRemote = true) {
+  const yearSel = document.getElementById('stYearFilter');
+  const selectedYear = yearSel ? (yearSel.value || 'ALL') : 'ALL';
+
+  if (isHttpOrigin()) {
+    try {
+      const res = await fetch(`/api/stock-trades?year=${encodeURIComponent(selectedYear)}&pull=${pullRemote ? 'true' : 'false'}&_=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        stItemsCache = Array.isArray(data.items) ? data.items : [];
+        stSummaryCache = data.summary || computeLocalStSummary(stItemsCache, selectedYear);
+        if (selectedYear === 'ALL') saveStLocalCache(stItemsCache);
+        renderStYearOptions(stSummaryCache.available_years, selectedYear);
+        renderStAll();
+        return;
+      }
+    } catch (e) {}
+  }
+
+  const localAll = loadStLocalCache();
+  stSummaryCache = computeLocalStSummary(localAll, selectedYear);
+  stItemsCache = (selectedYear && selectedYear !== 'ALL')
+    ? localAll.filter(x => String(x.trade_date || '').startsWith(selectedYear))
+    : localAll;
+  renderStYearOptions(stSummaryCache.available_years, selectedYear);
+  renderStAll();
+}
+
+function renderStYearOptions(years, current) {
+  const sel = document.getElementById('stYearFilter');
+  if (!sel) return;
+  const opts = ['<option value="ALL">전체 연도</option>'];
+  const list = Array.isArray(years) ? years : [];
+  list.forEach(y => { opts.push(`<option value="${escapeHtml(y)}">${escapeHtml(y)}년</option>`); });
+  sel.innerHTML = opts.join('');
+  if (current && (current === 'ALL' || list.includes(current))) sel.value = current;
+}
+
+function switchStAggPeriod(period) {
+  stCurrentAggPeriod = period;
+  ['weekly', 'monthly', 'quarterly'].forEach(p => {
+    const btn = document.getElementById(p === 'weekly' ? 'stAggBtnWeekly' : (p === 'monthly' ? 'stAggBtnMonthly' : 'stAggBtnQuarterly'));
+    if (btn) btn.classList.toggle('active', p === period);
+  });
+  const titleMap = {
+    weekly: '1) 주차별 총 매도실현금액 집계',
+    monthly: '2) 월별 총 매도실현금액 집계',
+    quarterly: '3) 분기별 총 매도실현금액 집계'
+  };
+  const titleEl = document.getElementById('stAggSectionTitle');
+  if (titleEl) titleEl.innerText = titleMap[period] || titleMap.weekly;
+  renderStAggTable();
+}
+
+function renderStAll() {
+  const yearVal = document.getElementById('stYearFilter')?.value || 'ALL';
+  const total = Number(stSummaryCache.annual_total || 0);
+  const totalTitle = document.getElementById('stAnnualTotalTitle');
+  if (totalTitle) totalTitle.innerText = yearVal === 'ALL' ? '전체 연도 총 매도실현금액' : `${yearVal}년 총 매도실현금액`;
+
+  const totalEl = document.getElementById('stAnnualTotalVal');
+  const cardEl = document.getElementById('stAnnualTotalCard');
+  if (totalEl) totalEl.innerText = `${total >= 0 ? '+' : ''}${Math.round(total).toLocaleString('ko-KR')} 원`;
+  if (cardEl) {
+    cardEl.classList.remove('profit-positive', 'profit-negative');
+    cardEl.classList.add(total >= 0 ? 'profit-positive' : 'profit-negative');
+  }
+  const scEl = document.getElementById('stSellCountVal');
+  if (scEl) scEl.innerText = `${stSummaryCache.sell_count || 0}건`;
+  const wrEl = document.getElementById('stWinRateVal');
+  if (wrEl) wrEl.innerText = `${stSummaryCache.win_count || 0}건 (${stSummaryCache.win_rate || 0}%)`;
+
+  renderStAggTable();
+  renderStItemsTable();
+}
+
+function renderStAggTable() {
+  const tbody = document.getElementById('stAggTableBody');
+  if (!tbody) return;
+  const rows = stSummaryCache[stCurrentAggPeriod] || [];
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:#94a3b8;">집계할 매도 실현 내역이 없습니다.</td></tr>';
+    return;
+  }
+  const maxAbs = Math.max(...rows.map(r => Math.abs(Number(r.realized_amount || 0))), 1);
+  tbody.innerHTML = rows.map(r => {
+    const amt = Math.round(Number(r.realized_amount || 0));
+    const pct = Math.min(100, Math.round((Math.abs(amt) / maxAbs) * 100));
+    const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+    const barColor = amt >= 0 ? '#ef4444' : '#3b82f6';
+    return `<tr>
+      <td style="text-align:left; font-weight:700;">${escapeHtml(r.label)}</td>
+      <td>${r.count}건</td>
+      <td>${r.win_count}건</td>
+      <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')} 원</td>
+      <td style="text-align:left;">
+        <div style="background:#1e293b; border-radius:6px; height:10px; width:100%; overflow:hidden;">
+          <div style="background:${barColor}; height:100%; width:${pct}%; border-radius:6px;"></div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderStItemsTable() {
+  const tbody = document.getElementById('stTableBody');
+  const badge = document.getElementById('stCountBadge');
+  if (badge) badge.innerText = `총 ${stItemsCache.length}건`;
+  if (!tbody) return;
+  if (!stItemsCache.length) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:20px; color:#94a3b8;">등록된 매매일지 내역이 없습니다.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = stItemsCache.map(it => {
+    const amt = Math.round(Number(it.realized_amount || 0));
+    const ret = Number(it.return_rate || 0);
+    const cls = amt > 0 ? 'up' : (amt < 0 ? 'down' : '');
+    return `<tr>
+      <td>${escapeHtml(it.trade_date)}</td>
+      <td>${escapeHtml(it.account_name || '기본계좌')}</td>
+      <td><span class="tag-currency">${escapeHtml(it.trade_type || '매도')}</span></td>
+      <td style="font-weight:700;">${escapeHtml(it.stock_name)}${it.stock_code ? ` <span style="color:#94a3b8; font-size:0.78rem;">(${escapeHtml(it.stock_code)})</span>` : ''}</td>
+      <td>${Number(it.quantity || 0).toLocaleString('ko-KR')}</td>
+      <td>${Number(it.buy_price || 0).toLocaleString('ko-KR')}</td>
+      <td>${Number(it.sell_price || 0).toLocaleString('ko-KR')}</td>
+      <td>${Number(it.fee_tax || 0).toLocaleString('ko-KR')}</td>
+      <td class="${cls}" style="font-weight:800;">${amt > 0 ? '+' : ''}${amt.toLocaleString('ko-KR')}</td>
+      <td class="${cls}">${it.trade_type === '매도' ? `${ret > 0 ? '+' : ''}${ret.toFixed(2)}%` : '-'}</td>
+      <td style="text-align:left; font-size:0.82rem; color:#cbd5e1;">${escapeHtml(it.notes || '')}</td>
+      <td style="text-align:center; white-space:nowrap;">
+        <button type="button" onclick="editStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer;">수정</button>
+        <button type="button" onclick="deleteStockTrade('${escapeHtml(it.id)}')" style="padding:4px 8px; font-size:0.76rem; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer;">삭제</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function submitStockTrade(evt) {
+  evt.preventDefault();
+  const editId = document.getElementById('editingStId').value.trim();
+  const realizedRaw = document.getElementById('stRealizedAmount').value;
+  const payload = {
+    trade_date: document.getElementById('stTradeDate').value,
+    account_name: document.getElementById('stAccountName').value.trim() || '기본계좌',
+    trade_type: document.getElementById('stTradeType').value,
+    stock_name: document.getElementById('stStockName').value.trim(),
+    stock_code: document.getElementById('stStockCode').value.trim(),
+    quantity: parseFloat(document.getElementById('stQuantity').value || '0') || 0,
+    buy_price: parseFloat(document.getElementById('stBuyPrice').value || '0') || 0,
+    sell_price: parseFloat(document.getElementById('stSellPrice').value || '0') || 0,
+    fee_tax: parseFloat(document.getElementById('stFeeTax').value || '0') || 0,
+    realized_amount: realizedRaw !== '' ? parseFloat(realizedRaw) : null,
+    is_realized_manual: stIsRealizedManual,
+    notes: document.getElementById('stNotes').value.trim(),
+  };
+  if (!payload.stock_name) return false;
+
+  if (isHttpOrigin()) {
+    try {
+      const url = editId ? `/api/stock-trades/${encodeURIComponent(editId)}` : '/api/stock-trades';
+      const method = editId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showStBanner(editId ? '매매일지가 수정되었습니다.' : '매매일지가 저장되었습니다.', '#4ade80');
+        resetStockTradeForm();
+        await loadStockTrades(false);
+        return false;
+      }
+    } catch (e) {}
+  }
+  showStBanner('서버 저장에 실패하여 로컬에만 임시 반영됩니다.', '#fbbf24');
+  return false;
+}
+
+function editStockTrade(id) {
+  const it = stItemsCache.find(x => String(x.id) === String(id));
+  if (!it) return;
+  document.getElementById('editingStId').value = it.id;
+  document.getElementById('stTradeDate').value = it.trade_date || getTodayLocalIso();
+  document.getElementById('stAccountName').value = it.account_name || '기본계좌';
+  document.getElementById('stTradeType').value = it.trade_type || '매도';
+  document.getElementById('stStockName').value = it.stock_name || '';
+  document.getElementById('stStockCode').value = it.stock_code || '';
+  document.getElementById('stQuantity').value = it.quantity ?? 0;
+  document.getElementById('stBuyPrice').value = it.buy_price ?? 0;
+  document.getElementById('stSellPrice').value = it.sell_price ?? 0;
+  document.getElementById('stFeeTax').value = it.fee_tax ?? 0;
+  document.getElementById('stRealizedAmount').value = it.realized_amount ?? 0;
+  document.getElementById('stNotes').value = it.notes || '';
+  stIsRealizedManual = Boolean(it.is_realized_manual);
+  document.getElementById('stSubmitBtn').innerText = '매매일지 수정 저장';
+  document.getElementById('stCancelEditBtn').style.display = 'inline-block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function deleteStockTrade(id) {
+  if (!confirm('이 매매일지 내역을 삭제하시겠습니까?')) return;
+  if (isHttpOrigin()) {
+    const res = await fetch(`/api/stock-trades/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+      showStBanner('매매일지가 삭제되었습니다.', '#f87171');
+      await loadStockTrades(false);
+    }
+  }
+}
+
+async function syncStockTradesBidirectional() {
+  showStBanner('PC·모바일 매매일지 최신 동기화 중...', '#38bdf8');
+  await loadStockTrades(true);
+  showStBanner('매매일지 동기화가 완료되었습니다.', '#4ade80');
+}
+
+function downloadStockTradesExcel() {
+  const yearVal = document.getElementById('stYearFilter')?.value || 'ALL';
+  window.location.href = `/api/stock-trades/export-excel?year=${encodeURIComponent(yearVal)}`;
+}
+
 </script>
 </body>
 </html>
