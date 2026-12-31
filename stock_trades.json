@@ -1,5 +1,25 @@
 [
   {
+    "id": "20261231091910525772",
+    "trade_date": "2026-12-31",
+    "stock_name": "대화제약",
+    "stock_code": "",
+    "account_name": "기본계좌",
+    "trade_type": "매수",
+    "quantity": 110.0,
+    "buy_price": 9410.0,
+    "sell_price": 0.0,
+    "fee_tax": 0.0,
+    "buy_amount": 1035100.0,
+    "sell_amount": 0.0,
+    "realized_amount": 0.0,
+    "is_realized_manual": false,
+    "return_rate": 0.0,
+    "notes": "",
+    "created_at": "2026-12-31 09:19:10",
+    "updated_at": "2026-12-31 09:19:10"
+  },
+  {
     "id": "20261231091843786825",
     "trade_date": "2026-12-31",
     "stock_name": "삼성E&A",
