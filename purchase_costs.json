@@ -36,5 +36,24 @@
     "created_seq": 1,
     "created_at": "2026-12-23 15:14:50",
     "updated_at": "2026-12-23 15:14:50"
+  },
+  {
+    "id": "pc_1798842624029_96g3j",
+    "part_name": "GRM31CR61A107MEA8L",
+    "receipt_date": "2024-12-11",
+    "vendor": "삼우에레코",
+    "cost_currency": "JPY",
+    "cost_amount": 8.35,
+    "cost_formatted": "8.350",
+    "cost_krw": "68.16",
+    "cost_krw_raw": 68.16,
+    "is_krw_manual": false,
+    "applied_fx_rate": 8.162412,
+    "reel_unit": "2000",
+    "lead_time": "20",
+    "notes": "",
+    "created_seq": 3,
+    "created_at": "2027-01-02 07:30:24",
+    "updated_at": "2027-01-02 07:30:24"
   }
 ]
