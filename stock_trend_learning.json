@@ -2,13 +2,13 @@
   "version": "3.0",
   "global_params": {
     "lookback_weeks": 37,
-    "upper_mult": 1.0149,
-    "lower_mult": 1.06,
+    "upper_mult": 1.0166,
+    "lower_mult": 1.0605,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 115,
-    "updated_at": "2027-01-02 14:20:15"
+    "feedback_count": 116,
+    "updated_at": "2027-01-02 14:22:48"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,10 +20,10 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 61,
+      "count": 62,
       "lookback_weeks": 32,
-      "upper_mult": 1.0049,
-      "lower_mult": 1.0484,
+      "upper_mult": 1.0073,
+      "lower_mult": 1.0492,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -38,10 +38,10 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 31,
+      "count": 32,
       "lookback_weeks": 41,
-      "upper_mult": 1.0097,
-      "lower_mult": 1.0952,
+      "upper_mult": 1.0141,
+      "lower_mult": 1.0953,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -181,13 +181,41 @@
       "symbol": "029460.KS",
       "name": "케이씨",
       "sector": "코스피",
-      "lookback_weeks": 38,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "lookback_weeks": 39,
+      "upper_mult": 1.0975,
+      "lower_mult": 1.065,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 3,
-      "updated_at": "2026-12-30 17:38:17"
+      "feedback_count": 4,
+      "updated_at": "2027-01-02 14:22:48",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 39,
+            "date": "2026-04-30",
+            "price": 43000
+          },
+          {
+            "idx": 70,
+            "date": "2026-12-04",
+            "price": 58000
+          }
+        ],
+        "upper_res": null,
+        "lower_trend": [
+          {
+            "idx": 52,
+            "date": "2026-07-31",
+            "price": 23600
+          },
+          {
+            "idx": 66,
+            "date": "2026-11-06",
+            "price": 31300
+          }
+        ],
+        "lower_sup": null
+      }
     },
     "028300.KQ": {
       "symbol": "028300.KQ",
@@ -2447,6 +2475,47 @@
           "date": "2026-06-26"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-02 14:22:48",
+      "symbol": "029460.KS",
+      "name": "케이씨",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 40,
+      "upper_mult": 1.15,
+      "lower_mult": 1.1,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "수동 작도 추세선 기반 학습 (상단 2점, 하단 2점)",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 39,
+            "date": "2026-04-30",
+            "price": 43000
+          },
+          {
+            "idx": 70,
+            "date": "2026-12-04",
+            "price": 58000
+          }
+        ],
+        "upper_res": null,
+        "lower_trend": [
+          {
+            "idx": 52,
+            "date": "2026-07-31",
+            "price": 23600
+          },
+          {
+            "idx": 66,
+            "date": "2026-11-06",
+            "price": 31300
+          }
+        ],
+        "lower_sup": null
+      }
     }
   ],
   "breakout_indicator_memory": {
@@ -3394,18 +3463,34 @@
           "obv_slope_5_pct": 5.86,
           "obv_zscore_20": 1.43
         }
+      },
+      {
+        "dedup_key": "029460.KS_2027-01-02_channel_learning",
+        "symbol": "029460.KS",
+        "name": "케이씨",
+        "timestamp": "2027-01-02 14:22:48",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.482,
+          "vol_surge_ratio": 1.032,
+          "stoch_k": 70.81,
+          "stoch_d": 71.47,
+          "stoch_spread": -0.66,
+          "obv_slope_5_pct": 2.31,
+          "obv_zscore_20": 1.25
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.71,
-      "vol_surge_ratio": 0.965,
-      "stoch_k": 52.149,
-      "stoch_d": 44.538,
-      "stoch_spread": 7.611,
-      "obv_slope_5_pct": 3.557,
-      "obv_zscore_20": 0.654
+      "vol_ratio_5": 0.706,
+      "vol_surge_ratio": 0.966,
+      "stoch_k": 52.46,
+      "stoch_d": 44.987,
+      "stoch_spread": 7.473,
+      "obv_slope_5_pct": 3.536,
+      "obv_zscore_20": 0.664
     },
-    "sample_count": 59,
-    "updated_at": "2027-01-02 14:20:15"
+    "sample_count": 60,
+    "updated_at": "2027-01-02 14:22:48"
   }
 }
