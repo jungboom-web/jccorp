@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>jccorp 대시보드 (20270102-V3.45)</title>
+<title>jccorp 대시보드 (20270102-V3.46)</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root {
@@ -1089,6 +1089,68 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   .focus10-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .weekly-breakout-tooltip { width: 242px; font-size: 0.71rem; }
 }
+
+/* ==================== V3.46 주봉 추세선 직접 작도 툴바 ==================== */
+.trend-draw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+.trend-draw-btn {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+  min-height: 28px;
+  transition: all 0.14s ease;
+}
+.trend-draw-btn:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+.trend-draw-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+}
+.trend-draw-btn.btn-upper.active {
+  background: #991b1b;
+  border-color: #f87171;
+  color: #fff;
+}
+.trend-draw-btn.btn-lower.active {
+  background: #166534;
+  border-color: #4ade80;
+  color: #fff;
+}
+.trend-draw-btn.btn-learn {
+  background: #059669;
+  border-color: #34d399;
+  color: #fff;
+}
+.trend-draw-btn.btn-learn:hover {
+  background: #047857;
+  color: #fff;
+}
+.trend-draw-status {
+  width: 100%;
+  font-size: 0.72rem;
+  color: #93c5fd;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
 </style>
 </head>
 <body>
@@ -1097,7 +1159,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
   <div class="title-area">
     <img src="data:image/png;base64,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" alt="JC 로고" class="header-logo" />
     <span>jccorp 대시보드</span>
-    <span class="version-badge" id="appVersionDisplay">20270102-V3.45</span>
+    <span class="version-badge" id="appVersionDisplay">20270102-V3.46</span>
   </div>
   <span class="badge">서울 외환시장<br>기준가 적용</span>
 </h1>
@@ -1642,6 +1704,17 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
           <span style="font-size:0.72rem; color:#94a3b8;">마커 호버 시 4대 지표 상세 툴팁 · 클릭 시 피벗 보정</span>
         </div>
         <div class="chart-panel-sub" id="chartHoverReadout">캔들·상단돌파(▲)·하단반등(●)에 마우스를 올리면 주봉 가격과 4대 지표 예측 확률을 표시합니다.</div>
+                <div class="trend-draw-toolbar" id="trendDrawToolbar">
+          <button type="button" class="trend-draw-btn active" id="btnDrawModeView" onclick="setTrendDrawMode('view')">🖱️ 조회/호버</button>
+          <button type="button" class="trend-draw-btn btn-upper" id="btnDrawModeUpperTrend" onclick="setTrendDrawMode('upper_trend')">📈 상단 추세선 (2점+)</button>
+          <button type="button" class="trend-draw-btn btn-upper" id="btnDrawModeUpperRes" onclick="setTrendDrawMode('upper_res')">━━ 최고상단 저항선</button>
+          <button type="button" class="trend-draw-btn btn-lower" id="btnDrawModeLowerTrend" onclick="setTrendDrawMode('lower_trend')">📉 하단 추세선 (2점+)</button>
+          <button type="button" class="trend-draw-btn btn-lower" id="btnDrawModeLowerSup" onclick="setTrendDrawMode('lower_sup')">━━ 최저하단 지지선</button>
+          <button type="button" class="trend-draw-btn" onclick="undoLastCustomTrendAction()">↩️ 되돌리기</button>
+          <button type="button" class="trend-draw-btn" onclick="clearCustomTrendLines()">🗑️ 선 지우기</button>
+          <button type="button" class="trend-draw-btn btn-learn" onclick="applyCustomLinesToLearning()">🧠 그린 선으로 학습 저장</button>
+          <div class="trend-draw-status" id="trendDrawStatusText">조회 모드: 캔들에 마우스를 올리면 4대 지표 상세 툴팁을 볼 수 있습니다.</div>
+        </div>
         <div class="chart-canvas-wrap" id="weeklyTrendCanvasWrap">
           <canvas id="weeklyTrendCanvas"></canvas>
           <div id="weeklyBreakoutTooltip" class="weekly-breakout-tooltip" aria-hidden="true"></div>
@@ -1936,7 +2009,7 @@ th { background: #0f172a; font-weight: 700; color: var(--text-sub); }
 </div>
 
 <script>
-const APP_VERSION = "20270102-V3.45";
+const APP_VERSION = "20270102-V3.46";
 const QUOTES_STORAGE_KEY = 'mlcc_quotes_cache_v25';
 const LEGACY_KEYS = [
   'mlcc_quotes_cache_v24', 'mlcc_quotes_cache_v23', 'mlcc_quotes_cache_v22',
@@ -5692,6 +5765,15 @@ async function analyzeSelectedStock(queryOverride = null, overrides = null) {
     hideWeeklyBreakoutTooltip();
 
     currentStockDetail = data;
+    if (data?.stock?.symbol && data?.learning_state?.symbol?.custom_lines) {
+      const cl = data.learning_state.symbol.custom_lines;
+      customTrendLinesBySymbol[data.stock.symbol] = {
+        upper_trend: Array.isArray(cl.upper_trend) ? cl.upper_trend : [],
+        upper_res: cl.upper_res || null,
+        lower_trend: Array.isArray(cl.lower_trend) ? cl.lower_trend : [],
+        lower_sup: cl.lower_sup || null
+      };
+    }
     if (data.daily && data.stock?.symbol) {
       focus10ScanMap.set(data.stock.symbol, {
         ...data.daily,
@@ -5907,6 +5989,7 @@ async function commitChannelLearning() {
     lower_mult: Number(document.getElementById('rngLowerMult').value),
     slope_bias: Number(document.getElementById('rngSlopeBias').value),
     anchor_shift_pct: Number(document.getElementById('rngAnchorShift').value),
+    custom_lines: getOrCreateCustomLines(stInfo.symbol),
     note: document.getElementById('learningNoteInput').value.trim()
   };
 
@@ -6202,6 +6285,299 @@ function drawMaCanvasLegend(ctx, pad) {
   ctx.restore();
 }
 
+
+// ==================== V3.46 주봉 추세선 직접 그리기 & 추세학습 엔진 ====================
+let trendDrawMode = 'view'; // 'view' | 'upper_trend' | 'upper_res' | 'lower_trend' | 'lower_sup'
+let customTrendLinesBySymbol = {};
+let trendDrawMeta = { minY: 0, maxY: 1, pad: { top: 28, right: 16, bottom: 30, left: 66 }, w: 600, h: 410 };
+let trendDrawActionStack = [];
+
+function getActiveSymbolKey() {
+  return currentStockDetail?.stock?.symbol || '';
+}
+
+function getOrCreateCustomLines(sym) {
+  if (!sym) return { upper_trend: [], upper_res: null, lower_trend: [], lower_sup: null };
+  if (!customTrendLinesBySymbol[sym]) {
+    customTrendLinesBySymbol[sym] = { upper_trend: [], upper_res: null, lower_trend: [], lower_sup: null };
+  }
+  return customTrendLinesBySymbol[sym];
+}
+
+function setTrendDrawMode(mode) {
+  trendDrawMode = mode || 'view';
+  const map = {
+    view: 'btnDrawModeView',
+    upper_trend: 'btnDrawModeUpperTrend',
+    upper_res: 'btnDrawModeUpperRes',
+    lower_trend: 'btnDrawModeLowerTrend',
+    lower_sup: 'btnDrawModeLowerSup'
+  };
+  Object.values(map).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  const activeEl = document.getElementById(map[trendDrawMode] || 'btnDrawModeView');
+  if (activeEl) activeEl.classList.add('active');
+
+  const statusMap = {
+    view: '조회 모드: 캔들에 마우스를 올리면 4대 지표 상세 툴팁을 볼 수 있습니다.',
+    upper_trend: '📈 상단 추세선 모드: 주봉 고점 2곳 이상을 순서대로 클릭해 연결하세요 (우측 자동 연장).',
+    upper_res: '━━ 최고상단 저항선 모드: 저항선으로 설정할 가격 위치를 클릭하세요 (수평 직선).',
+    lower_trend: '📉 하단 추세선 모드: 주봉 저점 2곳 이상을 순서대로 클릭해 연결하세요 (우측 자동 연장).',
+    lower_sup: '━━ 최저하단 지지선 모드: 지지선으로 설정할 가격 위치를 클릭하세요 (수평 직선).'
+  };
+  const stEl = document.getElementById('trendDrawStatusText');
+  if (stEl) stEl.innerText = statusMap[trendDrawMode] || statusMap.view;
+
+  const c1 = document.getElementById('weeklyTrendCanvas');
+  if (c1) c1.style.cursor = trendDrawMode === 'view' ? 'crosshair' : 'cell';
+}
+
+function undoLastCustomTrendAction() {
+  const sym = getActiveSymbolKey();
+  if (!sym) return;
+  const lines = getOrCreateCustomLines(sym);
+  const last = trendDrawActionStack.pop();
+  if (!last || last.sym !== sym) {
+    if (lines.upper_trend.length > 0) lines.upper_trend.pop();
+    else if (lines.lower_trend.length > 0) lines.lower_trend.pop();
+  } else if (last.type === 'upper_trend') {
+    lines.upper_trend.pop();
+  } else if (last.type === 'lower_trend') {
+    lines.lower_trend.pop();
+  } else if (last.type === 'upper_res') {
+    lines.upper_res = last.prev ?? null;
+  } else if (last.type === 'lower_sup') {
+    lines.lower_sup = last.prev ?? null;
+  }
+  renderWeeklyDualCharts();
+}
+
+function clearCustomTrendLines() {
+  const sym = getActiveSymbolKey();
+  if (!sym) return;
+  customTrendLinesBySymbol[sym] = { upper_trend: [], upper_res: null, lower_trend: [], lower_sup: null };
+  trendDrawActionStack = trendDrawActionStack.filter(a => a.sym !== sym);
+  const stEl = document.getElementById('trendDrawStatusText');
+  if (stEl) stEl.innerText = '직접 그린 추세선과 저항·지지선을 모두 지웠습니다.';
+  renderWeeklyDualCharts();
+}
+
+function _fitLinearTrendPoints(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return null;
+  const sorted = [...pts].sort((a, b) => a.idx - b.idx);
+  const n = sorted.length;
+  if (n === 2) {
+    const dx = sorted[1].idx - sorted[0].idx;
+    const slope = dx !== 0 ? (sorted[1].price - sorted[0].price) / dx : 0;
+    const intercept = sorted[0].price - slope * sorted[0].idx;
+    return { slope, intercept, startIdx: sorted[0].idx };
+  }
+  const mx = sorted.reduce((s, p) => s + p.idx, 0) / n;
+  const my = sorted.reduce((s, p) => s + p.price, 0) / n;
+  let num = 0, den = 0;
+  for (const p of sorted) {
+    num += (p.idx - mx) * (p.price - my);
+    den += (p.idx - mx) * (p.idx - mx);
+  }
+  const slope = den > 0 ? num / den : 0;
+  const intercept = my - slope * mx;
+  return { slope, intercept, startIdx: sorted[0].idx };
+}
+
+function drawCustomTrendLinesOnCanvas(ctx, w, h, candles, yOf, hitBoxes, pad) {
+  const sym = getActiveSymbolKey();
+  if (!sym || !hitBoxes || !hitBoxes.length) return;
+  const lines = getOrCreateCustomLines(sym);
+  const lastIdx = candles.length - 1;
+  const xOfIdx = (idx) => {
+    const clamped = Math.max(0, Math.min(hitBoxes.length - 1, idx));
+    return hitBoxes[clamped].x;
+  };
+
+  ctx.save();
+  // 1) 상단 추세선 (2점+)
+  if (lines.upper_trend && lines.upper_trend.length > 0) {
+    if (lines.upper_trend.length >= 2) {
+      const fit = _fitLinearTrendPoints(lines.upper_trend);
+      if (fit) {
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(xOfIdx(fit.startIdx), yOf(fit.intercept + fit.slope * fit.startIdx));
+        ctx.lineTo(xOfIdx(lastIdx), yOf(fit.intercept + fit.slope * lastIdx));
+        ctx.stroke();
+      }
+    }
+    lines.upper_trend.forEach(p => {
+      const px = xOfIdx(p.idx), py = yOf(p.price);
+      ctx.fillStyle = '#f43f5e';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+
+  // 2) 최고상단 저항직선 (수평)
+  if (lines.upper_res && isFinite(lines.upper_res.price)) {
+    const ry = yOf(lines.upper_res.price);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.9;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, ry);
+    ctx.lineTo(w - pad.right, ry);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(`저항 ${Math.round(lines.upper_res.price).toLocaleString('ko-KR')}`, pad.left + 6, Math.max(pad.top + 11, ry - 4));
+  }
+
+  // 3) 하단 추세선 (2점+)
+  if (lines.lower_trend && lines.lower_trend.length > 0) {
+    if (lines.lower_trend.length >= 2) {
+      const fit = _fitLinearTrendPoints(lines.lower_trend);
+      if (fit) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(xOfIdx(fit.startIdx), yOf(fit.intercept + fit.slope * fit.startIdx));
+        ctx.lineTo(xOfIdx(lastIdx), yOf(fit.intercept + fit.slope * lastIdx));
+        ctx.stroke();
+      }
+    }
+    lines.lower_trend.forEach(p => {
+      const px = xOfIdx(p.idx), py = yOf(p.price);
+      ctx.fillStyle = '#10b981';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+
+  // 4) 최저하단 지지선 (수평)
+  if (lines.lower_sup && isFinite(lines.lower_sup.price)) {
+    const sy = yOf(lines.lower_sup.price);
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 1.9;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, sy);
+    ctx.lineTo(w - pad.right, sy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#22c55e';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(`지지 ${Math.round(lines.lower_sup.price).toLocaleString('ko-KR')}`, pad.left + 6, Math.min(h - pad.bottom - 4, sy + 12));
+  }
+  ctx.restore();
+}
+
+function handleCustomTrendCanvasClick(mx, my) {
+  const sym = getActiveSymbolKey();
+  const weekly = currentStockDetail?.weekly;
+  if (!sym || !weekly || !weeklyChartHitBoxes.length) return false;
+  if (trendDrawMode === 'view') return false;
+
+  const { minY, maxY, pad, h } = trendDrawMeta;
+  const plotH = Math.max(1, h - pad.top - pad.bottom);
+  const priceRaw = maxY - ((my - pad.top) / plotH) * (maxY - minY);
+  const hit = weeklyChartHitBoxes.reduce((best, b) => (
+    !best || Math.abs(mx - b.x) < Math.abs(mx - best.x) ? b : best
+  ), null);
+  if (!hit) return true;
+
+  const lines = getOrCreateCustomLines(sym);
+  if (trendDrawMode === 'upper_trend') {
+    const p = Math.round(Math.abs(my - hit.yHigh) < 16 ? hit.candle.high : priceRaw);
+    lines.upper_trend.push({ idx: hit.idx, date: hit.candle.date, price: p });
+    trendDrawActionStack.push({ sym, type: 'upper_trend' });
+    document.getElementById('trendDrawStatusText').innerText = `상단 추세선 포인트 ${lines.upper_trend.length}개 지정됨 (2개 이상 연결 완료 시 자동 연장).`;
+  } else if (trendDrawMode === 'lower_trend') {
+    const p = Math.round(Math.abs(my - hit.yLow) < 16 ? hit.candle.low : priceRaw);
+    lines.lower_trend.push({ idx: hit.idx, date: hit.candle.date, price: p });
+    trendDrawActionStack.push({ sym, type: 'lower_trend' });
+    document.getElementById('trendDrawStatusText').innerText = `하단 추세선 포인트 ${lines.lower_trend.length}개 지정됨 (2개 이상 연결 완료 시 자동 연장).`;
+  } else if (trendDrawMode === 'upper_res') {
+    const prev = lines.upper_res;
+    const p = Math.round(Math.abs(my - hit.yHigh) < 14 ? hit.candle.high : priceRaw);
+    lines.upper_res = { price: p, date: hit.candle.date };
+    trendDrawActionStack.push({ sym, type: 'upper_res', prev });
+    document.getElementById('trendDrawStatusText').innerText = `최고상단 저항직선 설정: ${p.toLocaleString('ko-KR')}원`;
+  } else if (trendDrawMode === 'lower_sup') {
+    const prev = lines.lower_sup;
+    const p = Math.round(Math.abs(my - hit.yLow) < 14 ? hit.candle.low : priceRaw);
+    lines.lower_sup = { price: p, date: hit.candle.date };
+    trendDrawActionStack.push({ sym, type: 'lower_sup', prev });
+    document.getElementById('trendDrawStatusText').innerText = `최저하단 지지선 설정: ${p.toLocaleString('ko-KR')}원`;
+  }
+  renderWeeklyDualCharts();
+  return true;
+}
+
+async function applyCustomLinesToLearning() {
+  const sym = getActiveSymbolKey();
+  const weekly = currentStockDetail?.weekly;
+  if (!sym || !weekly) {
+    alert('먼저 분석할 종목을 선택해 주세요.');
+    return;
+  }
+  const lines = getOrCreateCustomLines(sym);
+  const hasAny = (lines.upper_trend.length >= 2) || (lines.lower_trend.length >= 2) || lines.upper_res || lines.lower_sup;
+  if (!hasAny) {
+    alert('먼저 주봉 추세그래프에서 상단/하단 추세선(2점 이상) 또는 저항/지지선을 직접 그려주세요.');
+    return;
+  }
+  const lastIdx = weekly.candles.length - 1;
+  const midNow = Number(weekly.mid_line?.[lastIdx] || weekly.candles[lastIdx].close);
+  const upperNow = Number(weekly.upper_line?.[lastIdx] || midNow * 1.1);
+  const lowerNow = Number(weekly.lower_line?.[lastIdx] || midNow * 0.9);
+  const curUM = Math.max(0.1, Number(document.getElementById('rngUpperMult').value || 1.0));
+  const curLM = Math.max(0.1, Number(document.getElementById('rngLowerMult').value || 1.0));
+  const baseUSpread = Math.max(1, (upperNow - midNow) / curUM);
+  const baseLSpread = Math.max(1, (midNow - lowerNow) / curLM);
+
+  let targetUpper = null;
+  let targetLower = null;
+  const uFit = _fitLinearTrendPoints(lines.upper_trend);
+  const lFit = _fitLinearTrendPoints(lines.lower_trend);
+  if (uFit) targetUpper = uFit.intercept + uFit.slope * lastIdx;
+  if (lines.upper_res && isFinite(lines.upper_res.price)) {
+    targetUpper = targetUpper != null ? Math.max(targetUpper, lines.upper_res.price) : lines.upper_res.price;
+  }
+  if (lFit) targetLower = lFit.intercept + lFit.slope * lastIdx;
+  if (lines.lower_sup && isFinite(lines.lower_sup.price)) {
+    targetLower = targetLower != null ? Math.min(targetLower, lines.lower_sup.price) : lines.lower_sup.price;
+  }
+
+  if (targetUpper != null && targetUpper > midNow) {
+    const nextUM = Math.max(0.4, Math.min(2.2, Number(((targetUpper - midNow) / baseUSpread).toFixed(2))));
+    document.getElementById('rngUpperMult').value = nextUM;
+  }
+  if (targetLower != null && targetLower < midNow) {
+    const nextLM = Math.max(0.4, Math.min(2.2, Number(((midNow - targetLower) / baseLSpread).toFixed(2))));
+    document.getElementById('rngLowerMult').value = nextLM;
+  }
+
+  const noteEl = document.getElementById('learningNoteInput');
+  if (noteEl && !noteEl.value.trim()) {
+    noteEl.value = `수동 작도 추세선 기반 학습 (상단 ${lines.upper_trend.length}점${lines.upper_res ? '+저항선' : ''}, 하단 ${lines.lower_trend.length}점${lines.lower_sup ? '+지지선' : ''})`;
+  }
+  await commitChannelLearning();
+  const stEl = document.getElementById('trendDrawStatusText');
+  if (stEl) stEl.innerText = '✅ 직접 그린 선의 채널 폭/기울기와 좌표를 학습 데이터에 저장했습니다.';
+}
+
 function renderWeeklyDualCharts() {
   const weekly = currentStockDetail?.weekly;
   if (!weekly || !Array.isArray(weekly.candles) || !weekly.candles.length) return;
@@ -6225,6 +6601,7 @@ function renderWeeklyDualCharts() {
 
     const { yOf, stepX, hitBoxes } = drawCandlesBase(ctx, w, h, candles, min1, max1, pad1);
     weeklyChartHitBoxes = hitBoxes;
+    trendDrawMeta = { minY: min1, maxY: max1, pad: pad1, w, h };
 
     // Crosshair behind lines/markers if hovered
     if (hoveredTrendIdx >= 0 && hitBoxes[hoveredTrendIdx]) {
@@ -6245,6 +6622,7 @@ function renderWeeklyDualCharts() {
     drawSeriesLine(ctx, weekly.lower_line || [], stepX, pad1.left, yOf, '#4ade80', 2.0, [6, 4]);
 
     drawBreakoutMarkersOnTrendCanvas(ctx, hitBoxes, weekly.candle_breakout_scores || [], pad1, h);
+    drawCustomTrendLinesOnCanvas(ctx, w, h, candles, yOf, hitBoxes, pad1);
     drawTrendCanvasLegend(ctx, pad1);
   }
 
@@ -6509,6 +6887,7 @@ function attachChartMouseEvents() {
       const rect = c1.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
+      if (handleCustomTrendCanvasClick(mx, my)) return;
       const hit = weeklyChartHitBoxes.find(b => Math.abs(mx - b.x) <= b.halfW);
       if (!hit || !currentStockDetail?.weekly) return;
       const w = currentStockDetail.weekly;
