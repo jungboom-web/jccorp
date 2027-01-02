@@ -2,13 +2,13 @@
   "version": "3.0",
   "global_params": {
     "lookback_weeks": 37,
-    "upper_mult": 1.0145,
-    "lower_mult": 1.045,
+    "upper_mult": 1.0149,
+    "lower_mult": 1.06,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 114,
-    "updated_at": "2027-01-02 14:17:52"
+    "feedback_count": 115,
+    "updated_at": "2027-01-02 14:20:15"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,10 +20,10 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 60,
+      "count": 61,
       "lookback_weeks": 32,
-      "upper_mult": 1.0042,
-      "lower_mult": 1.0292,
+      "upper_mult": 1.0049,
+      "lower_mult": 1.0484,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -38,10 +38,10 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 30,
+      "count": 31,
       "lookback_weeks": 41,
-      "upper_mult": 1.0083,
-      "lower_mult": 1.0583,
+      "upper_mult": 1.0097,
+      "lower_mult": 1.0952,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -728,13 +728,47 @@
       "symbol": "192820.KS",
       "name": "코스맥스",
       "sector": "코스피",
-      "lookback_weeks": 52,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "lookback_weeks": 49,
+      "upper_mult": 1.0325,
+      "lower_mult": 1.78,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 1,
-      "updated_at": "2026-12-30 17:36:02"
+      "feedback_count": 2,
+      "updated_at": "2027-01-02 14:20:15",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 39,
+            "date": "2026-04-30",
+            "price": 234500
+          },
+          {
+            "idx": 69,
+            "date": "2026-11-27",
+            "price": 348000
+          }
+        ],
+        "upper_res": {
+          "price": 368000,
+          "date": "2026-12-18"
+        },
+        "lower_trend": [
+          {
+            "idx": 47,
+            "date": "2026-06-26",
+            "price": 141000
+          },
+          {
+            "idx": 67,
+            "date": "2026-11-13",
+            "price": 222000
+          }
+        ],
+        "lower_sup": {
+          "price": 141000,
+          "date": "2026-06-26"
+        }
+      }
     }
   },
   "history": [
@@ -2366,6 +2400,53 @@
           "date": "2026-06-12"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-02 14:20:15",
+      "symbol": "192820.KS",
+      "name": "코스맥스",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 48,
+      "upper_mult": 1.05,
+      "lower_mult": 2.2,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "수동 작도 추세선 기반 학습 (상단 2점, 하단 2점)",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 39,
+            "date": "2026-04-30",
+            "price": 234500
+          },
+          {
+            "idx": 69,
+            "date": "2026-11-27",
+            "price": 348000
+          }
+        ],
+        "upper_res": {
+          "price": 368000,
+          "date": "2026-12-18"
+        },
+        "lower_trend": [
+          {
+            "idx": 47,
+            "date": "2026-06-26",
+            "price": 141000
+          },
+          {
+            "idx": 67,
+            "date": "2026-11-13",
+            "price": 222000
+          }
+        ],
+        "lower_sup": {
+          "price": 141000,
+          "date": "2026-06-26"
+        }
+      }
     }
   ],
   "breakout_indicator_memory": {
@@ -3297,18 +3378,34 @@
           "obv_slope_5_pct": -0.71,
           "obv_zscore_20": 1.43
         }
+      },
+      {
+        "dedup_key": "192820.KS_2027-01-02_channel_learning",
+        "symbol": "192820.KS",
+        "name": "코스맥스",
+        "timestamp": "2027-01-02 14:20:15",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.617,
+          "vol_surge_ratio": 0.703,
+          "stoch_k": 84.66,
+          "stoch_d": 76.8,
+          "stoch_spread": 7.86,
+          "obv_slope_5_pct": 5.86,
+          "obv_zscore_20": 1.43
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.712,
-      "vol_surge_ratio": 0.97,
-      "stoch_k": 51.589,
-      "stoch_d": 43.982,
-      "stoch_spread": 7.606,
-      "obv_slope_5_pct": 3.518,
-      "obv_zscore_20": 0.641
+      "vol_ratio_5": 0.71,
+      "vol_surge_ratio": 0.965,
+      "stoch_k": 52.149,
+      "stoch_d": 44.538,
+      "stoch_spread": 7.611,
+      "obv_slope_5_pct": 3.557,
+      "obv_zscore_20": 0.654
     },
-    "sample_count": 58,
-    "updated_at": "2027-01-02 14:17:52"
+    "sample_count": 59,
+    "updated_at": "2027-01-02 14:20:15"
   }
 }
