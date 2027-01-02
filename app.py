@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20270102-V3.45"
+APP_VERSION = "20270102-V3.46"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -2014,6 +2014,7 @@ class TrendFeedbackRequest(BaseModel):
     slope_bias: float = 0.0
     anchor_shift_pct: float = 0.0
     note: Optional[str] = ""
+    custom_lines: Optional[dict] = None
 
 
 class TrendLearningImportRequest(BaseModel):
@@ -4879,6 +4880,8 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
 
         sym_entry["name"] = req.name or sym_entry.get("name") or sym
         sym_entry["sector"] = sector_val
+        if isinstance(req.custom_lines, dict):
+            sym_entry["custom_lines"] = req.custom_lines
         sym_entry["feedback_count"] = int(sym_entry.get("feedback_count", 0)) + 1
         sym_entry["updated_at"] = now_str
         model["symbols"][sym] = sym_entry
@@ -4895,6 +4898,7 @@ async def save_stock_channel_learning(req: TrendFeedbackRequest):
             "slope_bias": round(req.slope_bias, 3),
             "anchor_shift_pct": round(req.anchor_shift_pct, 2),
             "note": req.note or "사용자 상·하한 채널 피벗 보정 학습",
+            "custom_lines": req.custom_lines if isinstance(req.custom_lines, dict) else None,
         })
 
         if breakout_snap:
