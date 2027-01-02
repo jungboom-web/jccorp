@@ -2,13 +2,13 @@
   "version": "3.0",
   "global_params": {
     "lookback_weeks": 37,
-    "upper_mult": 0.9993,
-    "lower_mult": 1.0074,
+    "upper_mult": 0.9947,
+    "lower_mult": 1.0187,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 111,
-    "updated_at": "2027-01-02 14:06:49"
+    "feedback_count": 112,
+    "updated_at": "2027-01-02 14:13:37"
   },
   "regime_profiles": {
     "sideways": {
@@ -28,10 +28,10 @@
       "anchor_shift_pct": 0.0
     },
     "downtrend": {
-      "count": 44,
+      "count": 45,
       "lookback_weeks": 42,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "upper_mult": 0.9922,
+      "lower_mult": 1.0189,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     }
@@ -78,10 +78,10 @@
       "anchor_shift_pct": 0.0
     },
     "2차전지소재": {
-      "count": 2,
+      "count": 3,
       "lookback_weeks": 36,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "upper_mult": 0.8833,
+      "lower_mult": 1.2833,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -206,12 +206,40 @@
       "name": "코스모신소재",
       "sector": "2차전지소재",
       "lookback_weeks": 36,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "upper_mult": 0.7725,
+      "lower_mult": 1.5525,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 2,
-      "updated_at": "2026-12-27 10:49:33"
+      "feedback_count": 3,
+      "updated_at": "2027-01-02 14:13:37",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 38,
+            "date": "2026-04-24",
+            "price": 66400
+          },
+          {
+            "idx": 63,
+            "date": "2026-10-16",
+            "price": 47550
+          }
+        ],
+        "upper_res": null,
+        "lower_trend": [
+          {
+            "idx": 32,
+            "date": "2026-03-13",
+            "price": 46700
+          },
+          {
+            "idx": 47,
+            "date": "2026-06-26",
+            "price": 33550
+          }
+        ],
+        "lower_sup": null
+      }
     },
     "068270.KS": {
       "symbol": "068270.KS",
@@ -2163,6 +2191,47 @@
         ],
         "lower_sup": null
       }
+    },
+    {
+      "timestamp": "2027-01-02 14:13:37",
+      "symbol": "005070.KS",
+      "name": "코스모신소재",
+      "sector": "2차전지소재",
+      "regime": "downtrend",
+      "lookback_weeks": 36,
+      "upper_mult": 0.65,
+      "lower_mult": 1.85,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "수동 작도 추세선 기반 학습 (상단 2점, 하단 2점)",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 38,
+            "date": "2026-04-24",
+            "price": 66400
+          },
+          {
+            "idx": 63,
+            "date": "2026-10-16",
+            "price": 47550
+          }
+        ],
+        "upper_res": null,
+        "lower_trend": [
+          {
+            "idx": 32,
+            "date": "2026-03-13",
+            "price": 46700
+          },
+          {
+            "idx": 47,
+            "date": "2026-06-26",
+            "price": 33550
+          }
+        ],
+        "lower_sup": null
+      }
     }
   ],
   "breakout_indicator_memory": {
@@ -3062,18 +3131,34 @@
           "obv_slope_5_pct": -2.78,
           "obv_zscore_20": 0.07
         }
+      },
+      {
+        "dedup_key": "005070.KS_2027-01-02_channel_learning",
+        "symbol": "005070.KS",
+        "name": "코스모신소재",
+        "timestamp": "2027-01-02 14:13:37",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 1.063,
+          "vol_surge_ratio": 0.797,
+          "stoch_k": 36.55,
+          "stoch_d": 27.98,
+          "stoch_spread": 8.57,
+          "obv_slope_5_pct": 2.99,
+          "obv_zscore_20": 0.79
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.702,
-      "vol_surge_ratio": 0.973,
-      "stoch_k": 51.343,
-      "stoch_d": 43.554,
-      "stoch_spread": 7.788,
-      "obv_slope_5_pct": 3.603,
-      "obv_zscore_20": 0.624
+      "vol_ratio_5": 0.709,
+      "vol_surge_ratio": 0.97,
+      "stoch_k": 51.084,
+      "stoch_d": 43.281,
+      "stoch_spread": 7.802,
+      "obv_slope_5_pct": 3.592,
+      "obv_zscore_20": 0.627
     },
-    "sample_count": 56,
-    "updated_at": "2027-01-02 14:06:49"
+    "sample_count": 57,
+    "updated_at": "2027-01-02 14:13:37"
   }
 }
