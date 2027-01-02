@@ -24,7 +24,7 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-APP_VERSION = "20270102-V3.44"
+APP_VERSION = "20270102-V3.45"
 app = FastAPI(title="무역 손익 정산 · 매입원가 관리 · MLCC 견적 · 지정 10종목 추세추종 대시보드")
 
 app.add_middleware(
@@ -3611,6 +3611,98 @@ def _evaluate_bar_channel_signals(
     return is_lower_rebound, is_upper_breakout
 
 
+
+def compute_buy_recommendation(
+    curr_price: float,
+    curr_upper: float,
+    curr_mid: float,
+    curr_lower: float,
+    channel_pos_pct: float,
+    weekly_slope_pct: float,
+    is_lower_rebound: bool,
+    is_upper_breakout: bool,
+    breakout_prediction: Optional[dict] = None,
+) -> dict:
+    """
+    주봉 추세추종 채널 위치, 기울기, 하단반등/상단돌파 신호 및 4대 지표 상승돌파 예측 확률을 종합하여
+    '추세적 매수 타이밍' 여부와 '상승 전 권장 매수가격(진입 밴드 · 손절 · 목표가)'을 산출합니다.
+    """
+    prob_pct = float((breakout_prediction or {}).get("probability_pct") or 0.0)
+    curr_p = float(curr_price or 0.0)
+    upper_p = float(curr_upper or curr_p)
+    mid_p = float(curr_mid or curr_p)
+    lower_p = float(curr_lower or curr_p)
+    ch_height = max(1.0, upper_p - lower_p)
+
+    is_buy_timing = False
+    timing_type = "관망"
+    badge_label = "관망/대기"
+    buy_low = round(lower_p, 0)
+    buy_high = round(lower_p + ch_height * 0.15, 0)
+    stop_loss = round(lower_p * 0.94, 0)
+    target_price = round(mid_p, 0)
+    reason = "명확한 추세적 매수 타이밍 미도달 (지지/돌파 신호 대기)"
+
+    if is_lower_rebound:
+        is_buy_timing = True
+        timing_type = "하단반등 매수"
+        badge_label = "🟢 매수추천 (하단반등)"
+        buy_low = round(lower_p * 1.00, 0)
+        buy_high = round(min(curr_p * 1.015, lower_p + ch_height * 0.22), 0)
+        if buy_high < buy_low:
+            buy_low, buy_high = round(curr_p * 0.98, 0), round(curr_p * 1.01, 0)
+        stop_loss = round(lower_p * 0.95, 0)
+        target_price = round(mid_p if mid_p > curr_p * 1.05 else upper_p, 0)
+        reason = f"하한 지지선({round(lower_p):,}원) 지지 후 반등 확인. 본격 상승 전 {int(buy_low):,}원 ~ {int(buy_high):,}원 분할 매수 추천"
+    elif weekly_slope_pct >= -0.05 and channel_pos_pct <= 35.0 and prob_pct >= 45.0:
+        is_buy_timing = True
+        timing_type = "눌림목 선취매"
+        badge_label = "🟡 매수추천 (눌림목)"
+        buy_low = round(lower_p * 1.01, 0)
+        buy_high = round(min(curr_p * 1.005, lower_p + ch_height * 0.30), 0)
+        if buy_high < buy_low:
+            buy_low, buy_high = round(curr_p * 0.97, 0), round(curr_p * 1.00, 0)
+        stop_loss = round(lower_p * 0.95, 0)
+        target_price = round(mid_p if mid_p > curr_p * 1.05 else upper_p, 0)
+        reason = f"채널 하단부({channel_pos_pct:.1f}%)에서 상승돌파 예측 확률({prob_pct:.1f}%) 양호. 상승 전 {int(buy_low):,}원 ~ {int(buy_high):,}원 분할 진입 추천"
+    elif is_upper_breakout and prob_pct >= 50.0:
+        is_buy_timing = True
+        timing_type = "상단돌파 눌림"
+        badge_label = "🔥 매수추천 (돌파확인)"
+        buy_low = round(upper_p * 0.975, 0)
+        buy_high = round(max(upper_p * 1.01, curr_p * 1.005), 0)
+        stop_loss = round(upper_p * 0.93, 0)
+        target_price = round(upper_p + ch_height * 0.45, 0)
+        reason = f"상한 저항선({round(upper_p):,}원) 돌파 포착(확률 {prob_pct:.1f}%). 추격매수 자제, {int(buy_low):,}원 ~ {int(buy_high):,}원 안착/리테스트 시 매수 추천"
+    elif weekly_slope_pct > 0.25 and 35.0 < channel_pos_pct <= 65.0 and prob_pct >= 60.0:
+        is_buy_timing = True
+        timing_type = "추세중단 가담"
+        badge_label = "🔵 매수추천 (모멘텀)"
+        buy_low = round(min(mid_p * 0.99, curr_p * 0.975), 0)
+        buy_high = round(curr_p * 1.005, 0)
+        stop_loss = round(lower_p * 0.97, 0)
+        target_price = round(upper_p, 0)
+        reason = f"상승 추세(기울기 {weekly_slope_pct:+.2f}%) 유지 및 4대 지표 확률({prob_pct:.1f}%) 우수. {int(buy_low):,}원 ~ {int(buy_high):,}원 분할 매수 추천"
+
+    upside_pct = round(((target_price - buy_high) / buy_high * 100.0), 1) if buy_high > 0 else 0.0
+    risk_pct = round(((stop_loss - buy_high) / buy_high * 100.0), 1) if buy_high > 0 else 0.0
+
+    return {
+        "is_buy_timing": is_buy_timing,
+        "timing_type": timing_type,
+        "badge_label": badge_label,
+        "recommended_buy_low": int(buy_low),
+        "recommended_buy_high": int(buy_high),
+        "recommended_buy_range": f"{int(buy_low):,}원 ~ {int(buy_high):,}원",
+        "stop_loss_price": int(stop_loss),
+        "target_price": int(target_price),
+        "expected_upside_pct": upside_pct,
+        "risk_pct": risk_pct,
+        "probability_pct": round(prob_pct, 1),
+        "reason": reason,
+    }
+
+
 def compute_weekly_trend_channel(
     symbol: str,
     weekly_candles: List[dict],
@@ -3804,6 +3896,18 @@ def compute_weekly_trend_channel(
         prior_params=prior_param_snapshot,
     )
 
+    buy_recommendation = compute_buy_recommendation(
+        curr_price=curr_close,
+        curr_upper=curr_upper,
+        curr_mid=curr_mid,
+        curr_lower=curr_lower,
+        channel_pos_pct=channel_pos_pct,
+        weekly_slope_pct=weekly_slope_pct,
+        is_lower_rebound=is_lower_rebound,
+        is_upper_breakout=is_upper_breakout,
+        breakout_prediction=breakout_prediction,
+    )
+
     candle_breakout_scores: List[Optional[Dict[str, Any]]] = [None] * n_total
     breakout_events: List[Dict[str, Any]] = []
     rebound_events: List[Dict[str, Any]] = []
@@ -3854,6 +3958,7 @@ def compute_weekly_trend_channel(
     return {
         "trend_alerts": trend_alerts,
         "breakout_prediction": breakout_prediction,
+        "buy_recommendation": buy_recommendation,
         "candle_breakout_scores": candle_breakout_scores,
         "breakout_events": breakout_events,
         "rebound_events": rebound_events,
@@ -3903,6 +4008,7 @@ def compute_weekly_trend_channel(
             "signal_text": signal_text,
             "is_lower_rebound": is_lower_rebound,
             "is_upper_breakout": is_upper_breakout,
+            "buy_recommendation": buy_recommendation,
             "prior_source": "사용자 수동 미리보기" if override_params else prior_source,
         },
     }
@@ -4617,6 +4723,7 @@ async def scan_korean_stocks_daily_ma(symbols: Optional[str] = Query(default=Non
                         res["is_lower_rebound"] = bool((wk_ch.get("summary") or {}).get("is_lower_rebound"))
                         res["is_upper_breakout"] = bool((wk_ch.get("summary") or {}).get("is_upper_breakout"))
                         res["breakout_prediction"] = wk_ch.get("breakout_prediction") or {}
+                        res["buy_recommendation"] = wk_ch.get("buy_recommendation") or {}
                     except Exception:
                         res["trend_channel_summary"] = {}
                         res["trend_channel_params"] = {}
