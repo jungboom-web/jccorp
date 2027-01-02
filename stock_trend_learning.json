@@ -2,13 +2,13 @@
   "version": "3.0",
   "global_params": {
     "lookback_weeks": 37,
-    "upper_mult": 1.0107,
-    "lower_mult": 1.0297,
+    "upper_mult": 1.0145,
+    "lower_mult": 1.045,
     "slope_bias": 0.0,
     "anchor_shift_pct": 0.0,
     "pivot_weight": 0.65,
-    "feedback_count": 113,
-    "updated_at": "2027-01-02 14:14:27"
+    "feedback_count": 114,
+    "updated_at": "2027-01-02 14:17:52"
   },
   "regime_profiles": {
     "sideways": {
@@ -20,10 +20,10 @@
       "anchor_shift_pct": 0.0
     },
     "uptrend": {
-      "count": 59,
+      "count": 60,
       "lookback_weeks": 32,
-      "upper_mult": 0.9992,
-      "lower_mult": 1.0093,
+      "upper_mult": 1.0042,
+      "lower_mult": 1.0292,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -38,10 +38,10 @@
   },
   "sector_profiles": {
     "코스피": {
-      "count": 29,
+      "count": 30,
       "lookback_weeks": 41,
-      "upper_mult": 0.9983,
-      "lower_mult": 1.019,
+      "upper_mult": 1.0083,
+      "lower_mult": 1.0583,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0
     },
@@ -250,16 +250,50 @@
     "068270.KS": {
       "symbol": "068270.KS",
       "name": "셀트리온",
-      "sector": "바이오·제약",
+      "sector": "코스피",
       "lookback_weeks": 32,
-      "upper_mult": 1.0,
-      "lower_mult": 1.0,
+      "upper_mult": 1.195,
+      "lower_mult": 1.78,
       "slope_bias": 0.0,
       "anchor_shift_pct": 0.0,
-      "feedback_count": 3,
-      "updated_at": "2026-12-29 09:44:38",
+      "feedback_count": 4,
+      "updated_at": "2027-01-02 14:17:52",
       "regime": "uptrend",
-      "note": ""
+      "note": "",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 42,
+            "date": "2026-05-22",
+            "price": 192539
+          },
+          {
+            "idx": 70,
+            "date": "2026-12-04",
+            "price": 227500
+          }
+        ],
+        "upper_res": {
+          "price": 239244,
+          "date": "2026-02-27"
+        },
+        "lower_trend": [
+          {
+            "idx": 45,
+            "date": "2026-06-12",
+            "price": 158500
+          },
+          {
+            "idx": 61,
+            "date": "2026-10-02",
+            "price": 175500
+          }
+        ],
+        "lower_sup": {
+          "price": 158500,
+          "date": "2026-06-12"
+        }
+      }
     },
     "000270.KS": {
       "symbol": "000270.KS",
@@ -2285,6 +2319,53 @@
           "date": "2026-07-31"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-02 14:17:52",
+      "symbol": "068270.KS",
+      "name": "셀트리온",
+      "sector": "코스피",
+      "regime": "uptrend",
+      "lookback_weeks": 32,
+      "upper_mult": 1.3,
+      "lower_mult": 2.2,
+      "slope_bias": 0.0,
+      "anchor_shift_pct": 0.0,
+      "note": "수동 작도 추세선 기반 학습 (상단 2점, 하단 2점)",
+      "custom_lines": {
+        "upper_trend": [
+          {
+            "idx": 42,
+            "date": "2026-05-22",
+            "price": 192539
+          },
+          {
+            "idx": 70,
+            "date": "2026-12-04",
+            "price": 227500
+          }
+        ],
+        "upper_res": {
+          "price": 239244,
+          "date": "2026-02-27"
+        },
+        "lower_trend": [
+          {
+            "idx": 45,
+            "date": "2026-06-12",
+            "price": 158500
+          },
+          {
+            "idx": 61,
+            "date": "2026-10-02",
+            "price": 175500
+          }
+        ],
+        "lower_sup": {
+          "price": 158500,
+          "date": "2026-06-12"
+        }
+      }
     }
   ],
   "breakout_indicator_memory": {
@@ -3200,18 +3281,34 @@
           "obv_slope_5_pct": 2.99,
           "obv_zscore_20": 0.79
         }
+      },
+      {
+        "dedup_key": "068270.KS_2027-01-02_channel_learning",
+        "symbol": "068270.KS",
+        "name": "셀트리온",
+        "timestamp": "2027-01-02 14:17:52",
+        "source": "channel_learning",
+        "vector": {
+          "vol_ratio_5": 0.882,
+          "vol_surge_ratio": 0.968,
+          "stoch_k": 80.38,
+          "stoch_d": 83.94,
+          "stoch_spread": -3.56,
+          "obv_slope_5_pct": -0.71,
+          "obv_zscore_20": 1.43
+        }
       }
     ],
     "prototype": {
-      "vol_ratio_5": 0.709,
+      "vol_ratio_5": 0.712,
       "vol_surge_ratio": 0.97,
-      "stoch_k": 51.084,
-      "stoch_d": 43.281,
-      "stoch_spread": 7.802,
-      "obv_slope_5_pct": 3.592,
-      "obv_zscore_20": 0.627
+      "stoch_k": 51.589,
+      "stoch_d": 43.982,
+      "stoch_spread": 7.606,
+      "obv_slope_5_pct": 3.518,
+      "obv_zscore_20": 0.641
     },
-    "sample_count": 57,
-    "updated_at": "2027-01-02 14:13:37"
+    "sample_count": 58,
+    "updated_at": "2027-01-02 14:17:52"
   }
 }
